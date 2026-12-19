@@ -136,6 +136,11 @@ function storefrontSettings(data) {
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/campaign.webp"),hasCustomHero:!!assets.hero};
 }
 const storefrontHeader=site=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a></nav></header>`;
+function catalogPayload(data) {
+  return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()),
+    options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
+      extras:data.rules.extras.map(({name,active})=>({name,active}))}};
+}
 function publicCatalogMarkup(path,data,product) {
   const site=storefrontSettings(data);
   if(path.startsWith("/products/")){
@@ -173,7 +178,8 @@ const server = createServer(async (req,res) => {
           const preload=path!=="/"?"":site.heroImage==="/campaign.webp"
             ? '<link rel="preload" as="image" fetchpriority="high" imagesrcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" imagesizes="(max-width: 760px) 100vw, 53vw">'
             : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
-          const html=content.toString().replace("</head>",preload+"</head>");
+          const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
+          const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
           content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product)}</main>`));
         }
         res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache"}:{})});res.end(content);
@@ -202,12 +208,7 @@ const server = createServer(async (req,res) => {
       res.end(asset.body);return;
     }
     if (path === "/api/health") return send(res,{status:"ok"});
-    if (path === "/api/catalog" && method === "GET") {
-      const data = read();
-      return send(res,{ products:storefrontProducts(data), site:storefrontSettings(data), portfolio:(data.portfolio||[]).filter(post=>post.published), contact:data.contact, banners:published(data,Date.now()),
-        options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),
-          handles:data.rules.handles.map(({name})=>name),extras:data.rules.extras.map(({name,active})=>({name,active}))} });
-    }
+    if (path === "/api/catalog" && method === "GET") return send(res,catalogPayload(read()));
     if (path === "/api/estimate" && method === "POST") return send(res,calc(await body(req),read().rules));
     if (path === "/api/product-estimate" && method === "POST") {
       const input=await body(req), data=read();

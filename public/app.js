@@ -11,6 +11,13 @@ async function api(url,data,key){
   if(!response.ok)throw Error(value.error||"Unable to complete your request.");
   return value;
 }
+async function loadCatalog(){
+  const embedded=document.querySelector("#catalog-data");
+  if(!embedded)return api("/api/catalog");
+  const data=JSON.parse(embedded.textContent);
+  storefrontLogo=data.site.logo;
+  return data;
+}
 function message(el,text,error=false){el.textContent=text;el.classList.toggle("error",error);}
 function popup(title,content,extra=""){
   const d=document.createElement("dialog"); d.className=extra;
@@ -51,7 +58,8 @@ function mountSlider(slides){
     pause.textContent=paused?"Play":"Pause";
     if(!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
-  function show(next){
+  function show(next,transition=true){
+    list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
     list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} <span aria-hidden="true">↗</span></a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
@@ -73,11 +81,11 @@ function mountSlider(slides){
     const delta=event.changedTouches[0].clientX-touchStart;
     if(Math.abs(delta)>55)show(index+(delta<0?1:-1));
   },{passive:true});
-  show(0);
+  show(0,false);
 }
 
 async function catalog(){
-  const data=await api("/api/catalog");
+  const data=await loadCatalog();
   const home=location.pathname==="/";
   main.classList.add("storefront");
   const slides=[
@@ -114,7 +122,7 @@ async function catalog(){
   }
 }
 async function productPage(){
-  const data=await api("/api/catalog");
+  const data=await loadCatalog();
   const id=decodeURIComponent(location.pathname.split("/")[2]);
   const product=data.products.find(item=>item.id===id);
   main.classList.add("storefront");
@@ -205,8 +213,8 @@ async function studio(){
   }
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} Studio</h1>${picker}<div class="studio">
-  <div class="panel"><div class="preview" aria-label="Shopping bag preview"><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
-  <p class="hint preview-hint">Drag the bag to rotate it, or choose a view.</p><div class="actions"><button type="button" class="secondary" data-view="-23">Isometric</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="180">Back</button></div>
+  <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
+  <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
   <section class="panel studio-config"><h2>Configure your bag</h2><form id="studio">
   <fieldset><legend>Dimensions and quantity</legend><div class="fields">
@@ -215,11 +223,12 @@ async function studio(){
   <label>Lamination<select name="lamination"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label>
   ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
   </div></fieldset><fieldset><legend>Artwork and preview</legend><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
-  <label>Rotation<input type="range" name="rotation" min="-180" max="180" value="-23"></label>
   <label>Artwork size<input name="art" type="range" min="15" max="95" value="60"></label>
+  <label>Horizontal position<input name="artX" type="range" min="-20" max="20" value="0"></label>
+  <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
   <label>Artwork side<select name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
   <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></fieldset></form></section></div></section>`;
+  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></fieldset></form></section></div></section>`;
   bindPicker();
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
   let timer, sequence=0, imageUrl, details, orderDesign, orderTotal, currentQuoteKey;
@@ -233,7 +242,11 @@ async function studio(){
     const price=Object.fromEntries(["h","w","f","quantity","colors","paper","handle"].map(key=>[key,Number(value[key])]));
     const scale=190/Math.max(1,price.h,price.w);
     for(const [variable,target] of [["h","h"],["w","w"],["f","f"]])bag.style.setProperty("--"+variable,Math.max(12,Math.min(260,price[target]*scale))+"px");
-    bag.style.setProperty("--ry",value.rotation+"deg");bag.style.setProperty("--paper",value.color);bag.style.setProperty("--art",value.art);
+    bag.style.setProperty("--paper",value.color);
+    bag.style.setProperty("--art",value.art);
+    bag.style.setProperty("--art-x",value.artX+"%");
+    bag.style.setProperty("--art-y",value.artY+"%");
+    bag.dataset.finish=form.elements.lamination.disabled?"none":form.elements.lamination.value;
     document.querySelectorAll(".art").forEach(img=>img.hidden=!imageUrl || (value.side!=="both"&&!img.parentElement.classList.contains(value.side)));
     form.elements.lamination.disabled=!options.papers[price.paper]?.lamination;
     if(form.elements.lamination.disabled)form.elements.lamination.value="none";
@@ -278,50 +291,108 @@ async function studio(){
       }
     },220);
   }
-  form.addEventListener("input",update);
+  form.addEventListener("input",event=>{if(event.target.name!=="rotation")update();});
   form.addEventListener("submit",event=>event.preventDefault());
+  const artworkImages=[...bag.querySelectorAll(".art")];
+  const removeArtwork=document.querySelector("#remove-artwork");
+  let artworkRequest=0;
+  removeArtwork.onclick=()=>{
+    artworkRequest++;
+    URL.revokeObjectURL(imageUrl);
+    imageUrl=undefined;
+    form.elements.artwork.value="";
+    for(const img of artworkImages)img.removeAttribute("src");
+    removeArtwork.hidden=true;
+    message(document.querySelector("#art-status"),"Artwork removed.");
+    update();
+  };
   form.elements.artwork.addEventListener("change",async()=>{
     const file=form.elements.artwork.files[0], status=document.querySelector("#art-status");
     if(!file)return;
     if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>10e6){message(status,"Choose PNG, JPG or WebP up to 10 MB.",true);return;}
+    const request=++artworkRequest;
     const next=URL.createObjectURL(file), decoded=new Image();decoded.src=next;
     try{
       await decoded.decode();
       if(decoded.naturalWidth>4096||decoded.naturalHeight>4096)throw Error();
+      if(request!==artworkRequest){URL.revokeObjectURL(next);return;}
       if(imageUrl)URL.revokeObjectURL(imageUrl);
-      imageUrl=next;document.querySelectorAll(".art").forEach(img=>img.src=next);message(status,file.name);update();
-    }catch{URL.revokeObjectURL(next);message(status,"Use a readable image up to 4096 × 4096 pixels.",true);}
+      imageUrl=next;
+      for(const img of artworkImages)img.src=next;
+      removeArtwork.hidden=false;
+      message(status,file.name);
+      update();
+    }catch{URL.revokeObjectURL(next);if(request===artworkRequest)message(status,"Use a readable image up to 4096 × 4096 pixels.",true);}
   });
-  const preview=bag.closest(".preview"), rotation=form.elements.rotation;
-  let drag;
+  const preview=bag.closest(".preview"), rotation=document.querySelector("#bag-rotation");
+  const angleDisplay=preview.querySelector(".preview-angle"), spin=document.querySelector("#spin-bag");
+  const views=[...document.querySelectorAll("[data-view]")];
+  const normalize=degrees=>((degrees%360)+360)%360;
+  let drag,angle=-23,frame,lastTime;
+  function rotate(next,immediate=false){
+    angle=next;
+    const degrees=Math.round(normalize(angle))%360;
+    preview.classList.toggle("camera-moving",immediate);
+    bag.style.setProperty("--ry",angle+"deg");
+    rotation.value=degrees;
+    rotation.setAttribute("aria-valuetext",degrees+" degrees");
+    angleDisplay.textContent=degrees+"°";
+    for(const view of views)view.setAttribute("aria-pressed",String(Number(view.dataset.view)===degrees));
+  }
+  const face=next=>rotate(angle+normalize(next-angle+180)-180);
+  function stopSpin(){
+    if(frame!==undefined)cancelAnimationFrame(frame);
+    frame=undefined;lastTime=undefined;
+    spin.setAttribute("aria-pressed","false");
+    spin.textContent="↻ Play 360°";
+    preview.classList.remove("camera-moving");
+  }
+  function animate(time){
+    if(lastTime!==undefined)rotate(angle+Math.min(40,time-lastTime)*.072,true);
+    lastTime=time;
+    frame=requestAnimationFrame(animate);
+  }
+  spin.onclick=()=>{
+    if(frame!==undefined){stopSpin();return;}
+    spin.setAttribute("aria-pressed","true");
+    spin.textContent="Pause rotation";
+    frame=requestAnimationFrame(animate);
+  };
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSpin();});
+  rotation.oninput=()=>{const target=Number(rotation.value);stopSpin();face(target);};
+  preview.addEventListener("keydown",event=>{
+    if(!["ArrowLeft","ArrowRight","Home"].includes(event.key))return;
+    event.preventDefault();
+    stopSpin();face(event.key==="Home"?337:angle+(event.key==="ArrowRight"?15:-15));
+  });
   preview.addEventListener("pointerdown",event=>{
     if(event.button!==0)return;
-    drag={x:event.clientX,start:Number(rotation.value)};
+    stopSpin();
+    drag={x:event.clientX,start:angle};
     preview.setPointerCapture(event.pointerId);
     preview.classList.add("dragging");
   });
   preview.addEventListener("pointermove",event=>{
-    if(!drag)return;
-    const angle=((drag.start+(event.clientX-drag.x)*.75+180)%360+360)%360-180;
-    rotation.value=String(Math.round(angle));
-    bag.style.setProperty("--ry",rotation.value+"deg");
+    if(drag)rotate(drag.start+(event.clientX-drag.x)*.75,true);
   });
   for(const name of ["lostpointercapture","pointercancel"])preview.addEventListener(name,()=>{
-    drag=undefined;preview.classList.remove("dragging");
+    drag=undefined;preview.classList.remove("dragging","camera-moving");
   });
-  document.querySelectorAll("[data-view]").forEach(button=>button.onclick=()=>{form.elements.rotation.value=button.dataset.view;update();});
+  for(const button of views)button.onclick=()=>{stopSpin();face(Number(button.dataset.view));};
+  rotate(angle);
   update();
 }
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=4");
+    const {openAdmin}=await import("./admin.js?v=5");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
   else if(location.pathname.startsWith("/products/"))await productPage();
   else await catalog();
 }catch(error){
+  console.error("Print X page could not initialize.",error);
   if(main.querySelector(".product-grid,.product-detail")){
     const status=document.createElement("p");
     status.className="shell status error";

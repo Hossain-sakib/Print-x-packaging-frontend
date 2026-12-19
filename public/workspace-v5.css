@@ -1,0 +1,47 @@
+.preview.camera-moving .bag{transition:none}
+.preview-angle{position:absolute;z-index:1;top:12px;right:12px;padding:.3rem .55rem;border:1px solid #e1d6ce;border-radius:6px;background:#fffdf9;font-size:.84rem;font-weight:700;font-variant-numeric:tabular-nums;color:#3c2927;pointer-events:none}
+.viewer-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+.viewer-toolbar .actions{gap:4px}
+.viewer-toolbar button{padding:.45rem .72rem}
+.viewer-toolbar [aria-pressed=true]{border-color:#bc1631;background:#f8e8eb;color:#9a1027}
+.viewer-slider{margin-top:10px;display:grid;grid-template-columns:auto minmax(90px,1fr);gap:10px;align-items:center}
+.viewer-slider input,.design-studio input[type=range]{accent-color:#bc1631;padding:0;min-height:36px}
+.design-studio .face img.art{position:absolute;left:calc(50% + var(--art-x,0%));top:calc(50% + var(--art-y,0%));transform:translate(-50%,-50%);max-width:calc(var(--art,60) * 1%);max-height:calc(var(--art,60) * 1%)}
+.design-studio .face .art[hidden],#remove-artwork[hidden]{display:none}
+.bag[data-finish=glossy] .front,.bag[data-finish=glossy] .back{background:linear-gradient(115deg,transparent,#fff4 42%,#fff8 48%,transparent 56%),var(--paper)}
+.bag[data-finish=matte] .front,.bag[data-finish=matte] .back{background:linear-gradient(115deg,#ffffff13,transparent 75%,#3b1b1726),var(--paper)}
+.staff-area{background:#f6f4f0;min-height:100vh}
+.staff-area .header{background:#fffdf9;position:sticky;top:0;z-index:4;min-height:72px}
+.staff-area .dashboard{grid-template-columns:clamp(220px,20vw,285px) minmax(0,1fr)}
+.staff-area .sidebar{background:#241d1d;padding:18px 14px;position:sticky;top:72px;height:calc(100vh - 72px);overflow:auto}
+.staff-identity{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;align-items:center;padding:8px 6px 16px;margin-bottom:10px;border-bottom:1px solid #ffffff24}
+.staff-identity span{display:grid;place-items:center;background:#fff1ed;color:#981729;border-radius:9px;width:38px;height:38px;font-weight:800}
+.staff-identity strong,.staff-identity small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.staff-identity small{color:#ddc7c5;text-transform:capitalize}
+.staff-area .sidebar button{min-height:44px;padding:8px 11px;border-radius:7px;font-size:.94rem}
+.staff-area .sidebar button[aria-current=true]{background:#a71932;color:white}
+.staff-area .sidebar button:hover{background:#662637}
+.staff-area .workspace{padding:clamp(18px,3vw,52px)}
+.staff-area .section-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+.staff-area .section-heading h1,.staff-area .login h1{font:500 clamp(2.15rem,4vw,4.2rem)/1 Georgia,"Times New Roman",serif;letter-spacing:-.055em;margin:0}
+.staff-area .panel,.staff-area .metric,.staff-area .forms details{border-radius:8px;border-color:#e5ded7;background:#fffdf9}
+.staff-area .panel{padding:clamp(15px,2vw,27px)}
+.staff-area .forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:20px;align-items:start}
+.staff-area .forms details[open]{grid-column:1/-1}
+.staff-area .forms summary{padding:5px 0}
+.staff-area .fields,.staff-area .filters{gap:12px}
+.staff-area .filters input,.staff-area .filters select,.staff-area form input:not([type=checkbox]),.staff-area form select{min-height:42px;background:#fff;border-color:#d7cac3}
+.staff-area .table-wrap{border:1px solid var(--line);border-radius:6px;margin-top:12px}
+.staff-area th{background:#f1ebe5;position:sticky;top:0}
+.staff-area td,.staff-area th{padding:.7rem .8rem}
+.staff-area tbody tr:nth-child(even){background:#faf7f3}
+.staff-area .metric{padding:clamp(12px,2vw,23px)}
+.staff-area .metric strong{color:#981729}
+.staff-area .login{margin:clamp(30px,9vw,120px) auto;width:min(410px,calc(100% - 32px))}
+@media(max-width:760px){
+ .staff-area .dashboard,.staff-area .forms{grid-template-columns:minmax(0,1fr)}
+ .staff-area .header{min-height:62px}
+ .staff-area .mobile-nav{padding:12px;background:#fffdf9;border:1px solid var(--line);border-radius:8px;margin-bottom:18px}
+}
+.storefront .banner-content:not(.banner-transition) .banner-copy,.storefront .banner-content:not(.banner-transition)>img{animation:none}
+@media(min-width:761px){.storefront .banner-copy{padding-top:clamp(42px,5vw,90px);padding-bottom:clamp(86px,7vw,120px)}}

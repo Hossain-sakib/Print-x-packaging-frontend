@@ -47,6 +47,7 @@ function table(title,items,cols,{report=false,invoices=false,orders=false}={}){
 }
 
 async function admin(){
+  main.classList.add("staff-area");
   let user;
   try{user=await api("/api/session");}catch{
     main.innerHTML=header()+`<section class="panel login"><h1>Staff sign in</h1><form id="login"><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Sign in</button><p class="status" role="status"></p></form></section>`;
@@ -60,7 +61,7 @@ async function admin(){
   let active=scope.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):"overview";
   let data;
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
-  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><p>${esc(user.name||user.email)}</p><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${title}</button>`).join("")}</nav></aside>
+  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${title}</button>`).join("")}</nav></aside>
   <section class="workspace"><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
   document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
   const section=document.querySelector("#section");
@@ -115,7 +116,7 @@ async function admin(){
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
-    section.innerHTML=`<h1>${esc(sections.find(([key])=>key===tab)[1])}</h1>`;
+    section.innerHTML=`<header class="section-heading"><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront ↗</a></header>`;
     const list={"orders":"orders","inventory":"inventory","wholesale":"wholesale","promotions":"promotions","payments":"payments","reports":"staff","catalog":"catalog"}[tab];
     if(list){
       const block=document.createElement("div");block.className="forms";section.append(block);
