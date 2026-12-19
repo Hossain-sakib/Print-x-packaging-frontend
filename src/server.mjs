@@ -130,7 +130,11 @@ const server = createServer(async (req,res) => {
       const name = ["/","/admin","/studio","/shop"].includes(path) ? "/index.html" : path;
       if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
-        const content = await readFile(new URL("../public"+name,import.meta.url));
+        let content = await readFile(new URL("../public"+name,import.meta.url));
+        if (path === "/") {
+          const preload = '<link rel="preload" as="image" imagesrcset="/hero-640.webp 640w, /hero-960.webp 960w, /hero.webp 1440w" imagesizes="(max-width: 760px) 100vw, 54vw">';
+          content = Buffer.from(content.toString().replace("</head>",preload+"</head>"));
+        }
         res.writeHead(200,{"Content-Type":mime[name.slice(name.lastIndexOf("."))]});res.end(content);
       } catch { send(res,{error:"Not found."},404); }
       return;
