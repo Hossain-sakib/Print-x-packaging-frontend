@@ -118,6 +118,22 @@ async function body(req, limit=100000) {
   for await (const chunk of req) { text += chunk; if (text.length > limit) throw Error("Request is too large."); }
   return JSON.parse(text || "{}");
 }
+const catalogImageIds=["shopping-bag","magnetic-box","mailer-box","folding-carton","food-box","labels","tissue-paper"];
+function htmlText(value) {
+  return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
+}
+function publicCatalogMarkup(path) {
+  const data=read();
+  const cards=data.products.map(product=>{
+    const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
+    const imageIndex=catalogImageIds.indexOf(product.id);
+    const photo=gallery?`/api/portfolio-media/${gallery.images[0]}`:imageIndex>=0?`/product-${imageIndex+1}.webp`:"/hero.webp";
+    return `<article class="product-tile"><img src="${htmlText(photo)}" alt="" loading="lazy" decoding="async"><div class="product-copy"><h3>${htmlText(product.name)}</h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></article>`;
+  }).join("");
+  return `<header class="header"><a class="brand" href="/"><img width="480" height="218" src="/brand-logo-128.webp" alt="Print X Packaging"></a><nav><a href="/shop">Catalog</a><a href="/studio">Design Studio</a><a href="/admin">Staff</a></nav></header>
+    ${path==="/"?'<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>Packaging worth opening.</h1><p>Explore custom paper bags, printed boxes and finishing touches made for your brand.</p><a class="button" href="#products">Explore products ↗</a></div><img src="/hero.webp" srcset="/hero-640.webp 640w, /hero-960.webp 960w, /hero.webp 1440w" sizes="(max-width: 760px) 100vw, 54vw" fetchpriority="high" alt=""></div></section>':""}
+    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>Find your packaging</h2><p>Choose a product to start your design or talk to us about your order.</p></div><a class="button secondary" href="/studio">Design Studio ↗</a></div><div class="product-grid">${cards}</div></section>`;
+}
 const server = createServer(async (req,res) => {
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -127,7 +143,8 @@ const server = createServer(async (req,res) => {
   const secure = process.env.SECURE_COOKIES === "true";
   try {
     if (!path.startsWith("/api/")) {
-      const name = ["/","/admin","/studio","/shop"].includes(path) ? "/index.html" : path;
+      const script=path.match(/^\/assets\/(app|admin|definitions)\.js$/);
+      const name = script ? "/"+script[1]+".js" : ["/","/admin","/studio","/shop"].includes(path) ? "/index.html" : path;
       if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
         let content = await readFile(new URL("../public"+name,import.meta.url));
@@ -135,7 +152,10 @@ const server = createServer(async (req,res) => {
           const preload = '<link rel="preload" as="image" imagesrcset="/hero-640.webp 640w, /hero-960.webp 960w, /hero.webp 1440w" imagesizes="(max-width: 760px) 100vw, 54vw">';
           content = Buffer.from(content.toString().replace("</head>",preload+"</head>"));
         }
-        res.writeHead(200,{"Content-Type":mime[name.slice(name.lastIndexOf("."))]});res.end(content);
+        if(path==="/"||path==="/shop"){
+          content=Buffer.from(content.toString().replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main">${publicCatalogMarkup(path)}</main>`));
+        }
+        res.writeHead(200,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache"}:{})});res.end(content);
       } catch { send(res,{error:"Not found."},404); }
       return;
     }

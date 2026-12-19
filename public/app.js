@@ -266,4 +266,12 @@ try{
   }
   else if(location.pathname==="/studio")await studio();
   else await catalog();
-}catch(error){main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;}
+}catch(error){
+  if((location.pathname==="/"||location.pathname==="/shop")&&main.querySelector(".product-grid")){
+    const status=document.createElement("p");
+    status.className="shell status error";
+    status.setAttribute("role","status");
+    status.textContent="Some interactive features didn’t load. Refresh to try again.";
+    main.querySelector(".catalog-section").before(status);
+  }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
+}
