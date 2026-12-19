@@ -17,9 +17,9 @@ export const rules = {
 };
 export function calc(input, config) {
   const { h, w, f, quantity, colors } = input;
-  if (![h,w,f].every(value => Number.isFinite(value) && value > 0 && value <= 100) ||
-      !Number.isInteger(quantity) || quantity < 1 || quantity > 1e6 ||
-      !Number.isInteger(colors) || colors < 0 || colors > 32) throw Error("Check dimensions, quantity, and colors.");
+  if (![h,w,f].every(value => Number.isFinite(value) && value > 0 && value <= 100)) throw Error("Enter height, width, and fold greater than zero and at most 100 inches.");
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1e6) throw Error("Enter a whole bag quantity from 1 to 1,000,000.");
+  if (!Number.isSafeInteger(colors) || colors < 0 || colors > 32) throw Error("Enter a whole number of print colors from 0 to 32.");
   const { sheet, machines, papers, handles, rates, policy, extras } = config;
   const paper = papers[input.paper], handle = handles[input.handle];
   if (!paper || !handle || !["none","glossy","matte"].includes(input.lamination)) throw Error("Choose available finishing options.");
@@ -31,7 +31,7 @@ export function calc(input, config) {
   const printCount = colors ? policy.printPerColor ? colors : 1 : 0;
   const machineCost = m => plates * m.plate + printCount * m.print * batch(sheets, policy.printBatch, policy.roundRuns) + quantity * m.making;
   const fit = machines.filter(m => (length <= m.length && width <= m.width) || (policy.rotation && width <= m.length && length <= m.width));
-  if (!fit.length) throw Error("This sheet exceeds the available machine sizes.");
+  if (!fit.length) throw Error(`The ${length.toFixed(2)} × ${width.toFixed(2)} in sheet exceeds the available machine sizes. Reduce the bag dimensions or contact us for a quote.`);
   if (policy.machine === "smallest") fit.sort((a,b) => a.length*a.width - b.length*b.width);
   if (policy.machine === "lowest-cost") fit.sort((a,b) => machineCost(a) - machineCost(b));
   const addOns = [...new Set(Array.isArray(input.extras) ? input.extras : [])].reduce((total, index) => {

@@ -1,4 +1,4 @@
-import { workflows, columns } from "./definitions.js";
+import { workflows, columns } from "./definitions.js?v=4";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -72,7 +72,7 @@ async function admin(){
   }
   function workflow(entry,container){
     const [action,title,fields,confirm]=entry, element=document.createElement("details");
-    element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
+    element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="site"?data.site:action==="products"?{visible:true}:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
     const form=element.querySelector("form"),status=form.querySelector(".status"),button=form.querySelector("button");
     const existing=form.querySelector("select[name=id]");
     existing?.addEventListener("change",()=>{
@@ -80,7 +80,9 @@ async function admin(){
       const match=action==="productPricing"?selected?.pricing||{minimum:1,unitPrice:0,setup:0,enabled:false}:selected;
       if(!match)return;
       for(const [key,,type] of fields){
-        if(key==="id"||!(key in match))continue;
+        if(key==="id")continue;
+        if(action==="products"&&key==="visible"){form.elements[key].checked=match.visible!==false;continue;}
+        if(!(key in match))continue;
         if(type==="checkbox")form.elements[key].checked=Boolean(match[key]);
         else form.elements[key].value=type==="money"?match[key]/100:match[key];
       }
@@ -118,7 +120,7 @@ async function admin(){
     if(list){
       const block=document.createElement("div");block.className="forms";section.append(block);
       for(const entry of workflows[list]){
-        if(user.role!=="admin"&&(["staff","integrations","products","productPricing"].includes(entry[0])||
+        if(user.role!=="admin"&&(["staff","integrations","products","site","productPricing"].includes(entry[0])||
           (user.role==="finance"&&["order","fulfillment"].includes(entry[0]))||(user.role==="orders"&&entry[0]==="payment")))continue;
         workflow(entry,block);
       }
@@ -148,6 +150,35 @@ async function admin(){
     }
     if(tab==="catalog"&&data.rules){
       append("Product types","products");
+      const branding=document.createElement("section");branding.className="panel";
+      branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
+      const brandForm=branding.querySelector("form");
+      async function saveBrandImage(reset){
+        const status=brandForm.querySelector(".status"),file=brandForm.elements.file.files[0],kind=brandForm.elements.kind.value;
+        const buttons=[...brandForm.querySelectorAll("button")];
+        buttons.forEach(button=>button.disabled=true);
+        message(status,"Saving…");
+        try{
+          let image=null;
+          if(!reset){
+            if(!file||file.size>12e6)throw Error("Choose an image under 12 MB.");
+            const bitmap=await createImageBitmap(file);
+            try{
+              const canvas=document.createElement("canvas"),scale=Math.min(1,(kind==="logo"?512:1440)/Math.max(bitmap.width,bitmap.height));
+              canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+              canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+              image=canvas.toDataURL("image/webp",.87).split(",")[1];
+            }finally{bitmap.close();}
+          }
+          await api("/api/site-assets",{kind,image});
+          message(status,reset?"Default image restored.":"Image updated.");
+          brandForm.elements.file.value="";
+        }catch(error){message(status,error.message,true);}
+        finally{buttons.forEach(button=>button.disabled=false);}
+      }
+      brandForm.onsubmit=event=>{event.preventDefault();saveBrandImage(false);};
+      branding.querySelector("[data-reset-image]").onclick=()=>{if(confirm("Restore the default image?"))saveBrandImage(true);};
+      section.append(branding);
       const portfolio=document.createElement("section");portfolio.className="panel";
       portfolio.innerHTML=`<h2>Product photos</h2><form><div class="fields">${field(["id","Edit photo collection","@portfolio"],data)}${field(["product","Product type","@products"],data)}<label>Collection title<input name="name" maxlength="120" required></label><label>Caption<textarea name="description" maxlength="1500"></textarea></label><label>Product photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${field(["published","Published","checkbox"],data)}</div><p class="hint">Upload up to four photos. When editing, new uploads replace the gallery. Leave the field empty to retain the photos.</p><button>Save photos</button><p class="status" role="status"></p></form>`;
       const form=portfolio.querySelector("form");

@@ -5,13 +5,14 @@ import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { calc, rules } from "./pricing.mjs";
-import { allowed, change, permissions, published } from "./operations.mjs";
+import { allowed, change, permissions, published, siteDefaults } from "./operations.mjs";
 
 const scrypt = promisify(derive);
 const store = process.env.DATA_DIR || "data";
 mkdirSync(store, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(store + "/staff.sqlite");
 db.exec(`PRAGMA journal_mode=WAL;
+  CREATE TABLE IF NOT EXISTS brand_assets(kind TEXT PRIMARY KEY, version TEXT NOT NULL, body BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS portfolio_media(id TEXT PRIMARY KEY, mime TEXT NOT NULL, body BLOB NOT NULL);
   CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, password TEXT NOT NULL);
@@ -122,17 +123,30 @@ const catalogImageIds=["shopping-bag","magnetic-box","mailer-box","folding-carto
 function htmlText(value) {
   return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 }
-function publicCatalogMarkup(path) {
-  const data=read();
-  const cards=data.products.map(product=>{
-    const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
-    const imageIndex=catalogImageIds.indexOf(product.id);
-    const photo=gallery?`/api/portfolio-media/${gallery.images[0]}`:imageIndex>=0?`/product-${imageIndex+1}.webp`:"/hero.webp";
-    return `<article class="product-tile"><img src="${htmlText(photo)}" alt="" loading="lazy" decoding="async"><div class="product-copy"><h3>${htmlText(product.name)}</h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></article>`;
-  }).join("");
-  return `<header class="header"><a class="brand" href="/"><img width="480" height="218" src="/brand-logo-128.webp" alt="Print X Packaging"></a><nav><a href="/shop">Catalog</a><a href="/studio">Design Studio</a><a href="/admin">Staff</a></nav></header>
-    ${path==="/"?'<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>Packaging worth opening.</h1><p>Explore custom paper bags, printed boxes and finishing touches made for your brand.</p><a class="button" href="#products">Explore products ↗</a></div><img src="/hero.webp" srcset="/hero-640.webp 640w, /hero-960.webp 960w, /hero.webp 1440w" sizes="(max-width: 760px) 100vw, 54vw" fetchpriority="high" alt=""></div></section>':""}
-    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>Find your packaging</h2><p>Choose a product to start your design or talk to us about your order.</p></div><a class="button secondary" href="/studio">Design Studio ↗</a></div><div class="product-grid">${cards}</div></section>`;
+const storefrontProducts=data=>data.products.filter(item=>item.visible!==false);
+function productPhoto(data,product) {
+  const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
+  const index=catalogImageIds.indexOf(product.id);
+  return gallery?`/api/portfolio-media/${gallery.images[0]}`:index>=0?`/product-${index+1}.webp`:"/hero.webp";
+}
+function storefrontSettings(data) {
+  const site={...siteDefaults,...data.site};
+  const featured=storefrontProducts(data).find(product=>product.id===site.heroProduct);
+  const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
+  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/campaign.webp"),hasCustomHero:!!assets.hero};
+}
+const storefrontHeader=site=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a></nav></header>`;
+function publicCatalogMarkup(path,data,product) {
+  const site=storefrontSettings(data);
+  if(path.startsWith("/products/")){
+    if(!product)return storefrontHeader(site)+'<section class="product-page"><h1>Product unavailable</h1><a class="button" href="/shop">Browse products</a></section>';
+    return storefrontHeader(site)+`<section class="product-page"><a class="back-link" href="/shop">← All products</a><div class="product-detail"><img class="detail-main-image" alt="${htmlText(product.name)}" src="${htmlText(productPhoto(data,product))}"><div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></section>`;
+  }
+  const cards=storefrontProducts(data).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}"><img src="${htmlText(productPhoto(data,product))}" alt="" loading="lazy" decoding="async"></a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></article>`).join("");
+  const responsiveHero=site.heroImage==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':"";
+  return storefrontHeader(site)+`
+    ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">Explore products ↗</a><a class="button secondary" href="/studio">Start a design</a></div></div><img src="${htmlText(site.heroImage)}"${responsiveHero} fetchpriority="high" alt=""></div></section>`:""}
+    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
 }
 const server = createServer(async (req,res) => {
   res.setHeader("X-Content-Type-Options","nosniff");
@@ -144,18 +158,25 @@ const server = createServer(async (req,res) => {
   try {
     if (!path.startsWith("/api/")) {
       const script=path.match(/^\/assets\/(app|admin|definitions)\.js$/);
-      const name = script ? "/"+script[1]+".js" : ["/","/admin","/studio","/shop"].includes(path) ? "/index.html" : path;
+      const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
+      const catalogRoute=path==="/"||path==="/shop"||productRoute;
+      const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio"].includes(path) ? "/index.html" : path;
       if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
         let content = await readFile(new URL("../public"+name,import.meta.url));
-        if (path === "/") {
-          const preload = '<link rel="preload" as="image" imagesrcset="/hero-640.webp 640w, /hero-960.webp 960w, /hero.webp 1440w" imagesizes="(max-width: 760px) 100vw, 54vw">';
-          content = Buffer.from(content.toString().replace("</head>",preload+"</head>"));
+        let status=200;
+        if(catalogRoute){
+          const data=read();
+          const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
+          if(productRoute&&!product)status=404;
+          const site=storefrontSettings(data);
+          const preload=path!=="/"?"":site.heroImage==="/campaign.webp"
+            ? '<link rel="preload" as="image" fetchpriority="high" imagesrcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" imagesizes="(max-width: 760px) 100vw, 53vw">'
+            : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
+          const html=content.toString().replace("</head>",preload+"</head>");
+          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product)}</main>`));
         }
-        if(path==="/"||path==="/shop"){
-          content=Buffer.from(content.toString().replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main">${publicCatalogMarkup(path)}</main>`));
-        }
-        res.writeHead(200,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache"}:{})});res.end(content);
+        res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache"}:{})});res.end(content);
       } catch { send(res,{error:"Not found."},404); }
       return;
     }
@@ -172,17 +193,25 @@ const server = createServer(async (req,res) => {
       res.writeHead(200,{"Content-Type":row.mime,"Cache-Control":"public, max-age=300"});
       res.end(row.body); return;
     }
+    const brandKind = path.match(/^\/api\/site-assets\/(logo|hero)$/)?.[1];
+    if(brandKind&&method==="GET"){
+      const asset=db.prepare("SELECT version,body FROM brand_assets WHERE kind=?").get(brandKind);
+      if(!asset)return send(res,{error:"Image unavailable."},404);
+      const cache=url.searchParams.get("v")===asset.version?"public, max-age=31536000, immutable":"no-cache";
+      res.writeHead(200,{"Content-Type":"image/webp","Cache-Control":cache});
+      res.end(asset.body);return;
+    }
     if (path === "/api/health") return send(res,{status:"ok"});
     if (path === "/api/catalog" && method === "GET") {
       const data = read();
-      return send(res,{ products:data.products, portfolio:(data.portfolio||[]).filter(post=>post.published), contact:data.contact, banners:published(data,Date.now()),
+      return send(res,{ products:storefrontProducts(data), site:storefrontSettings(data), portfolio:(data.portfolio||[]).filter(post=>post.published), contact:data.contact, banners:published(data,Date.now()),
         options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),
           handles:data.rules.handles.map(({name})=>name),extras:data.rules.extras.map(({name,active})=>({name,active}))} });
     }
     if (path === "/api/estimate" && method === "POST") return send(res,calc(await body(req),read().rules));
     if (path === "/api/product-estimate" && method === "POST") {
       const input=await body(req), data=read();
-      const product=data.products.find(item=>item.id===input.product);
+      const product=data.products.find(item=>item.visible!==false && item.id===input.product);
       if(!product)throw Error("Choose a product.");
       return send(res,productEstimate(product,input,data.rules));
     }
@@ -201,7 +230,7 @@ const server = createServer(async (req,res) => {
           if(existing.actor!=="storefront" || existing.hash!==signature) throw Error("Request ID is already in use.");
           return existing.record;
         }
-        const data=read(), product=data.products.find(item=>item.id===(input.product||"shopping-bag"));
+        const data=read(), product=data.products.find(item=>item.visible!==false && item.id===(input.product||"shopping-bag"));
         if(!product)throw Error("This design is currently unavailable.");
         if(input.design?.extras!==undefined && (!Array.isArray(input.design.extras) || input.design.extras.length>60 ||
           !input.design.extras.every(Number.isSafeInteger))) throw Error("Check the additional options.");
@@ -247,6 +276,23 @@ const server = createServer(async (req,res) => {
       const token = req.headers.cookie.match(/printx=([a-f0-9]{64})/)[1];
       db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
       res.setHeader("Set-Cookie","printx=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(secure ? "; Secure" : ""));
+      return send(res,{ok:true});
+    }
+    if(path==="/api/site-assets"&&method==="POST"){
+      if(!allowed(user.role,"catalog"))return send(res,{error:"Access denied."},403);
+      const {kind,image}=await body(req,1450000);
+      if(!["logo","hero"].includes(kind))throw Error("Select logo or homepage image.");
+      let bytes;
+      if(image!==null){
+        if(typeof image!=="string"||! /^[A-Za-z0-9+/]+={0,2}$/.test(image))throw Error("Select a supported image.");
+        bytes=Buffer.from(image,"base64");
+        if(bytes.length>1e6||bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WEBP")throw Error("The optimized WebP image must be under 1 MB.");
+      }
+      transaction(()=>{
+        if(bytes)db.prepare("INSERT OR REPLACE INTO brand_assets VALUES(?,?,?)").run(kind,hash(bytes).slice(0,16),bytes);
+        else db.prepare("DELETE FROM brand_assets WHERE kind=?").run(kind);
+        const data=read();audit(data,user,"brand-image",kind);write(data);
+      });
       return send(res,{ok:true});
     }
     if (path === "/api/portfolio" && method === "POST") {
@@ -295,6 +341,7 @@ const server = createServer(async (req,res) => {
         shipping:can("finance") ? d.shipping : d.shipping.filter(r=>r.enabled).map(({id,name})=>({id,name})),
         methods:can("finance") ? d.methods : d.methods.filter(r=>r.enabled).map(({id,name})=>({id,name})),
         cod:d.cod, contact:can("marketing") || can("wholesale") ? d.contact : undefined, products:can("catalog") ? d.products : [],
+        site:can("catalog") ? storefrontSettings(d) : undefined,
         portfolio:can("catalog") ? (d.portfolio||[]) : [],
         rules:can("catalog") ? d.rules : undefined, audit:can("admin") ? d.audit : [],
         staff:can("admin") ? db.prepare("SELECT email,name,role FROM users").all() : [],

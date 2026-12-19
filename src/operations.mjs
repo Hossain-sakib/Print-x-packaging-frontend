@@ -7,8 +7,15 @@ const pick = (data, collection, id) => {
 };
 const active = (item, now) => item.enabled && (!item.start || Date.parse(item.start + "T00:00:00+06:00") <= now) &&
   (!item.end || Date.parse(item.end + "T23:59:59.999+06:00") >= now);
+export const siteDefaults={
+  headline:"Custom packaging for your brand.",
+  intro:"Design paper bags, boxes and printed packaging around your product. Choose the size, materials and finishes, then get a price or request a quote.",
+  catalogTitle:"Packaging products",
+  catalogIntro:"Choose a product to customize it or request a quote.",
+  heroProduct:""
+};
 export const permissions = {
-  contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  site:"catalog", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -79,7 +86,13 @@ export function change(data, action, x, id, date) {
     data.movements.push({ id, date, sku: stock.sku, location: stock.location, onHand, reserved, reason });
   }
   switch (action) {
-    case "products": return save("products", { name:str("name"), description:str("description"), studio:x.id === "shopping-bag" && x.studio === true });
+    case "products": return save("products", { name:str("name"), description:str("description"), visible:x.visible!==false, studio:x.id === "shopping-bag" && x.studio === true });
+    case "site": {
+      const heroProduct=str("heroProduct",true);
+      if(heroProduct)pick(data,"products",heroProduct);
+      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),heroProduct};
+      return "storefront";
+    }
     case "productPricing": {
       const product=pick(data,"products",x.id);
       need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
