@@ -231,18 +231,19 @@ async function studio(){
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
   <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
-  <fieldset><legend>Dimensions and quantity</legend><div class="fields">
+  <details class="studio-group" open><summary>Size and quantity</summary><div class="fields">
   ${[["h","Height (in)",10],["w","Width (in)",8],["f","Fold (in)",3],["quantity","Bag quantity",1000],["colors","Print colors",2]].map(([key,label,value])=>`<label>${label}<input type="number" name="${key}" required min="${key==="colors"?0:key==="quantity"?1:".01"}" max="${key==="colors"?32:key==="quantity"?1000000:100}" step="${["quantity","colors"].includes(key)?1:".01"}" value="${value}"></label>`).join("")}
-  </div></fieldset><fieldset><legend>Paper and finish</legend><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
-  <label>Lamination<select name="lamination"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label>
-  ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
-  </div></fieldset><fieldset><legend>Artwork and preview</legend><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
+  </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></details>
+  <details class="studio-group" open><summary>Paper and finish</summary><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
+  <label>Lamination<select name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
+  ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label class="finish-option"><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
+  </div></details><details class="studio-group" open><summary>Artwork and preview</summary><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
   <label>Artwork size<input name="art" type="range" min="15" max="95" value="60"></label>
   <label>Horizontal position<input name="artX" type="range" min="-20" max="20" value="0"></label>
   <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
   <label>Artwork side<select name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
   <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></fieldset></form></section></div></section>
+  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></details></form></section></div></section>
   <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false"><span aria-hidden="true">⚙</span> Customize</button></div>
   <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
@@ -253,6 +254,8 @@ async function studio(){
   function showMobileQuote(text){mobileQuote.textContent=text;sheetQuote.textContent=text;}
   const phoneLayout=matchMedia("(max-width: 760px)");
   function arrangeControls(){
+    const groups=[...controls.querySelectorAll(".studio-group")];
+    groups.forEach((group,index)=>{group.open=!phoneLayout.matches||index===0;});
     if(phoneLayout.matches)sheet.querySelector(".studio-sheet-content").append(controls);
     else {
       if(sheet.open)sheet.close();
@@ -278,19 +281,29 @@ async function studio(){
   const orderButton=document.querySelector("#place-order");
   orderButton.onclick=()=>showOrder(product,orderDesign,orderTotal,channels,details);
 
+  const quantities=[...form.querySelectorAll("[data-quantity]")];
+  const laminationHelp=form.querySelector("#lamination-help");
+  for(const button of quantities)button.onclick=()=>{
+    form.elements.quantity.value=button.dataset.quantity;
+    update();
+  };
+
   function update(){
     const f=new FormData(form), value=Object.fromEntries(f);
     const price=Object.fromEntries(["h","w","f","quantity","colors","paper","handle"].map(key=>[key,Number(value[key])]));
+    for(const button of quantities)button.setAttribute("aria-pressed",String(Number(button.dataset.quantity)===price.quantity));
     const scale=190/Math.max(1,price.h,price.w);
     for(const [variable,target] of [["h","h"],["w","w"],["f","f"]])bag.style.setProperty("--"+variable,Math.max(12,Math.min(260,price[target]*scale))+"px");
     bag.style.setProperty("--paper",value.color);
     bag.style.setProperty("--art",value.art);
     bag.style.setProperty("--art-x",value.artX+"%");
     bag.style.setProperty("--art-y",value.artY+"%");
-    bag.dataset.finish=form.elements.lamination.disabled?"none":form.elements.lamination.value;
+
     document.querySelectorAll(".art").forEach(img=>img.hidden=!imageUrl || (value.side!=="both"&&!img.parentElement.classList.contains(value.side)));
     form.elements.lamination.disabled=!options.papers[price.paper]?.lamination;
     if(form.elements.lamination.disabled)form.elements.lamination.value="none";
+    laminationHelp.hidden=!form.elements.lamination.disabled;
+    bag.dataset.finish=form.elements.lamination.value;
     Object.assign(price,{lamination:form.elements.lamination.value,foil:f.has("foil"),uv:f.has("uv"),autolock:f.has("autolock"),extras:[...f.keys()].filter(k=>k.startsWith("extra:")).map(k=>Number(k.slice(6)))});
     const quoteKey=JSON.stringify(price);
     if(quoteKey===currentQuoteKey)return;
@@ -324,11 +337,11 @@ async function studio(){
         orderDesign=price;orderTotal=Math.round(result.total*100);
         showMobileQuote(bdt(result.total));
         enquiry.disabled=false;orderButton.disabled=false;
-        quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} bags · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} handle</p><details><summary>Production details</summary><p>${esc(result.machine)} press · ${result.sheet.map(n=>n.toFixed(2)).join(" × ")} in sheet · ${result.sheets.toLocaleString("en-BD")} sheets · ${result.plates} plates</p></details>`;
+        quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} bags · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} handle</p>`;
       }catch(error){
         if(request!==sequence)return;
         showMobileQuote("Unavailable");
-        quote.textContent=error.message;
+        quote.textContent=error.message.includes("exceeds the available machine sizes")?"This bag is too large for online pricing. Try smaller dimensions or contact us for a quote.":error.message;
         const retry=document.createElement("button");
         retry.type="button";retry.className="secondary";retry.textContent="Recalculate";
         retry.onclick=()=>{currentQuoteKey=undefined;update();};
