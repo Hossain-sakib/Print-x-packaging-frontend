@@ -216,3 +216,6 @@ dialog.cookie-dialog .cookie-choice{display:flex;align-items:center;gap:8px}
  .footer-grid address{padding-top:14px;border-top:1px solid #ffffff22}
  .footer-grid nav a{min-height:33px}
 }
+.footer-grid address .footer-location{margin:0 0 7px;line-height:1.48}
+.contact-location{font-style:normal;margin:0 0 14px}
+.contact-location p{margin:.2rem 0}

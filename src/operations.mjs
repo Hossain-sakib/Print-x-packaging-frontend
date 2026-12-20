@@ -101,7 +101,7 @@ export function change(data, action, x, id, date) {
       product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup};
       return product.id;
     }
-    case "contact": data.contact = { whatsapp:str("whatsapp",true), phone:str("phone",true), facebook:str("facebook",true), email:str("email",true), message:str("message",true) }; return "contact";
+    case "contact": data.contact = { whatsapp:str("whatsapp",true), phone:str("phone",true), facebook:str("facebook",true), instagram:x.instagram===undefined?data.contact.instagram||"":str("instagram",true), email:str("email",true), address:x.address===undefined?data.contact.address||"":str("address",true), message:str("message",true) }; return "contact";
     case "order": return makeOrder({ customer:str("customer"), email:str("email"), product:str("product"), quantity:n("quantity",1), subtotal:n("subtotal") });
     case "fulfillment": {
       const order = pick(data,"orders",x.id);

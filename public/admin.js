@@ -1,4 +1,4 @@
-import { workflows, columns } from "./definitions.js?v=10";
+import { workflows, columns } from "./definitions.js?v=14";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];

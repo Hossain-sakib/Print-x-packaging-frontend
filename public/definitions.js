@@ -42,7 +42,7 @@ export const workflows = {
     ["products","Add or edit product",[ref("id","Existing product","products"),["name","Name (English)"],["description","Description (English)"],["nameBn","Name (Bangla)"],["descriptionBn","Description (Bangla)"],check("studio","Shopping Bag studio available"),check("visible","Show on website")]],
     ["site","Homepage and catalog",[["headline","Banner headline"],["intro","Banner description"],["catalogTitle","Catalog heading"],["catalogIntro","Catalog introduction"],["headlineBn","Banner headline (Bangla)"],["introBn","Banner description (Bangla)"],["catalogTitleBn","Catalog heading (Bangla)"],["catalogIntroBn","Catalog introduction (Bangla)"],ref("heroProduct","Use a product image for the hero","products")]],
     ["productPricing","Set quantity pricing for another product",[ref("id","Product type","products"),number("minimum","Minimum quantity"),amount("unitPrice","Unit price (BDT)"),amount("setup","Setup fee (BDT)"),check("enabled","Online estimates enabled")]],
-    ["contact","Direct contact and default enquiry",[["whatsapp","WhatsApp (+880…)"],["phone","Direct call (+880…)"],["facebook","Facebook page","url"],["email","Email","email"],["message","Default enquiry message"]]]
+    ["contact","Direct contact and default enquiry",[["whatsapp","WhatsApp (+880…)"],["phone","Direct call (+880…)"],["facebook","Facebook page","url"],["instagram","Instagram profile","url"],["email","Email","email"],["address","Business address"],["message","Default enquiry message"]]]
   ],
   staff:[
     ["profile","Edit profile",[["name","Display name"]]],["password","Change password",[["oldPassword","Current password","password"],["newPassword","New password","password"]]],

@@ -27,7 +27,7 @@ const write = (data) => db.prepare("UPDATE state SET body=? WHERE id=1").run(JSO
 const fresh = {
   orders:[],stock:[],movements:[],suppliers:[],purchases:[],buyers:[],priceList:[],quotes:[],
   banners:[],discounts:[],methods:[],shipping:[],audit:[],cod:false,rules,
-  contact:{ whatsapp:"",phone:"",facebook:"https://www.facebook.com/printxpackaging/",email:"printxpackaging111@gmail.com",message:"Hello, I’m interested in your packaging." },
+  contact:{ whatsapp:"+8801633010251",phone:"+8801633010251",facebook:"https://www.facebook.com/printxpackaging/",instagram:"https://www.instagram.com/printxpackaging",email:"printxpackaging111@gmail.com",address:"Opposite Keraniganj Model Thana, Chairman Bari, Dhaka-1310",message:"Hello, I’m interested in your packaging." },
   products:[
     {id:"shopping-bag",name:"Shopping Bag",description:"Custom paper carry bags with your choice of material, finish and handles.",studio:true},
     {id:"magnetic-box",name:"Magnetic Box",description:"Rigid presentation boxes with a hinged magnetic closure.",studio:false},
@@ -81,6 +81,15 @@ transaction(()=>{
   if(!data.contact.email||data.contact.email==="shop@printxpackaging.com")data.contact.email=fresh.contact.email;
   if(!data.contact.facebook)data.contact.facebook=fresh.contact.facebook;
   data.contactEmailV2=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.contactChannelsV3)return;
+  for(const field of ["whatsapp","phone","instagram","address"]){
+    if(!data.contact[field])data.contact[field]=fresh.contact[field];
+  }
+  data.contactChannelsV3=true;
   write(data);
 });
 function validateRules(value, template = rules) {

@@ -1,5 +1,5 @@
-import { cookiePreference, localeRecord, translate } from "./language.js?v=4";
-import { footerMarkup } from "./footer.js?v=1";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=5";
+import { footerMarkup } from "./footer.js?v=2";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -96,9 +96,10 @@ function contact(product,c){
     ["WhatsApp",phone(c.whatsapp)?`https://wa.me/${c.whatsapp.slice(1)}?text=${encodeURIComponent(text)}`:""],
     ["Direct call",phone(c.phone)?"tel:"+c.phone:""],
     ["Facebook",/^https:\/\/(www\.)?facebook\.com\//i.test(c.facebook)?c.facebook:""],
+    ["Instagram",/^https:\/\/(www\.)?instagram\.com\//i.test(c.instagram)?c.instagram:""],
     ["Email",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)?`mailto:${c.email}?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(text)}`:""]
   ].filter(([,url])=>url);
-  popup("Contact us",`<p>${esc(product.name)}</p>${options.length?`<div class="contact-grid">${options.map(([label,url])=>`<a class="button secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
+  popup("Contact us",`<p>${esc(product.name)}</p>${c.address?`<address class="contact-location"><strong>Address</strong><p>${esc(c.address)}</p></address>`:""}${options.length?`<div class="contact-grid">${options.map(([label,url])=>`<a class="button secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
 }
 const orderStorageKey="printx-order-references";
 function storedOrders(){
@@ -592,7 +593,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=10");
+    const {openAdmin}=await import("./admin.js?v=14");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
