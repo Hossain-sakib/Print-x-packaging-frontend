@@ -231,8 +231,12 @@ async function studio(){
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
   <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
-  <details class="studio-group" open><summary>Size and quantity</summary><div class="fields">
-  ${[["h","Height (in)",10],["w","Width (in)",8],["f","Fold (in)",3],["quantity","Bag quantity",1000],["colors","Print colors",2]].map(([key,label,value])=>`<label>${label}<input type="number" name="${key}" required min="${key==="colors"?0:key==="quantity"?1:".01"}" max="${key==="colors"?32:key==="quantity"?1000000:100}" step="${["quantity","colors"].includes(key)?1:".01"}" value="${value}"></label>`).join("")}
+  <details class="studio-group" open><summary>Size and quantity</summary>
+  <fieldset class="studio-unit"><legend>Measurement unit</legend><label><input type="radio" name="measurement" value="in" checked> Inches</label><label><input type="radio" name="measurement" value="cm"> Centimeters</label></fieldset>
+  <div class="fields">
+  ${[["h","Height",10],["w","Width",8],["f","Fold",3]].map(([key,label,value])=>`<label><span>${label} (<span data-unit>in</span>)</span><input type="number" name="${key}" required min=".01" max="100" step="any" value="${value}"></label>`).join("")}
+  <label>Bag quantity<input type="number" name="quantity" required min="1" max="1000000" step="1" value="1000"></label>
+  <label>Print colors<input type="number" name="colors" required min="0" max="32" step="1" value="2"></label>
   </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></details>
   <details class="studio-group" open><summary>Paper and finish</summary><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
   <label>Lamination<select name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
@@ -288,9 +292,30 @@ async function studio(){
     update();
   };
 
+  const dimensionNames=["h","w","f"];
+  const inches=Object.fromEntries(dimensionNames.map(name=>[name,form.elements[name].valueAsNumber]));
+  let unit="in";
+  const scaleFor=value=>value==="cm"?2.54:1;
+  form.addEventListener("change",event=>{
+    if(event.target.name!=="measurement")return;
+    unit=event.target.value;
+    const ratio=scaleFor(unit);
+    for(const name of dimensionNames){
+      const field=form.elements[name];
+      field.min=String(Number((.01*ratio).toFixed(4)));
+      field.max=String(100*ratio);
+      field.value=Number.isFinite(inches[name])?String(Number((inches[name]*ratio).toFixed(4))):"";
+    }
+    form.querySelectorAll("[data-unit]").forEach(label=>label.textContent=unit);
+    update();
+  });
+
   function update(){
     const f=new FormData(form), value=Object.fromEntries(f);
-    const price=Object.fromEntries(["h","w","f","quantity","colors","paper","handle"].map(key=>[key,Number(value[key])]));
+    const price={
+      ...inches,
+      ...Object.fromEntries(["quantity","colors","paper","handle"].map(key=>[key,Number(value[key])]))
+    };
     for(const button of quantities)button.setAttribute("aria-pressed",String(Number(button.dataset.quantity)===price.quantity));
     const scale=190/Math.max(1,price.h,price.w);
     for(const [variable,target] of [["h","h"],["w","w"],["f","f"]])bag.style.setProperty("--"+variable,Math.max(12,Math.min(260,price[target]*scale))+"px");
@@ -306,6 +331,10 @@ async function studio(){
     bag.dataset.finish=form.elements.lamination.value;
     Object.assign(price,{lamination:form.elements.lamination.value,foil:f.has("foil"),uv:f.has("uv"),autolock:f.has("autolock"),extras:[...f.keys()].filter(k=>k.startsWith("extra:")).map(k=>Number(k.slice(6)))});
     const quoteKey=JSON.stringify(price);
+    const dimensions=()=>dimensionNames.map(name=>form.elements[name].value).join(" × ")+" "+unit;
+    if(Number.isFinite(price.h)&&Number.isFinite(price.w)&&Number.isFinite(price.f)&&details){
+      details=details.replace(/^[^\n]+ \(height × width × fold\)/,dimensions()+" (height × width × fold)");
+    }
     if(quoteKey===currentQuoteKey)return;
     currentQuoteKey=quoteKey;
     clearTimeout(timer);
@@ -327,7 +356,7 @@ async function studio(){
         const result=await api("/api/estimate",price);
         if(request!==sequence)return;
         details=[
-          `${price.h} × ${price.w} × ${price.f} in (height × width × fold)`,
+          `${dimensions()} (height × width × fold)`,
           `${price.quantity} bags, ${price.colors} print colors`,
           options.papers[price.paper].name,options.handles[price.handle],`Lamination: ${price.lamination}`,
           ...[[price.foil,"Foil"],[price.uv,"Spot UV"],[price.autolock,"Autolock"]].flatMap(([selected,name])=>selected?[name]:[]),
@@ -349,7 +378,12 @@ async function studio(){
       }
     },220);
   }
-  form.addEventListener("input",event=>{if(event.target.name!=="rotation")update();});
+  form.addEventListener("input",event=>{
+    const {name,valueAsNumber}=event.target;
+    if(name==="rotation"||name==="measurement")return;
+    if(dimensionNames.includes(name))inches[name]=valueAsNumber/scaleFor(unit);
+    update();
+  });
   form.addEventListener("submit",event=>event.preventDefault());
   const artworkImages=[...bag.querySelectorAll(".art")];
   const removeArtwork=document.querySelector("#remove-artwork");
