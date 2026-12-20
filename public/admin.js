@@ -16,7 +16,7 @@ function field(field,data,preset={}){
   if(type==="checkbox")return `<label><input name="${key}" type="checkbox"${value===true?" checked":""}>${label}</label>`;
   return `<label>${label}<input name="${key}" type="${type==="money"?"number":type||"text"}" value="${esc(type==="money"&&value!==""?value/100:value)}"${type==="money"?' step=".01"':""}></label>`;
 }
-function table(title,items,cols,{report=false,invoices=false,orders=false}={}){
+function table(title,items,cols,{report=false,invoices=false,orders=false,edit=null}={}){
   const host=document.createElement("section");host.className="panel";
   host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap" tabindex="0"></div>`;
   const cell=(row,key)=> ({total:()=>bdt(total(row)/100),available:()=>row.onHand-row.reserved,due:()=>row.quantity-row.received,
@@ -29,7 +29,8 @@ function table(title,items,cols,{report=false,invoices=false,orders=false}={}){
     const selector=name=>host.querySelector(`[name="${name}"]`)?.value||"";
     const from=selector("from"),to=selector("to"),fulfillment=selector("fulfillment"),payment=selector("payment");
     result=items.filter(row=>{const d=(row.date||"").slice(0,10);return(!from||d>=from)&&(!to||d<=to)&&(!fulfillment||row.fulfillment===fulfillment)&&(!payment||row.payment===payment)&&cols.some(([key])=>String(cell(row,key)).toLowerCase().includes(term));});
-    host.querySelector(".table-wrap").innerHTML=result.length?`<table><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":""}</tr></thead><tbody>${result.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
+    host.querySelector(".table-wrap").innerHTML=result.length?`<table><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${result.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
+    for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(result[Number(button.dataset.editRow)]);
     host.querySelectorAll("[data-invoice]").forEach(btn=>btn.onclick=()=>{
       const row=result[btn.dataset.invoice];
       const dialog=popup("Print X Packaging invoice",`<p>${esc(row.id)}</p><p>${esc(row.customer)} · ${esc(row.email)}</p><p>${esc(row.product)} × ${row.quantity}</p>${row.phone?`<p>${esc(row.phone)}</p>`:""}${row.design?`<p>${esc(row.design.h)} × ${esc(row.design.w)} × ${esc(row.design.f)} in · ${esc(row.design.paper)} · ${esc(row.design.handle)} · ${esc(row.design.colors)} colors · ${esc(row.design.lamination)} lamination</p><p>${esc([row.design.foil&&"Foil",row.design.uv&&"Spot UV",row.design.autolock&&"Autolock",...row.design.extras].filter(Boolean).join(", "))}</p>`:""}${row.requirements?`<p>${esc(row.requirements)}</p>`:""}<p>Subtotal ${bdt(row.subtotal/100)} · Shipping ${bdt(row.delivery/100)} · Discount ${bdt(row.discount/100)}</p><p><strong>Total ${bdt(total(row)/100)}</strong></p><button id="print-invoice">Print invoice</button>`,"invoice");
@@ -73,6 +74,7 @@ async function admin(){
   }
   function workflow(entry,container){
     const [action,title,fields,confirm]=entry, element=document.createElement("details");
+    element.dataset.workflow=action;
     element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="site"?data.site:action==="products"?{visible:true}:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
     const form=element.querySelector("form"),status=form.querySelector(".status"),button=form.querySelector("button");
     const existing=form.querySelector("select[name=id]");
@@ -119,7 +121,20 @@ async function admin(){
     section.innerHTML=`<header class="section-heading"><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront ↗</a></header>`;
     const list={"orders":"orders","inventory":"inventory","wholesale":"wholesale","promotions":"promotions","payments":"payments","reports":"staff","catalog":"catalog"}[tab];
     if(list){
-      const block=document.createElement("div");block.className="forms";section.append(block);
+      const block=document.createElement("div");block.className="forms";
+      const tools=document.createElement("section");tools.className="panel workflow-tools";
+      tools.innerHTML='<div class="workflow-heading"><h2>Actions</h2><label>Find an action<input type="search" placeholder="Search available actions"></label></div><p class="workflow-no-match" hidden>No actions match.</p>';
+      tools.append(block);section.append(tools);
+      const filter=tools.querySelector("input");
+      filter.oninput=()=>{
+        const query=filter.value.trim().toLowerCase();
+        let matches=0;
+        for(const item of block.children){
+          item.hidden=!item.querySelector("summary").textContent.toLowerCase().includes(query);
+          if(!item.hidden)matches++;
+        }
+        tools.querySelector(".workflow-no-match").hidden=matches>0;
+      };
       for(const entry of workflows[list]){
         if(user.role!=="admin"&&(["staff","integrations","products","site","productPricing"].includes(entry[0])||
           (user.role==="finance"&&["order","fulfillment"].includes(entry[0]))||(user.role==="orders"&&entry[0]==="payment")))continue;
@@ -150,7 +165,17 @@ async function admin(){
       if(user.role==="admin"){append("Staff roles","staff");append("Audit log","audit",{report:true});}
     }
     if(tab==="catalog"&&data.rules){
-      append("Product types","products");
+      append("Product types","products",{edit:product=>{
+        const editor=section.querySelector('[data-workflow="products"]');
+        if(!editor)return;
+        const search=section.querySelector(".workflow-heading input");
+        search.value="";search.dispatchEvent(new Event("input"));
+        editor.open=true;
+        const pick=editor.querySelector("select[name=id]");
+        pick.value=product.id;
+        pick.dispatchEvent(new Event("change"));
+        editor.querySelector("input[name=name]").focus();
+      }});
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");

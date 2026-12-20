@@ -84,6 +84,19 @@ function mountSlider(slides){
   show(0,false);
 }
 
+function buyingGuide(){
+  return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
+    <li><strong>Choose your packaging</strong><p>Compare bags, boxes, cartons and printed finishing touches. Open a product to see its photos and options.</p></li>
+    <li><strong>Make it yours</strong><p>Set your size, quantity and finishes. In the Shopping Bag Studio, you can preview your artwork and see a live estimate.</p></li>
+    <li><strong>Confirm the details</strong><p>Submit your order or send us your brief. We’ll confirm artwork, production and delivery with you.</p></li>
+  </ol></section>
+  <section class="buying-faq"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div>
+    <details><summary>What should I include in a quote request?</summary><p>Tell us the product type, dimensions, quantity, print colors, preferred finish, and when you need it. Include your artwork if it’s ready.</p></details>
+    <details><summary>Which shopping bag papers can be laminated?</summary><p>Swedish and Art Paper support glossy or matte lamination. The Studio shows what’s available for the paper you choose.</p></details>
+    <details><summary>Can I order a product without an online price?</summary><p>Yes. Open its product page and send us your specifications and quantity for a quote.</p></details>
+    <details><summary>Does the artwork preview send my file?</summary><p>The preview stays in your browser. We’ll confirm how to share the production file after you submit your order or enquiry.</p></details>
+  </div></section>`;
+}
 async function catalog(){
   const data=await loadCatalog();
   const home=location.pathname==="/";
@@ -104,8 +117,9 @@ async function catalog(){
       <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize <span aria-hidden="true">↗</span></a><button class="secondary" data-contact="${esc(product.id)}">Contact us</button></div></div></article>`;
     }).join("")}</div>
   </section>
+  ${home?buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us <span aria-hidden="true">↗</span></button></section>
-  <footer class="catalog-footer"><a class="brand" href="/">Print X Packaging</a><a href="#products">Products</a><a href="/studio">Design Studio</a><a href="/admin">Staff</a></footer>`;
+  <footer class="catalog-footer"><a class="brand" href="/">Print X Packaging</a><a href="#products">Products</a><a href="/studio">Design Studio</a><a href="/#how-to-order">How to order</a><a href="/admin">Staff</a></footer>`;
   if(home)mountSlider(slides);
   for(const button of main.querySelectorAll("[data-contact]")){
     button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
@@ -216,7 +230,7 @@ async function studio(){
   <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
-  <section class="panel studio-config"><h2>Configure your bag</h2><form id="studio">
+  <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
   <fieldset><legend>Dimensions and quantity</legend><div class="fields">
   ${[["h","Height (in)",10],["w","Width (in)",8],["f","Fold (in)",3],["quantity","Bag quantity",1000],["colors","Print colors",2]].map(([key,label,value])=>`<label>${label}<input type="number" name="${key}" required min="${key==="colors"?0:key==="quantity"?1:".01"}" max="${key==="colors"?32:key==="quantity"?1000000:100}" step="${["quantity","colors"].includes(key)?1:".01"}" value="${value}"></label>`).join("")}
   </div></fieldset><fieldset><legend>Paper and finish</legend><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
@@ -228,9 +242,36 @@ async function studio(){
   <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
   <label>Artwork side<select name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
   <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></fieldset></form></section></div></section>`;
+  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></fieldset></form></section></div></section>
+  <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false"><span aria-hidden="true">⚙</span> Customize</button></div>
+  <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
+  const sheet=document.querySelector("#studio-sheet"), controls=document.querySelector("#studio-controls");
+  const controlsHome=controls.parentElement, customize=document.querySelector("#open-studio-controls");
+  const mobileQuote=document.querySelector("#mobile-quote"), sheetQuote=document.querySelector("#sheet-quote");
+  function showMobileQuote(text){mobileQuote.textContent=text;sheetQuote.textContent=text;}
+  const phoneLayout=matchMedia("(max-width: 760px)");
+  function arrangeControls(){
+    if(phoneLayout.matches)sheet.querySelector(".studio-sheet-content").append(controls);
+    else {
+      if(sheet.open)sheet.close();
+      controlsHome.append(controls);
+    }
+  }
+  phoneLayout.addEventListener("change",arrangeControls);
+  arrangeControls();
+  customize.onclick=()=>{
+    if(!sheet.open){sheet.showModal();customize.setAttribute("aria-expanded","true");}
+  };
+  sheet.addEventListener("close",()=>{
+    customize.setAttribute("aria-expanded","false");
+    if(phoneLayout.matches)customize.focus();
+  });
+  sheet.addEventListener("click",event=>{if(event.target===sheet)sheet.close();});
+  document.querySelector("#close-studio-controls").onclick=()=>sheet.close();
+  document.querySelector("#done-studio-controls").onclick=()=>sheet.close();
+
   let timer, sequence=0, imageUrl, details, orderDesign, orderTotal, currentQuoteKey;
   const enquiry=document.querySelector("#studio-contact");
   enquiry.onclick=()=>contact({name:"Shopping Bag",details},channels);
@@ -257,12 +298,14 @@ async function studio(){
     clearTimeout(timer);
     const request=++sequence;
     orderButton.disabled=true;
+    showMobileQuote("Updating…");
     enquiry.disabled=false;
     details=`Requested quantity: ${price.quantity||"To confirm"}`;
     quote.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Updating your estimate…"}));
     const dimensionFields=["h","w","f","quantity","colors"];
     const invalid=dimensionFields.map(key=>form.elements[key]).find(input=>!input.validity.valid);
     if(invalid){
+      showMobileQuote("Check options");
       quote.textContent=invalid.closest("label").textContent.trim()+": "+invalid.validationMessage;
       return;
     }
@@ -279,10 +322,12 @@ async function studio(){
           `Estimated total: ${bdt(result.total)}`
         ].join("\n");
         orderDesign=price;orderTotal=Math.round(result.total*100);
+        showMobileQuote(bdt(result.total));
         enquiry.disabled=false;orderButton.disabled=false;
         quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} bags · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} handle</p><details><summary>Production details</summary><p>${esc(result.machine)} press · ${result.sheet.map(n=>n.toFixed(2)).join(" × ")} in sheet · ${result.sheets.toLocaleString("en-BD")} sheets · ${result.plates} plates</p></details>`;
       }catch(error){
         if(request!==sequence)return;
+        showMobileQuote("Unavailable");
         quote.textContent=error.message;
         const retry=document.createElement("button");
         retry.type="button";retry.className="secondary";retry.textContent="Recalculate";
@@ -385,7 +430,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=5");
+    const {openAdmin}=await import("./admin.js?v=6");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
@@ -400,4 +445,6 @@ try{
     status.textContent="Some interactive features didn’t load. Refresh to try again.";
     main.querySelector(".catalog-section,.product-page").before(status);
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
+} finally{
+  document.querySelector("#loading-pack")?.remove();
 }
