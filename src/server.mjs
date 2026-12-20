@@ -1,3 +1,4 @@
+import { icon } from "../public/icons.js";
 import { footerMarkup } from "../public/footer.js";
 import { cookiePreference, customerLanguage, localeRecord, translate } from "../public/language.js";
 import { createServer } from "node:http";
@@ -159,9 +160,9 @@ function storefrontSettings(data) {
   const site={...siteDefaults,...data.site};
   const featured=storefrontProducts(data).find(product=>product.id===site.heroProduct);
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
-  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/campaign.webp"),hasCustomHero:!!assets.hero};
+  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/edition.webp"),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${translate("Products",language)}</a><a href="/studio">${translate("Design Studio",language)}</a></nav></header>`;
+const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()),
     options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
@@ -179,7 +180,7 @@ function publicCatalogMarkup(path,data,product,language) {
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("← All products")}</a><div class="product-detail"><img class="detail-main-image" alt="${htmlText(product.name)}" src="${htmlText(productPhoto(data,product))}"><div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></section>`;
   }
   const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}"><img src="${htmlText(productPhoto(data,product))}" alt="" loading="lazy" decoding="async"></a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
-  const responsiveHero=site.heroImage==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':"";
+  const responsiveHero=site.heroImage==="/edition.webp"?' srcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':"";
   return header+`
     ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">${t("Explore products")} ↗</a><a class="button secondary" href="/studio">${t("Start a design")}</a></div></div><img src="${htmlText(site.heroImage)}"${responsiveHero} fetchpriority="high" alt=""></div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
@@ -193,7 +194,7 @@ const server = createServer(async (req,res) => {
   const secure = process.env.SECURE_COOKIES === "true";
   try {
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||productRoute;
       const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio"].includes(path) ? "/index.html" : path;
@@ -211,8 +212,8 @@ const server = createServer(async (req,res) => {
           const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
           if(productRoute&&!product)status=404;
           const site=storefrontSettings(data);
-          const preload=path!=="/"?"":site.heroImage==="/campaign.webp"
-            ? '<link rel="preload" as="image" fetchpriority="high" imagesrcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" imagesizes="(max-width: 760px) 100vw, 53vw">'
+          const preload=path!=="/"?"":site.heroImage==="/edition.webp"
+            ? '<link rel="preload" as="image" fetchpriority="high" imagesrcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" imagesizes="(max-width: 760px) 100vw, 53vw">'
             : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
           const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);

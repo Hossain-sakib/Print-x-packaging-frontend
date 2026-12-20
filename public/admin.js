@@ -1,7 +1,9 @@
+import { icon } from "./icons.js?v=1";
 import { workflows, columns } from "./definitions.js?v=14";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
+const sectionIcons={overview:"overview",orders:"orders",inventory:"box",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront"};
 const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"]};
 
 function field(field,data,preset={}){
@@ -62,7 +64,7 @@ async function admin(){
   let active=scope.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):"overview";
   let data;
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
-  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${title}</button>`).join("")}</nav></aside>
+  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></aside>
   <section class="workspace"><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
   document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
   const section=document.querySelector("#section");

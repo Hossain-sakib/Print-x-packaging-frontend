@@ -47,7 +47,7 @@ const bangla = {
   "Height":"উচ্চতা","Width":"প্রস্থ","Fold":"ভাঁজ","Bag quantity":"ব্যাগের সংখ্যা","Print colors":"প্রিন্টের রং",
   "Paper":"কাগজ","Handle":"হাতল","Lamination":"লেমিনেশন","None":"লাগবে না","Glossy":"গ্লসি","Matte":"ম্যাট",
   "Choose Swedish or Art Paper to add lamination.":"লেমিনেশনের জন্য সুইডিশ বা আর্ট পেপার বেছে নিন।",
-  "Foil print":"ফয়েল প্রিন্ট","Spot UV":"স্পট ইউভি","Autolock":"অটোলক","Preview color":"প্রিভিউয়ের রং",
+  "Foil print":"ফয়েল প্রিন্ট","Spot UV":"স্পট ইউভি","Autolock":"অটোলক","Preview color":"প্রিভিউয়ের রং","Live preview":"লাইভ প্রিভিউ",
   "Artwork size":"ডিজাইনের সাইজ","Horizontal position":"ডান-বাম অবস্থান","Vertical position":"ওপর-নিচ অবস্থান","Artwork side":"ডিজাইনের দিক",
   "Front":"সামনে","Side":"পাশে","Back":"পেছনে","Both":"দুই পাশে","Angled":"কোণ থেকে",
   "Upload artwork":"ডিজাইন আপলোড করুন","Remove artwork":"ডিজাইন সরান","Artwork removed.":"ডিজাইন সরানো হয়েছে।",
@@ -93,7 +93,11 @@ const bangla = {
   "Play banners":"ব্যানার চালু করুন","Pause banners":"ব্যানার থামান",
   "Custom bags, boxes, and printed packaging.":"কাস্টম ব্যাগ, বক্স আর প্রিন্টেড প্যাকেজিং।",
   "Address":"ঠিকানা","Explore":"ঘুরে দেখুন","Ordering help":"অর্ডারে সহায়তা",
-  "For quotes and order enquiries.":"কোটেশন বা অর্ডার নিয়ে জানতে ইমেইল করুন।"
+  "For quotes and order enquiries.":"কোটেশন বা অর্ডার নিয়ে জানতে ইমেইল করুন।",
+  "Find a product":"পণ্য খুঁজুন","Search packaging":"প্যাকেজিং খুঁজুন",
+  "No products match your search.":"এই নামে কোনো পণ্য পাওয়া যায়নি।",
+  "Getting a quote":"দাম জানতে যা লাগবে",
+  "Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.":"সাইজ, পরিমাণ আর কী ধরনের ফিনিশ চান, তা ঠিক করে রাখুন। ডিজাইন তৈরি থাকলে যোগাযোগের সময় জানাবেন।"
 };
 
 export const translate = (text, language) => language==="bn" && Object.hasOwn(bangla,text) ? bangla[text] : text;

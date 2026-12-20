@@ -1,5 +1,6 @@
-import { cookiePreference, localeRecord, translate } from "./language.js?v=5";
-import { footerMarkup } from "./footer.js?v=2";
+import { icon } from "./icons.js?v=1";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=6";
+import { footerMarkup } from "./footer.js?v=3";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -29,8 +30,7 @@ function languageLink(){
   url.searchParams.set("lang",language==="bn"?"en":"bn");
   return url.pathname+url.search+url.hash;
 }
-const icon=(glyph)=>`<span class="ui-icon" aria-hidden="true">${glyph}</span>`;
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("◉")} My Account</button><button type="button" data-top-contact>${icon("✉")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>Cookie preferences</button></aside>`;
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
 function preserveLanguage(path){
   if(language!=="bn"||cookiePreference(document.cookie)==="functional")return path;
   if(!path.startsWith("/")||path.startsWith("//")||path.startsWith("/admin"))return path;
@@ -57,7 +57,8 @@ function preferenceDialog(){
   dialog.querySelector("[data-save-preferences]").onclick=()=>save(dialog.querySelector("[name=remember-language]").checked);
   dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
 }
-const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a>'}</nav></header>`;
+const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class="studio-nav" href="/studio">${icon("sliders")} Design Studio</a>`;
+const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const value=await response.json();
@@ -80,7 +81,7 @@ async function loadCatalog(){
 function message(el,text,error=false){el.textContent=t(text);el.classList.toggle("error",error);}
 function popup(title,content,extra=""){
   const d=document.createElement("dialog"); d.className=extra;
-  d.innerHTML=`<button class="secondary close" type="button" aria-label="Close">×</button><h2>${esc(title)}</h2>${content}`;
+  d.innerHTML=`<button class="secondary close" type="button" aria-label="Close">${icon("close")}</button><h2>${esc(title)}</h2>${content}`;
   document.body.append(d);
   d.querySelector(".close").onclick=()=>d.close();
   d.addEventListener("close",()=>d.remove());
@@ -93,13 +94,13 @@ function contact(product,c){
   const text=[language==="bn"&&c.message==="Hello, I’m interested in your packaging."?"হ্যালো, আমি আপনার প্যাকেজিং সম্পর্কে জানতে চাই।":c.message,product.name,product.details].filter(Boolean).join("\n");
   const phone=value=>/^\+[1-9]\d{6,14}$/.test(value);
   const options=[
-    ["WhatsApp",phone(c.whatsapp)?`https://wa.me/${c.whatsapp.slice(1)}?text=${encodeURIComponent(text)}`:""],
-    ["Direct call",phone(c.phone)?"tel:"+c.phone:""],
-    ["Facebook",/^https:\/\/(www\.)?facebook\.com\//i.test(c.facebook)?c.facebook:""],
-    ["Instagram",/^https:\/\/(www\.)?instagram\.com\//i.test(c.instagram)?c.instagram:""],
-    ["Email",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)?`mailto:${c.email}?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(text)}`:""]
-  ].filter(([,url])=>url);
-  popup("Contact us",`<p>${esc(product.name)}</p>${c.address?`<address class="contact-location"><strong>Address</strong><p>${esc(c.address)}</p></address>`:""}${options.length?`<div class="contact-grid">${options.map(([label,url])=>`<a class="button secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
+    ["WhatsApp","message",phone(c.whatsapp)?`https://wa.me/${c.whatsapp.slice(1)}?text=${encodeURIComponent(text)}`:""],
+    ["Direct call","phone",phone(c.phone)?"tel:"+c.phone:""],
+    ["Facebook","facebook",/^https:\/\/(www\.)?facebook\.com\//i.test(c.facebook)?c.facebook:""],
+    ["Instagram","instagram",/^https:\/\/(www\.)?instagram\.com\//i.test(c.instagram)?c.instagram:""],
+    ["Email","mail",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)?`mailto:${c.email}?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(text)}`:""]
+  ].filter(([,,url])=>url);
+  popup("Contact us",`<p>${esc(product.name)}</p>${c.address?`<address class="contact-location"><strong>${icon("pin")} Address</strong><p>${esc(c.address)}</p></address>`:""}${options.length?`<div class="contact-grid">${options.map(([label,symbol,url])=>`<a class="button secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${icon(symbol)}${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
 }
 const orderStorageKey="printx-order-references";
 function storedOrders(){
@@ -144,7 +145,7 @@ function mountSlider(slides){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
-    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} <span aria-hidden="true">↗</span></a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
+    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/edition.webp"?' srcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
@@ -170,9 +171,9 @@ function mountSlider(slides){
 
 function packagingHighlights(products){
   const useCases=[
-    ["shopping-bag","Retail and events","Give customers a carry bag with your own artwork, handle and finish.","◇"],
-    ["mailer-box","Online orders","Explore corrugated packaging for delivery and branded unboxing.","▣"],
-    ["magnetic-box","Gifts and presentation","Give gift sets, samples and special releases a sturdy presentation box.","✦"]
+    ["shopping-bag","Retail and events","Give customers a carry bag with your own artwork, handle and finish.","bags"],
+    ["mailer-box","Online orders","Explore corrugated packaging for delivery and branded unboxing.","truck"],
+    ["magnetic-box","Gifts and presentation","Give gift sets, samples and special releases a sturdy presentation box.","gift"]
   ];
   const visible=useCases.filter(([id])=>products.some(product=>product.id===id));
   if(!visible.length)return "";
@@ -202,19 +203,30 @@ async function catalog(){
     ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:"/hero.webp",href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls"><button type="button" data-prev aria-label="Previous banner">←</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">→</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls"><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div></div>
+    <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input type="search" id="catalog-search" placeholder="Search packaging"></span></label></div>
     <div class="product-grid">${data.products.map(product=>{
       const photo=productImages(data,product)[0]||productPhotos[product.id]||"/hero.webp";
       return `<article class="product-tile" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}"><img src="${esc(photo)}" alt="" loading="lazy" decoding="async"></a>
-      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize <span aria-hidden="true">↗</span></a><button class="secondary" data-contact="${esc(product.id)}">Contact us</button></div></div></article>`;
-    }).join("")}</div>
+      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize ${icon("external")}</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
+    }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data.products)+buyingGuide():""}
-  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us <span aria-hidden="true">↗</span></button></section>
+  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us ${icon("external")}</button></section>
   `;
   if(home)mountSlider(slides);
+  const search=main.querySelector("#catalog-search");
+  const tiles=[...main.querySelectorAll(".product-tile")];
+  search.oninput=()=>{
+    const query=search.value.trim().toLocaleLowerCase(language);
+    let visible=0;
+    tiles.forEach(tile=>{
+      tile.hidden=!tile.querySelector(".product-copy").textContent.toLocaleLowerCase(language).includes(query);
+      if(!tile.hidden)visible++;
+    });
+    main.querySelector("#catalog-empty").hidden=visible!==0;
+  };
   for(const button of main.querySelectorAll("[data-contact]")){
     button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
   }
@@ -253,6 +265,7 @@ async function productPage(){
       </div>
     </div>
   </section>`;
+  main.querySelector(".product-page").insertAdjacentHTML("beforeend",`<aside class="product-notes">${icon("orders")}<div><h2>Getting a quote</h2><p>Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.</p></div></aside>`);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
   const thumbnails=[...main.querySelectorAll("[data-photo]")];
   for(const thumbnail of thumbnails)thumbnail.onclick=()=>{
@@ -322,14 +335,14 @@ async function studio(){
   }
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} ${t("Studio")}</h1>${picker}<div class="studio">
-  <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
-  <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
+  <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
+  <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
   <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
   <div class="studio-steps" role="group" aria-label="Customize your bag">
-    <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("↔")} Size</button>
-    <button type="button" class="secondary" data-step="1" aria-pressed="false">${icon("▤")} Materials</button>
-    <button type="button" class="secondary" data-step="2" aria-pressed="false">${icon("✦")} Artwork</button>
+    <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("ruler")} Size</button>
+    <button type="button" class="secondary" data-step="1" aria-pressed="false">${icon("layers")} Materials</button>
+    <button type="button" class="secondary" data-step="2" aria-pressed="false">${icon("image")} Artwork</button>
   </div>
   <section class="studio-group"><h3>Size and quantity</h3>
   <fieldset class="studio-unit"><legend>Measurement unit</legend><label><input type="radio" name="measurement" value="in" checked> Inches</label><label><input type="radio" name="measurement" value="cm"> Centimeters</label></fieldset>
@@ -349,7 +362,7 @@ async function studio(){
   <label>Artwork side<select name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
   <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
   </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></section></form></section></div></section>
-  <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false"><span aria-hidden="true">⚙</span> Customize</button></div>
+  <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} Customize</button></div>
   <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
@@ -552,7 +565,7 @@ async function studio(){
     if(frame!==undefined)cancelAnimationFrame(frame);
     frame=undefined;lastTime=undefined;
     spin.setAttribute("aria-pressed","false");
-    spin.textContent=t("↻ Play 360°");
+    spin.innerHTML=icon("orbit")+esc(t("Play 360°"));
     preview.classList.remove("camera-moving");
   }
   function animate(time){
@@ -593,7 +606,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=14");
+    const {openAdmin}=await import("./admin.js?v=15");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
