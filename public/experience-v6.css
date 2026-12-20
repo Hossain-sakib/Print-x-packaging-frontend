@@ -125,3 +125,44 @@ html:has(.studio-sheet[open]){overflow:hidden}
 html[lang=bn] body{font-family:"Noto Sans Bengali","Nirmala UI",Vrinda,Arial,sans-serif}
 html[lang=bn] .storefront .banner-copy h1,html[lang=bn] .storefront .catalog-heading :is(h1,h2),html[lang=bn] .product-detail h1,html[lang=bn] .design-studio h1,html[lang=bn] .buying-guide h2,html[lang=bn] .buying-faq h2,html[lang=bn] .catalog-help h2{font-family:inherit;letter-spacing:0;line-height:1.18}
 html[lang=bn] .storefront .banner-copy h1{font-size:clamp(2.25rem,4.8vw,5.5rem);max-width:19ch}
+.loading-pack{inset:0;translate:none;width:auto;height:auto;margin:0;border:0;border-radius:0;background:#fff;box-shadow:none;z-index:30;animation:pack-dismiss .2s 2.4s both}
+.loading-pack.loader-done{animation:pack-dismiss .18s ease-out both}
+.loader-logo{display:grid;place-items:center;gap:14px;animation:logo-rise .85s cubic-bezier(.3,.65,.35,1) infinite alternate}
+.loader-logo img{display:block;width:76px;height:76px;object-fit:contain;border-radius:16px;box-shadow:0 10px 34px #24243c23}
+.loader-dots{display:flex;gap:6px}
+.loading-pack .loader-dots i{position:static;display:block;width:6px;height:6px;background:#bc1632;animation:pack-bounce .65s ease infinite}
+.loading-pack .loader-dots i:nth-child(2){animation-delay:.12s;background:#e9a21e}
+.loading-pack .loader-dots i:nth-child(3){animation-delay:.24s;background:#007aab}
+@keyframes logo-rise{to{transform:translateY(-6px) rotate(-3deg)}}
+.ui-icon{display:inline-grid;place-items:center;flex:none;font:700 1.05em/1 Arial,sans-serif}
+.customer-bar button{gap:5px}
+.packaging-highlights{padding:clamp(38px,6vw,85px) var(--gutter);background:#f7f6f8}
+.packaging-highlights h2{font-size:clamp(2rem,4vw,4rem);line-height:1.06;margin:0;letter-spacing:-.06em}
+html[lang=bn] .packaging-highlights h2{letter-spacing:0;line-height:1.2}
+.highlight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2vw,26px);margin-top:23px}
+.highlight-grid article{position:relative;display:grid;grid-template-rows:auto 1fr;overflow:hidden;min-width:0;border:1px solid #e7e4e9;border-radius:14px;background:white}
+.highlight-content{position:relative;z-index:1;padding:clamp(15px,2vw,26px)}
+.highlight-content .ui-icon{width:39px;height:39px;background:#f8e5eb;color:#a81834;border-radius:9px;margin-bottom:9px}
+.highlight-content h3{margin:0;font-size:1.3rem}
+.highlight-content p{color:var(--muted);line-height:1.55}
+.highlight-grid img{width:100%;height:100%;max-height:240px;aspect-ratio:2;object-fit:cover;object-position:center 58%;display:block}
+.design-studio .preview{background:radial-gradient(ellipse at 50% 37%,#fefdfb 5%,#edeeef 67%,#d9dde0);perspective:1020px}
+.design-studio .bag{--rx:-13deg}
+.design-studio .front,.design-studio .back{border-color:#46332145;box-shadow:inset 2px 0 4px #211a1433,inset -3px 0 6px #4d2f1c44,inset 0 4px 1px #fffc,inset 0 -9px 10px #3020152a;background:linear-gradient(115deg,#ffffff49,transparent 44%,#46321c24),repeating-linear-gradient(21deg,#ffffff0c 0 1px,transparent 1px 3px),var(--paper)}
+.design-studio .face.side{background:linear-gradient(90deg,#35221857,transparent 47%,#2e201778 50%,#ffffff32 52%,#30231726),var(--paper)}
+.bag-interior{position:absolute;left:50%;top:7px;width:var(--w,160px);height:var(--f,50px);transform:translate(-50%,-50%) rotateX(90deg);background:linear-gradient(90deg,#271d18a6,#4d372b54 18% 82%,#271d18a6),var(--paper);border:2px solid #261f1b87}
+.design-studio .handle{border:.45rem solid #43372e;border-bottom:0;border-radius:49% 49% 0 0;box-shadow:inset 0 2px 1px #ffffff38,1px 1px 2px #3e251a44;transform:translateZ(2px)}
+.design-studio .bag:not([data-handle="0"]) .handle{border-color:#251e24;border-width:.55rem}
+.design-studio .bag-shadow{bottom:14%;left:27%;width:46%;filter:blur(17px);background:#32231d45}
+.studio-config .studio-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 14px}
+.studio-config .studio-steps button{padding:4px;text-align:center;white-space:normal;line-height:1.2;font-size:.85rem}
+.studio-steps button[aria-pressed=true]{border-color:#b81632;background:#fce7ed;color:#91162b}
+.studio-config .studio-group h3{font-size:1rem;margin:0 0 .65rem;padding-top:12px}
+.studio-config .studio-group:not([hidden]){padding-bottom:13px}
+.studio-config .studio-group[hidden]{display:none}
+.paper-swatches{display:flex;gap:5px;flex-wrap:wrap;grid-column:1/-1}
+.paper-swatches button{color:#262630;background:white;border:1px solid #dfe0e5;padding:3px 7px;font-size:.8rem}
+.paper-swatches button span{display:block;width:15px;height:15px;border-radius:50%;background:var(--swatch);border:1px solid #221e2733}
+.paper-swatches button[aria-pressed=true]{border-color:#b81632;background:#fce7ed;color:#91162b}
+@media(max-width:700px){.highlight-grid{grid-template-columns:1fr}.highlight-grid article{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:1fr}.highlight-grid img{max-height:none}}
+@media(prefers-reduced-motion:reduce){.loading-pack{display:none}.loader-logo,.loading-pack .loader-dots i{animation:none}}

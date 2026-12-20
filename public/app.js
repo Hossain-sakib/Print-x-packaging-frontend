@@ -1,4 +1,4 @@
-import { localeRecord, translate } from "./language.js?v=1";
+import { localeRecord, translate } from "./language.js?v=2";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -28,8 +28,9 @@ function languageLink(){
   url.searchParams.set("lang",language==="bn"?"en":"bn");
   return url.pathname+url.search+url.hash;
 }
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>My Account</button><button type="button" data-top-contact>Contact</button></aside>`;
-const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a>'}</nav></header>`;
+const icon=(glyph)=>`<span class="ui-icon" aria-hidden="true">${glyph}</span>`;
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("◉")} My Account</button><button type="button" data-top-contact>${icon("✉")} Contact</button></aside>`;
+const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a>'}</nav></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const value=await response.json();
@@ -134,6 +135,16 @@ function mountSlider(slides){
   show(0,false);
 }
 
+function packagingHighlights(products){
+  const useCases=[
+    ["shopping-bag","Retail and events","Give customers a carry bag with your own artwork, handle and finish.","◇"],
+    ["mailer-box","Online orders","Explore corrugated packaging for delivery and branded unboxing.","▣"],
+    ["magnetic-box","Gifts and presentation","Give gift sets, samples and special releases a sturdy presentation box.","✦"]
+  ];
+  const visible=useCases.filter(([id])=>products.some(product=>product.id===id));
+  if(!visible.length)return "";
+  return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button secondary" href="${productLink(id)}">View product ↗</a></div><img src="${productPhotos[id]}" alt="" loading="lazy" decoding="async"></article>`).join("")}</div></section>`;
+}
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
     <li><strong>Choose your packaging</strong><p>Compare bags, boxes, cartons and printed finishing touches. Open a product to see its photos and options.</p></li>
@@ -167,9 +178,9 @@ async function catalog(){
       <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize <span aria-hidden="true">↗</span></a><button class="secondary" data-contact="${esc(product.id)}">Contact us</button></div></div></article>`;
     }).join("")}</div>
   </section>
-  ${home?buyingGuide():""}
+  ${home?packagingHighlights(data.products)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us <span aria-hidden="true">↗</span></button></section>
-  <footer class="catalog-footer"><a class="brand" href="/">Print X Packaging</a><a href="#products">Products</a><a href="/studio">Design Studio</a><a href="/#how-to-order">How to order</a><a href="/admin">Staff</a></footer>`;
+  <footer class="catalog-footer"><a class="brand" href="/">Print X Packaging</a><a href="#products">Products</a><a href="/studio">Design Studio</a><a href="/#how-to-order">How to order</a></footer>`;
   if(home)mountSlider(slides);
   for(const button of main.querySelectorAll("[data-contact]")){
     button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
@@ -278,27 +289,33 @@ async function studio(){
   }
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} ${t("Studio")}</h1>${picker}<div class="studio">
-  <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
+  <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
   <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
-  <details class="studio-group" open><summary>Size and quantity</summary>
+  <div class="studio-steps" role="group" aria-label="Customize your bag">
+    <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("↔")} Size</button>
+    <button type="button" class="secondary" data-step="1" aria-pressed="false">${icon("▤")} Materials</button>
+    <button type="button" class="secondary" data-step="2" aria-pressed="false">${icon("✦")} Artwork</button>
+  </div>
+  <section class="studio-group"><h3>Size and quantity</h3>
   <fieldset class="studio-unit"><legend>Measurement unit</legend><label><input type="radio" name="measurement" value="in" checked> Inches</label><label><input type="radio" name="measurement" value="cm"> Centimeters</label></fieldset>
   <div class="fields">
   ${[["h","Height",10],["w","Width",8],["f","Fold",3]].map(([key,label,value])=>`<label><span>${label} (<span data-unit>in</span>)</span><input type="number" name="${key}" required min=".01" max="100" step="any" value="${value}"></label>`).join("")}
   <label>Bag quantity<input type="number" name="quantity" required min="1" max="1000000" step="1" value="1000"></label>
   <label>Print colors<input type="number" name="colors" required min="0" max="32" step="1" value="2"></label>
-  </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></details>
-  <details class="studio-group" open><summary>Paper and finish</summary><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
+  </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></section>
+  <section class="studio-group"><h3>Paper and finish</h3><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
   <label>Lamination<select name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
   ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label class="finish-option"><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
-  </div></details><details class="studio-group" open><summary>Artwork and preview</summary><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
+  </div></section><section class="studio-group"><h3>Artwork and preview</h3><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
+  <div class="paper-swatches" role="group" aria-label="Preview color">${[["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]].map(([color,name])=>`<button type="button" data-color="${color}" aria-pressed="${color==="#d9aa80"}"><span aria-hidden="true" style="--swatch:${color}"></span>${name}</button>`).join("")}</div>
   <label>Artwork size<input name="art" type="range" min="15" max="95" value="60"></label>
   <label>Horizontal position<input name="artX" type="range" min="-20" max="20" value="0"></label>
   <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
   <label>Artwork side<select name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
   <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></details></form></section></div></section>
+  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></section></form></section></div></section>
   <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false"><span aria-hidden="true">⚙</span> Customize</button></div>
   <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
@@ -308,9 +325,16 @@ async function studio(){
   const mobileQuote=document.querySelector("#mobile-quote"), sheetQuote=document.querySelector("#sheet-quote");
   function showMobileQuote(text){mobileQuote.textContent=t(text);sheetQuote.textContent=t(text);}
   const phoneLayout=matchMedia("(max-width: 760px)");
+  const groups=[...controls.querySelectorAll(".studio-group")], steps=[...controls.querySelectorAll("[data-step]")];
+  function selectStep(index){
+    for(const [step,group] of groups.entries()){
+      group.hidden=step!==index;
+      steps[step].setAttribute("aria-pressed",String(step===index));
+    }
+  }
+  steps.forEach((button,index)=>button.onclick=()=>selectStep(index));
+  selectStep(0);
   function arrangeControls(){
-    const groups=[...controls.querySelectorAll(".studio-group")];
-    groups.forEach((group,index)=>{group.open=!phoneLayout.matches||index===0;});
     if(phoneLayout.matches)sheet.querySelector(".studio-sheet-content").append(controls);
     else {
       if(sheet.open)sheet.close();
@@ -336,6 +360,11 @@ async function studio(){
   const orderButton=document.querySelector("#place-order");
   orderButton.onclick=()=>showOrder(product,orderDesign,orderTotal,channels,details);
 
+  const swatches=[...form.querySelectorAll("[data-color]")];
+  for(const button of swatches)button.onclick=()=>{
+    form.elements.color.value=button.dataset.color;
+    update();
+  };
   const quantities=[...form.querySelectorAll("[data-quantity]")];
   const laminationHelp=form.querySelector("#lamination-help");
   for(const button of quantities)button.onclick=()=>{
@@ -371,6 +400,8 @@ async function studio(){
     const scale=190/Math.max(1,price.h,price.w);
     for(const [variable,target] of [["h","h"],["w","w"],["f","f"]])bag.style.setProperty("--"+variable,Math.max(12,Math.min(260,price[target]*scale))+"px");
     bag.style.setProperty("--paper",value.color);
+    bag.dataset.handle=String(price.handle);
+    for(const button of swatches)button.setAttribute("aria-pressed",String(button.dataset.color===value.color));
     bag.style.setProperty("--art",value.art);
     bag.style.setProperty("--art-x",value.artX+"%");
     bag.style.setProperty("--art-y",value.artY+"%");
@@ -548,5 +579,10 @@ try{
   localize(main);
   main.querySelector("[data-account]")?.addEventListener("click",account);
   main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
-  document.querySelector("#loading-pack")?.remove();
+  const loading=document.querySelector("#loading-pack");
+  if(loading){
+    const done=()=>{loading.classList.add("loader-done");setTimeout(()=>loading.remove(),180);};
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches)loading.remove();
+    else setTimeout(done,Math.max(0,380-performance.now()));
+  }
 }
