@@ -1,4 +1,4 @@
-import { customerLanguage, localeRecord, translate } from "../public/language.js";
+import { cookiePreference, customerLanguage, localeRecord, translate } from "../public/language.js";
 import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -186,7 +186,7 @@ const server = createServer(async (req,res) => {
         const language=path==="/admin"?"en":customerLanguage(url.searchParams.get("lang"),req.headers.cookie);
         if(name==="/index.html"){
           content=Buffer.from(content.toString().replace('lang="en"',`lang="${language}"`).replace("Skip to content",translate("Skip to content",language)));
-          if(path!=="/admin"&&["en","bn"].includes(url.searchParams.get("lang")))res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
+          if(path!=="/admin"&&cookiePreference(req.headers.cookie)==="functional"&&["en","bn"].includes(url.searchParams.get("lang")))res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
         }
         if(catalogRoute){
           const data=read();

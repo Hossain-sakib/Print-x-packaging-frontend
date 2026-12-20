@@ -166,3 +166,34 @@ html[lang=bn] .packaging-highlights h2{letter-spacing:0;line-height:1.2}
 .paper-swatches button[aria-pressed=true]{border-color:#b81632;background:#fce7ed;color:#91162b}
 @media(max-width:700px){.highlight-grid{grid-template-columns:1fr}.highlight-grid article{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:1fr}.highlight-grid img{max-height:none}}
 @media(prefers-reduced-motion:reduce){.loading-pack{display:none}.loader-logo,.loading-pack .loader-dots i{animation:none}}
+.storefront .banner-copy h1{font-size:clamp(2.1rem,4.1vw,4rem);line-height:1.06;letter-spacing:-.052em;max-width:17ch}
+.storefront .banner-copy p{font-size:clamp(.96rem,1.15vw,1.12rem)}
+.storefront .catalog-heading h1,.storefront .catalog-heading h2,.buying-guide h2,.buying-faq h2,.packaging-highlights h2,.catalog-help h2{font-size:clamp(1.65rem,3vw,2.75rem);letter-spacing:-.045em;line-height:1.15}
+.storefront .product-detail h1,.design-studio h1{font-size:clamp(1.8rem,3.5vw,3.15rem);letter-spacing:-.04em;line-height:1.12}
+.storefront .product-copy h3{font-size:clamp(1.08rem,1.55vw,1.5rem)}
+html[lang=bn] .storefront .banner-copy h1{font-size:clamp(2rem,3.65vw,3.45rem);line-height:1.2;letter-spacing:0}
+.storefront .header,.design-studio .header{background:#ffffffdf;box-shadow:0 1px 0 #dfe2ebab}
+.storefront .banner-controls{background:#171a24dd;border-color:#ffffff40;box-shadow:0 8px 20px #090a1b32}
+.storefront .banner-controls [data-pause]{width:42px;height:38px;border-left:1px solid #ffffff40;border-radius:0 6px 6px 0}
+.storefront .banner-controls [data-pause] .ui-icon{font-size:1rem}
+.storefront .product-tile,.design-studio .studio>.panel{background:#ffffffd9;box-shadow:0 9px 28px #20273509}
+.mobile-studio-bar,.studio-sheet-header,.studio-sheet-footer{background:#fffef8ed}
+dialog.cookie-dialog{background:#fffefaed;color:#242533;border:1px solid #fff;box-shadow:0 16px 52px #15182c36}
+dialog.cookie-dialog .cookie-choice{display:flex;align-items:center;gap:8px}
+@supports(backdrop-filter:blur(12px)){
+ .storefront .header,.design-studio .header,.storefront .banner-controls,.mobile-studio-bar,dialog.cookie-dialog{backdrop-filter:blur(12px) saturate(1.25)}
+ .storefront .banner-controls{background:#171a24b8}
+ .mobile-studio-bar{background:#fffeffe0}
+ .studio-sheet{background:#f8f9fbe9;backdrop-filter:blur(12px) saturate(1.15)}
+}
+.customer-bar .cookie-link{font-size:.78rem}
+@media(max-width:440px){
+ .customer-bar{gap:6px;justify-content:space-between}
+ .customer-bar button{padding-inline:3px}
+ .customer-bar .ui-icon{display:none}
+ .storefront .banner-copy h1{font-size:clamp(1.95rem,7.7vw,2.65rem)}
+ html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.8rem,7vw,2.45rem)}
+}
+.banner-controls [data-pause]::before{content:"";width:11px;height:13px;flex:none}
+.banner-controls [data-action=pause]::before{background:linear-gradient(to right,currentColor 0 34%,transparent 34% 66%,currentColor 66%)}
+.banner-controls [data-action=play]::before{background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}

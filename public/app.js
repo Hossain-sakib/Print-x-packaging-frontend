@@ -1,4 +1,4 @@
-import { localeRecord, translate } from "./language.js?v=2";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=3";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -29,7 +29,33 @@ function languageLink(){
   return url.pathname+url.search+url.hash;
 }
 const icon=(glyph)=>`<span class="ui-icon" aria-hidden="true">${glyph}</span>`;
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("◉")} My Account</button><button type="button" data-top-contact>${icon("✉")} Contact</button></aside>`;
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("◉")} My Account</button><button type="button" data-top-contact>${icon("✉")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>Cookie preferences</button></aside>`;
+function preserveLanguage(path){
+  if(language!=="bn"||cookiePreference(document.cookie)==="functional")return path;
+  if(!path.startsWith("/")||path.startsWith("//")||path.startsWith("/admin"))return path;
+  const url=new URL(path,location.origin);
+  url.searchParams.set("lang","bn");
+  return url.pathname+url.search+url.hash;
+}
+function preservePageLinks(container){
+  for(const anchor of container.querySelectorAll("a[href]")){
+    if(!anchor.matches(".locale-link"))anchor.setAttribute("href",preserveLanguage(anchor.getAttribute("href")));
+  }
+}
+function preferenceDialog(){
+  const remember=cookiePreference(document.cookie)==="functional";
+  const dialog=popup("Cookie preferences",`<p><strong>Essential cookies</strong></p><p>These keep sign-in working and save your cookie choice.</p><label class="cookie-choice"><input type="checkbox" name="remember-language"${remember?" checked":""}>Remember my language</label><p>Save your language choice for future visits on this browser.</p><div class="actions"><button type="button" data-save-preferences>Save preferences</button><button type="button" class="secondary" data-essential-only>Essential only</button></div><p class="hint">You can change this anytime from the top bar.</p>`,"cookie-dialog");
+  const save=keep=>{
+    const secure=location.protocol==="https:"?"; Secure":"";
+    const write=(name,value,age)=>{document.cookie=`${name}=${value}; Path=/; Max-Age=${age}; SameSite=Lax${secure}`;};
+    write("cookie_pref",keep?"functional":"essential",31536000);
+    write("site_lang",keep?language:"",keep?31536000:0);
+    preservePageLinks(main);
+    dialog.close();
+  };
+  dialog.querySelector("[data-save-preferences]").onclick=()=>save(dialog.querySelector("[name=remember-language]").checked);
+  dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
+}
 const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a>'}</nav></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
@@ -59,6 +85,7 @@ function popup(title,content,extra=""){
   d.addEventListener("close",()=>d.remove());
   d.addEventListener("click",e=>{ if(e.target===d)d.close(); });
   localize(d);
+  preservePageLinks(d);
   d.showModal(); return d;
 }
 function contact(product,c){
@@ -105,7 +132,10 @@ function mountSlider(slides){
   let index=0,timer,paused=matchMedia("(prefers-reduced-motion: reduce)").matches,touchStart;
   const autoplay=()=>{
     clearInterval(timer);
-    pause.textContent=t(paused?"Play":"Pause");
+    const label=t(paused?"Play banners":"Pause banners");
+    pause.dataset.action=paused?"play":"pause";
+    pause.setAttribute("aria-label",label);
+    pause.title=label;
     if(!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
   function show(next,transition=true){
@@ -114,6 +144,7 @@ function mountSlider(slides){
     const slide=slides[index];
     list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} <span aria-hidden="true">↗</span></a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
     localize(list);
+    preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
     autoplay();
   }
@@ -169,7 +200,7 @@ async function catalog(){
     ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:"/hero.webp",href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls"><button type="button" data-prev aria-label="Previous banner">←</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">→</button><button type="button" data-pause>Pause</button></div></section>`:""}
+  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls"><button type="button" data-prev aria-label="Previous banner">←</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">→</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div></div>
     <div class="product-grid">${data.products.map(product=>{
@@ -273,7 +304,7 @@ async function studio(){
   const picker=`<label class="studio-product-picker">Product type<select id="studio-product">${products.map(item=>`<option value="${esc(item.id)}"${item.id===product?.id?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
   function bindPicker(){
     document.querySelector("#studio-product").onchange=event=>{
-      location.href="/studio?product="+encodeURIComponent(event.currentTarget.value);
+      location.href=preserveLanguage("/studio?product="+encodeURIComponent(event.currentTarget.value));
     };
   }
   if(!product){
@@ -577,6 +608,8 @@ try{
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
 } finally{
   localize(main);
+  preservePageLinks(main);
+  main.querySelector("[data-cookie-preferences]")?.addEventListener("click",preferenceDialog);
   main.querySelector("[data-account]")?.addEventListener("click",account);
   main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
   const loading=document.querySelector("#loading-pack");

@@ -81,13 +81,26 @@ const bangla = {
   "Gifts and presentation":"উপহার ও গিফট সেট",
   "Give gift sets, samples and special releases a sturdy presentation box.":"গিফট সেট, স্যাম্পল বা বিশেষ পণ্যের জন্য শক্ত, সুন্দর একটা বক্স বেছে নিন।",
   "View product":"পণ্য দেখুন","Size":"সাইজ","Materials":"কাগজ ও ফিনিশ","Artwork":"ডিজাইন",
-  "Kraft":"ক্রাফট","Cream":"ক্রিম","Red":"লাল","Charcoal":"গাঢ় ধূসর"
+  "Kraft":"ক্রাফট","Cream":"ক্রিম","Red":"লাল","Charcoal":"গাঢ় ধূসর",
+  "Cookie preferences":"কুকির সেটিংস",
+  "Essential cookies":"জরুরি কুকি",
+  "These keep sign-in working and save your cookie choice.":"সাইন ইন চালু রাখতে আর আপনার কুকির পছন্দ মনে রাখতে এগুলো লাগে।",
+  "Remember my language":"আমার ভাষা মনে রাখুন",
+  "Save your language choice for future visits on this browser.":"পরে এই ব্রাউজারে এলে আপনার বেছে নেওয়া ভাষা দেখাবে।",
+  "Save preferences":"সেটিংস সেভ করুন",
+  "Essential only":"শুধু জরুরি কুকি",
+  "You can change this anytime from the top bar.":"ওপরের বার থেকে যেকোনো সময় সেটিংস বদলাতে পারবেন।",
+  "Play banners":"ব্যানার চালু করুন","Pause banners":"ব্যানার থামান"
 };
 
 export const translate = (text, language) => language==="bn" && Object.hasOwn(bangla,text) ? bangla[text] : text;
+export function cookiePreference(cookie){
+  return cookie?.match(/(?:^|;\s*)cookie_pref=(essential|functional)(?:;|$)/)?.[1] || "";
+}
 export function customerLanguage(requested,cookie){
   if(requested==="en"||requested==="bn")return requested;
-  return cookie?.match(/(?:^|;\s*)site_lang=(en|bn)(?:;|$)/)?.[1] || "bn";
+  if(cookiePreference(cookie)==="functional")return cookie?.match(/(?:^|;\s*)site_lang=(en|bn)(?:;|$)/)?.[1] || "en";
+  return "en";
 }
 export function localeRecord(record,language,fields){
   return Object.fromEntries(fields.map(key=>[key,language==="bn"&&record[key+"Bn"]?record[key+"Bn"]:translate(record[key],language)]));
