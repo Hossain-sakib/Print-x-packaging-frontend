@@ -115,3 +115,13 @@ html:has(.studio-sheet[open]){overflow:hidden}
  .storefront .banner-copy{padding-block:25px;justify-content:safe center}
  .storefront .banner-content>img{height:100%}
 }
+.customer-bar{min-height:36px;display:flex;gap:14px;align-items:center;justify-content:flex-end;padding:2px clamp(12px,5vw,96px);background:#171a24;color:#fff}
+.customer-bar button,.customer-bar .locale-link{min-height:36px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#fff;padding:3px 4px;font-weight:650;font-size:.83rem;border:0;border-radius:4px}
+.customer-bar button:hover,.customer-bar a:hover{background:#353949}
+.customer-bar .locale-link{border:1px solid #596071;min-height:27px;padding:0 8px}
+.account-orders{padding:0;list-style:none}
+.account-orders li{border-top:1px solid var(--line);padding:8px 0;display:grid;gap:4px}
+.account-orders code{overflow-wrap:anywhere}
+html[lang=bn] body{font-family:"Noto Sans Bengali","Nirmala UI",Vrinda,Arial,sans-serif}
+html[lang=bn] .storefront .banner-copy h1,html[lang=bn] .storefront .catalog-heading :is(h1,h2),html[lang=bn] .product-detail h1,html[lang=bn] .design-studio h1,html[lang=bn] .buying-guide h2,html[lang=bn] .buying-faq h2,html[lang=bn] .catalog-help h2{font-family:inherit;letter-spacing:0;line-height:1.18}
+html[lang=bn] .storefront .banner-copy h1{font-size:clamp(2.25rem,4.8vw,5.5rem);max-width:19ch}

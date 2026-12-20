@@ -1,24 +1,55 @@
+import { localeRecord, translate } from "./language.js?v=1";
+
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-const bdt=value=>new Intl.NumberFormat("en-BD",{style:"currency",currency:"BDT"}).format(value);
+const bdt=value=>new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"}).format(value);
 const total=row=>row.subtotal+row.delivery-row.discount;
 let storefrontLogo="";
-const header=(staff=false)=>`<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a>'}</nav></header>`;
+const language=location.pathname==="/admin"?"en":document.documentElement.lang;
+const t=text=>translate(text,language);
+let currentContact={};
+function localize(root){
+  if(language!=="bn")return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode,text=node.nodeValue,key=text.trim();
+    const label=key.endsWith(" ↗")?key.slice(0,-2):key;
+    const translated=t(label);
+    if(label!==translated)node.nodeValue=text.replace(label,translated);
+  }
+  for(const item of root.querySelectorAll("[aria-label],[placeholder]")){
+    for(const attribute of ["aria-label","placeholder"]){
+      if(item.hasAttribute(attribute))item.setAttribute(attribute,t(item.getAttribute(attribute)));
+    }
+  }
+}
+function languageLink(){
+  const url=new URL(location.href);
+  url.searchParams.set("lang",language==="bn"?"en":"bn");
+  return url.pathname+url.search+url.hash;
+}
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>My Account</button><button type="button" data-top-contact>Contact</button></aside>`;
+const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':'<a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a>'}</nav></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const value=await response.json();
-  if(url==="/api/catalog"&&response.ok)storefrontLogo=value.site.logo;
+  if(url==="/api/catalog"&&response.ok){storefrontLogo=value.site.logo;currentContact=value.contact;}
   if(!response.ok)throw Error(value.error||"Unable to complete your request.");
   return value;
 }
 async function loadCatalog(){
   const embedded=document.querySelector("#catalog-data");
-  if(!embedded)return api("/api/catalog");
-  const data=JSON.parse(embedded.textContent);
+  const data=embedded?JSON.parse(embedded.textContent):await api("/api/catalog");
   storefrontLogo=data.site.logo;
-  return data;
+  currentContact=data.contact;
+  return {
+    ...data,
+    site:{...data.site,...localeRecord(data.site,language,["headline","intro","catalogTitle","catalogIntro"])},
+    products:data.products.map(product=>({...product,...localeRecord(product,language,["name","description"])})),
+    banners:data.banners.map(banner=>({...banner,...localeRecord(banner,language,["title","message"])}))
+  };
 }
-function message(el,text,error=false){el.textContent=text;el.classList.toggle("error",error);}
+function message(el,text,error=false){el.textContent=t(text);el.classList.toggle("error",error);}
 function popup(title,content,extra=""){
   const d=document.createElement("dialog"); d.className=extra;
   d.innerHTML=`<button class="secondary close" type="button" aria-label="Close">×</button><h2>${esc(title)}</h2>${content}`;
@@ -26,10 +57,11 @@ function popup(title,content,extra=""){
   d.querySelector(".close").onclick=()=>d.close();
   d.addEventListener("close",()=>d.remove());
   d.addEventListener("click",e=>{ if(e.target===d)d.close(); });
+  localize(d);
   d.showModal(); return d;
 }
 function contact(product,c){
-  const text=[c.message,product.name,product.details].filter(Boolean).join("\n");
+  const text=[language==="bn"&&c.message==="Hello, I’m interested in your packaging."?"হ্যালো, আমি আপনার প্যাকেজিং সম্পর্কে জানতে চাই।":c.message,product.name,product.details].filter(Boolean).join("\n");
   const phone=value=>/^\+[1-9]\d{6,14}$/.test(value);
   const options=[
     ["WhatsApp",phone(c.whatsapp)?`https://wa.me/${c.whatsapp.slice(1)}?text=${encodeURIComponent(text)}`:""],
@@ -38,6 +70,23 @@ function contact(product,c){
     ["Email",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)?`mailto:${c.email}?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(text)}`:""]
   ].filter(([,url])=>url);
   popup("Contact us",`<p>${esc(product.name)}</p>${options.length?`<div class="contact-grid">${options.map(([label,url])=>`<a class="button secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
+}
+const orderStorageKey="printx-order-references";
+function storedOrders(){
+  try{
+    const orders=JSON.parse(localStorage.getItem(orderStorageKey)||"[]");
+    return Array.isArray(orders)?orders.filter(value=>typeof value?.id==="string"&&typeof value?.product==="string").slice(0,15):[];
+  }catch{return [];}
+}
+function rememberOrder(id,product){
+  try{
+    const orders=storedOrders().filter(record=>record.id!==id);
+    localStorage.setItem(orderStorageKey,JSON.stringify([{id,product},...orders].slice(0,15)));
+  }catch{/* Order submission still works if browser storage is unavailable. */}
+}
+function account(){
+  const orders=storedOrders();
+  popup("My Account",`<p>${orders.length?"Order references saved on this device.":"No order references are saved on this device yet."}</p>${orders.length?`<ul class="account-orders">${orders.map(order=>`<li><strong>${esc(order.product)}</strong><code>${esc(order.id)}</code></li>`).join("")}</ul>`:""}<a class="button secondary" href="/shop">Browse products</a>`);
 }
 const productPhotos={
   "shopping-bag":"/product-1.webp","magnetic-box":"/product-2.webp","mailer-box":"/product-3.webp",
@@ -55,7 +104,7 @@ function mountSlider(slides){
   let index=0,timer,paused=matchMedia("(prefers-reduced-motion: reduce)").matches,touchStart;
   const autoplay=()=>{
     clearInterval(timer);
-    pause.textContent=paused?"Play":"Pause";
+    pause.textContent=t(paused?"Play":"Pause");
     if(!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
   function show(next,transition=true){
@@ -63,6 +112,7 @@ function mountSlider(slides){
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
     list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} <span aria-hidden="true">↗</span></a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
+    localize(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
     autoplay();
   }
@@ -199,13 +249,14 @@ function showOrder(product,design,expectedSubtotal,channels,details){
     button.disabled=true;message(status,"Submitting…");
     try{
       const {id}=await api("/api/design-orders",next,key);
-      form.replaceWith(Object.assign(document.createElement("p"),{textContent:`Order received. Your reference is ${id}.`}));
+      rememberOrder(id,product.name);
+      form.replaceWith(Object.assign(document.createElement("p"),{textContent:language==="bn"?`অর্ডার পেয়েছি। আপনার রেফারেন্স ${id}।`:`Order received. Your reference is ${id}.`}));
     }catch(error){message(status,error.message,true);button.disabled=false;}
   };
 }
 async function studio(){
   main.classList.add("design-studio");
-  const {options,products,contact:channels}=await api("/api/catalog");
+  const {options,products,contact:channels}=await loadCatalog();
   const requested=new URLSearchParams(location.search).get("product");
   const product=products.find(item=>item.id===requested)||products.find(item=>item.id==="shopping-bag"&&item.studio)||products[0];
   const picker=`<label class="studio-product-picker">Product type<select id="studio-product">${products.map(item=>`<option value="${esc(item.id)}"${item.id===product?.id?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
@@ -226,7 +277,7 @@ async function studio(){
     return;
   }
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
-  main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} Studio</h1>${picker}<div class="studio">
+  main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} ${t("Studio")}</h1>${picker}<div class="studio">
   <div class="panel"><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false"><span aria-hidden="true">↻</span> Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
@@ -255,7 +306,7 @@ async function studio(){
   const sheet=document.querySelector("#studio-sheet"), controls=document.querySelector("#studio-controls");
   const controlsHome=controls.parentElement, customize=document.querySelector("#open-studio-controls");
   const mobileQuote=document.querySelector("#mobile-quote"), sheetQuote=document.querySelector("#sheet-quote");
-  function showMobileQuote(text){mobileQuote.textContent=text;sheetQuote.textContent=text;}
+  function showMobileQuote(text){mobileQuote.textContent=t(text);sheetQuote.textContent=t(text);}
   const phoneLayout=matchMedia("(max-width: 760px)");
   function arrangeControls(){
     const groups=[...controls.querySelectorAll(".studio-group")];
@@ -306,7 +357,7 @@ async function studio(){
       field.max=String(100*ratio);
       field.value=Number.isFinite(inches[name])?String(Number((inches[name]*ratio).toFixed(4))):"";
     }
-    form.querySelectorAll("[data-unit]").forEach(label=>label.textContent=unit);
+    form.querySelectorAll("[data-unit]").forEach(label=>label.textContent=t(unit));
     update();
   });
 
@@ -343,7 +394,7 @@ async function studio(){
     showMobileQuote("Updating…");
     enquiry.disabled=false;
     details=`Requested quantity: ${price.quantity||"To confirm"}`;
-    quote.replaceChildren(Object.assign(document.createElement("p"),{textContent:"Updating your estimate…"}));
+    quote.replaceChildren(Object.assign(document.createElement("p"),{textContent:t("Updating your estimate…")}));
     const dimensionFields=["h","w","f","quantity","colors"];
     const invalid=dimensionFields.map(key=>form.elements[key]).find(input=>!input.validity.valid);
     if(invalid){
@@ -366,13 +417,14 @@ async function studio(){
         orderDesign=price;orderTotal=Math.round(result.total*100);
         showMobileQuote(bdt(result.total));
         enquiry.disabled=false;orderButton.disabled=false;
-        quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} bags · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} handle</p>`;
+        quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} ${language==="bn"?"ব্যাগ":"bags"} · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} ${language==="bn"?"হাতল":"handle"}</p>`;
+        localize(quote);
       }catch(error){
         if(request!==sequence)return;
         showMobileQuote("Unavailable");
-        quote.textContent=error.message.includes("exceeds the available machine sizes")?"This bag is too large for online pricing. Try smaller dimensions or contact us for a quote.":error.message;
+        quote.textContent=t(error.message.includes("exceeds the available machine sizes")?"This bag is too large for online pricing. Try smaller dimensions or contact us for a quote.":error.message);
         const retry=document.createElement("button");
-        retry.type="button";retry.className="secondary";retry.textContent="Recalculate";
+        retry.type="button";retry.className="secondary";retry.textContent=t("Recalculate");
         retry.onclick=()=>{currentQuoteKey=undefined;update();};
         quote.append(" ",retry);
       }
@@ -436,7 +488,7 @@ async function studio(){
     if(frame!==undefined)cancelAnimationFrame(frame);
     frame=undefined;lastTime=undefined;
     spin.setAttribute("aria-pressed","false");
-    spin.textContent="↻ Play 360°";
+    spin.textContent=t("↻ Play 360°");
     preview.classList.remove("camera-moving");
   }
   function animate(time){
@@ -447,7 +499,7 @@ async function studio(){
   spin.onclick=()=>{
     if(frame!==undefined){stopSpin();return;}
     spin.setAttribute("aria-pressed","true");
-    spin.textContent="Pause rotation";
+    spin.textContent=t("Pause rotation");
     frame=requestAnimationFrame(animate);
   };
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopSpin();});
@@ -477,7 +529,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=6");
+    const {openAdmin}=await import("./admin.js?v=10");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
@@ -493,5 +545,8 @@ try{
     main.querySelector(".catalog-section,.product-page").before(status);
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
 } finally{
+  localize(main);
+  main.querySelector("[data-account]")?.addEventListener("click",account);
+  main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
   document.querySelector("#loading-pack")?.remove();
 }

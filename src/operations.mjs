@@ -86,11 +86,11 @@ export function change(data, action, x, id, date) {
     data.movements.push({ id, date, sku: stock.sku, location: stock.location, onHand, reserved, reason });
   }
   switch (action) {
-    case "products": return save("products", { name:str("name"), description:str("description"), visible:x.visible!==false, studio:x.id === "shopping-bag" && x.studio === true });
+    case "products": return save("products", { name:str("name"), description:str("description"), nameBn:str("nameBn",true), descriptionBn:str("descriptionBn",true), visible:x.visible!==false, studio:x.id === "shopping-bag" && x.studio === true });
     case "site": {
       const heroProduct=str("heroProduct",true);
       if(heroProduct)pick(data,"products",heroProduct);
-      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),heroProduct};
+      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct};
       return "storefront";
     }
     case "productPricing": {
@@ -162,7 +162,7 @@ export function change(data, action, x, id, date) {
     case "banner": {
       const code = str("code",true).toUpperCase();
       need(!code || data.discounts.some(d => d.code === code), "Choose an existing discount.");
-      return save("banners",{ title:str("title"), message:str("message"), code, ...dates() });
+      return save("banners",{ title:str("title"), message:str("message"), titleBn:str("titleBn",true), messageBn:str("messageBn",true), code, ...dates() });
     }
     case "discount": {
       const code = str("code").toUpperCase(), kind = choice("kind",["fixed","percent","shipping"]), value = n("value");

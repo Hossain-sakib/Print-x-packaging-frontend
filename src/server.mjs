@@ -1,3 +1,4 @@
+import { customerLanguage, localeRecord, translate } from "../public/language.js";
 import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
@@ -25,7 +26,7 @@ const write = (data) => db.prepare("UPDATE state SET body=? WHERE id=1").run(JSO
 const fresh = {
   orders:[],stock:[],movements:[],suppliers:[],purchases:[],buyers:[],priceList:[],quotes:[],
   banners:[],discounts:[],methods:[],shipping:[],audit:[],cod:false,rules,
-  contact:{ whatsapp:"",phone:"",facebook:"",email:"",message:"Hello, I’m interested in your packaging." },
+  contact:{ whatsapp:"",phone:"",facebook:"",email:"shop@printxpackaging.com",message:"Hello, I’m interested in your packaging." },
   products:[
     {id:"shopping-bag",name:"Shopping Bag",description:"Custom paper carry bags with your choice of material, finish and handles.",studio:true},
     {id:"magnetic-box",name:"Magnetic Box",description:"Rigid presentation boxes with a hinged magnetic closure.",studio:false},
@@ -64,6 +65,13 @@ transaction(()=>{
   const missing=defaults.filter(product=>!data.products.some(existing=>existing.id===product.id || existing.name.toLowerCase()===product.name.toLowerCase()));
   data.products.push(...missing.slice(0,Math.max(0,7-data.products.length)));
   data.catalogV2=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.contactMenuV1)return;
+  if(!data.contact.email)data.contact.email=fresh.contact.email;
+  data.contactMenuV1=true;
   write(data);
 });
 function validateRules(value, template = rules) {
@@ -135,22 +143,27 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/campaign.webp"),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=site=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">Products</a><a href="/studio">Design Studio</a><a class="staff-link" href="/admin">Staff</a></nav></header>`;
+const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${translate("Products",language)}</a><a href="/studio">${translate("Design Studio",language)}</a><a class="staff-link" href="/admin">${translate("Staff",language)}</a></nav></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()),
     options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }
-function publicCatalogMarkup(path,data,product) {
-  const site=storefrontSettings(data);
+function publicCatalogMarkup(path,data,product,language) {
+  const rawSite=storefrontSettings(data);
+  const site={...rawSite,...localeRecord(rawSite,language,["headline","intro","catalogTitle","catalogIntro"])};
+  const header=storefrontHeader(site,language,path);
+  const t=key=>translate(key,language);
+  const localProduct=item=>({...item,...localeRecord(item,language,["name","description"])});
   if(path.startsWith("/products/")){
-    if(!product)return storefrontHeader(site)+'<section class="product-page"><h1>Product unavailable</h1><a class="button" href="/shop">Browse products</a></section>';
-    return storefrontHeader(site)+`<section class="product-page"><a class="back-link" href="/shop">← All products</a><div class="product-detail"><img class="detail-main-image" alt="${htmlText(product.name)}" src="${htmlText(productPhoto(data,product))}"><div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></section>`;
+    if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button" href="/shop">${t("Browse products")}</a></section>`;
+    product=localProduct(product);
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("← All products")}</a><div class="product-detail"><img class="detail-main-image" alt="${htmlText(product.name)}" src="${htmlText(productPhoto(data,product))}"><div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></section>`;
   }
-  const cards=storefrontProducts(data).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}"><img src="${htmlText(productPhoto(data,product))}" alt="" loading="lazy" decoding="async"></a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">Customize</a></div></div></article>`).join("");
+  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}"><img src="${htmlText(productPhoto(data,product))}" alt="" loading="lazy" decoding="async"></a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
   const responsiveHero=site.heroImage==="/campaign.webp"?' srcset="/campaign-640.webp 640w, /campaign-960.webp 960w, /campaign.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':"";
-  return storefrontHeader(site)+`
-    ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">Explore products ↗</a><a class="button secondary" href="/studio">Start a design</a></div></div><img src="${htmlText(site.heroImage)}"${responsiveHero} fetchpriority="high" alt=""></div></section>`:""}
+  return header+`
+    ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">${t("Explore products")} ↗</a><a class="button secondary" href="/studio">${t("Start a design")}</a></div></div><img src="${htmlText(site.heroImage)}"${responsiveHero} fetchpriority="high" alt=""></div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
 }
 const server = createServer(async (req,res) => {
@@ -162,7 +175,7 @@ const server = createServer(async (req,res) => {
   const secure = process.env.SECURE_COOKIES === "true";
   try {
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||productRoute;
       const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio"].includes(path) ? "/index.html" : path;
@@ -170,6 +183,11 @@ const server = createServer(async (req,res) => {
       try {
         let content = await readFile(new URL("../public"+name,import.meta.url));
         let status=200;
+        const language=path==="/admin"?"en":customerLanguage(url.searchParams.get("lang"),req.headers.cookie);
+        if(name==="/index.html"){
+          content=Buffer.from(content.toString().replace('lang="en"',`lang="${language}"`).replace("Skip to content",translate("Skip to content",language)));
+          if(path!=="/admin"&&["en","bn"].includes(url.searchParams.get("lang")))res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
+        }
         if(catalogRoute){
           const data=read();
           const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
@@ -180,9 +198,9 @@ const server = createServer(async (req,res) => {
             : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
           const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
-          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product)}</main>`));
+          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}</main>`));
         }
-        res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache"}:{})});res.end(content);
+        res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache","Vary":"Cookie"}:{})});res.end(content);
       } catch { send(res,{error:"Not found."},404); }
       return;
     }
