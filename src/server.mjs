@@ -1,3 +1,4 @@
+import { footerMarkup } from "../public/footer.js";
 import { cookiePreference, customerLanguage, localeRecord, translate } from "../public/language.js";
 import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
@@ -26,7 +27,7 @@ const write = (data) => db.prepare("UPDATE state SET body=? WHERE id=1").run(JSO
 const fresh = {
   orders:[],stock:[],movements:[],suppliers:[],purchases:[],buyers:[],priceList:[],quotes:[],
   banners:[],discounts:[],methods:[],shipping:[],audit:[],cod:false,rules,
-  contact:{ whatsapp:"",phone:"",facebook:"",email:"shop@printxpackaging.com",message:"Hello, I’m interested in your packaging." },
+  contact:{ whatsapp:"",phone:"",facebook:"https://www.facebook.com/printxpackaging/",email:"printxpackaging111@gmail.com",message:"Hello, I’m interested in your packaging." },
   products:[
     {id:"shopping-bag",name:"Shopping Bag",description:"Custom paper carry bags with your choice of material, finish and handles.",studio:true},
     {id:"magnetic-box",name:"Magnetic Box",description:"Rigid presentation boxes with a hinged magnetic closure.",studio:false},
@@ -72,6 +73,14 @@ transaction(()=>{
   if(data.contactMenuV1)return;
   if(!data.contact.email)data.contact.email=fresh.contact.email;
   data.contactMenuV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.contactEmailV2)return;
+  if(!data.contact.email||data.contact.email==="shop@printxpackaging.com")data.contact.email=fresh.contact.email;
+  if(!data.contact.facebook)data.contact.facebook=fresh.contact.facebook;
+  data.contactEmailV2=true;
   write(data);
 });
 function validateRules(value, template = rules) {
@@ -175,7 +184,7 @@ const server = createServer(async (req,res) => {
   const secure = process.env.SECURE_COOKIES === "true";
   try {
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||productRoute;
       const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio"].includes(path) ? "/index.html" : path;
@@ -198,7 +207,7 @@ const server = createServer(async (req,res) => {
             : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
           const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
-          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}</main>`));
+          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo)}</main>`));
         }
         res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache","Vary":"Cookie"}:{})});res.end(content);
       } catch { send(res,{error:"Not found."},404); }

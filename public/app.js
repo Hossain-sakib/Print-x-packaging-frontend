@@ -1,4 +1,5 @@
-import { cookiePreference, localeRecord, translate } from "./language.js?v=3";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=4";
+import { footerMarkup } from "./footer.js?v=1";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -182,7 +183,7 @@ function buyingGuide(){
     <li><strong>Make it yours</strong><p>Set your size, quantity and finishes. In the Shopping Bag Studio, you can preview your artwork and see a live estimate.</p></li>
     <li><strong>Confirm the details</strong><p>Submit your order or send us your brief. We’ll confirm artwork, production and delivery with you.</p></li>
   </ol></section>
-  <section class="buying-faq"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div>
+  <section class="buying-faq" id="before-you-order"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div>
     <details><summary>What should I include in a quote request?</summary><p>Tell us the product type, dimensions, quantity, print colors, preferred finish, and when you need it. Include your artwork if it’s ready.</p></details>
     <details><summary>Which shopping bag papers can be laminated?</summary><p>Swedish and Art Paper support glossy or matte lamination. The Studio shows what’s available for the paper you choose.</p></details>
     <details><summary>Can I order a product without an online price?</summary><p>Yes. Open its product page and send us your specifications and quantity for a quote.</p></details>
@@ -211,7 +212,7 @@ async function catalog(){
   </section>
   ${home?packagingHighlights(data.products)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us <span aria-hidden="true">↗</span></button></section>
-  <footer class="catalog-footer"><a class="brand" href="/">Print X Packaging</a><a href="#products">Products</a><a href="/studio">Design Studio</a><a href="/#how-to-order">How to order</a></footer>`;
+  `;
   if(home)mountSlider(slides);
   for(const button of main.querySelectorAll("[data-contact]")){
     button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
@@ -607,9 +608,12 @@ try{
     main.querySelector(".catalog-section,.product-page").before(status);
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
 } finally{
+  if(location.pathname!=="/admin"&&!main.querySelector(".site-footer")){
+    main.insertAdjacentHTML("beforeend",footerMarkup(currentContact,language,storefrontLogo));
+  }
   localize(main);
   preservePageLinks(main);
-  main.querySelector("[data-cookie-preferences]")?.addEventListener("click",preferenceDialog);
+  for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
   main.querySelector("[data-account]")?.addEventListener("click",account);
   main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
   const loading=document.querySelector("#loading-pack");

@@ -90,7 +90,10 @@ const bangla = {
   "Save preferences":"সেটিংস সেভ করুন",
   "Essential only":"শুধু জরুরি কুকি",
   "You can change this anytime from the top bar.":"ওপরের বার থেকে যেকোনো সময় সেটিংস বদলাতে পারবেন।",
-  "Play banners":"ব্যানার চালু করুন","Pause banners":"ব্যানার থামান"
+  "Play banners":"ব্যানার চালু করুন","Pause banners":"ব্যানার থামান",
+  "Custom bags, boxes, and printed packaging.":"কাস্টম ব্যাগ, বক্স আর প্রিন্টেড প্যাকেজিং।",
+  "Explore":"ঘুরে দেখুন","Ordering help":"অর্ডারে সহায়তা",
+  "For quotes and order enquiries.":"কোটেশন বা অর্ডার নিয়ে জানতে ইমেইল করুন।"
 };
 
 export const translate = (text, language) => language==="bn" && Object.hasOwn(bangla,text) ? bangla[text] : text;
