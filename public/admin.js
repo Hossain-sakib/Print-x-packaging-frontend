@@ -122,7 +122,7 @@ async function admin(){
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
-    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront ${icon("external")}</a></header>`;
+    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
     if(data.rules&&["overview","catalog"].includes(tab)){
       const tools=document.createElement("section");tools.className="panel catalog-workspace";
       tools.innerHTML=`<div><h2>Manage your catalog</h2><p>Create a draft product, add photos and pricing, then publish when it’s ready.</p></div>

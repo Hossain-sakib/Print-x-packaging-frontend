@@ -68,3 +68,102 @@ html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.7rem,3vw,2.8rem);lin
  .storefront .banner-slider.has-banner-photos .banner-content:not(.slide-with-photo) .banner-copy{padding-bottom:58px}
  .storefront .banner-controls{left:calc(var(--site-side) + 15px)}
 }
+
+:root{--control-height:44px;--control-radius:9px}
+.actions:has(> :is(.button,button)){
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  gap:8px;
+}
+.actions > :is(.button,button),
+.storefront :is(.highlight-content,.catalog-help) > .button,
+.studio-sheet-footer button,
+.mobile-studio-bar button{
+  box-sizing:border-box;
+  display:block;
+  height:var(--control-height);
+  min-height:var(--control-height);
+  min-width:0;
+  padding:0 10px;
+  line-height:calc(var(--control-height) - 2px);
+  border-radius:var(--control-radius);
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.actions > [hidden]{display:none}
+.storefront .banner-controls :is([data-prev],[data-next]){width:auto;padding-inline:9px;font-size:.79rem}
+select,
+.staff-area form select,
+.staff-area .filters select{
+  width:100%;
+  min-width:0;
+  min-height:var(--control-height);
+  padding:8px 11px;
+  border:1px solid #cfdbe9;
+  border-radius:var(--control-radius);
+  background:#fff;
+  color:#192a43;
+}
+select:focus-visible,
+.staff-area summary:focus-visible{
+  outline:2px solid #315a89;
+  outline-offset:2px;
+}
+.staff-area details:is(.panel,[data-workflow]),.staff-area .pricing-groups details{
+  border:1px solid #d7e3f0;
+  border-radius:12px;
+}
+.staff-area details > summary{
+  list-style:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:var(--control-height);
+  padding:8px 12px;
+  cursor:pointer;
+}
+.staff-area details > summary::-webkit-details-marker{display:none}
+.staff-area details > summary::after{content:"+";font-size:1.25rem;flex:none}
+.staff-area details[open] > summary::after{content:"−"}
+.studio-sheet{border:1px solid #d7e3f0;border-bottom:0;background:#f5f8fc}
+.studio-sheet-header,.studio-sheet-footer{background:#fff;padding-inline:var(--site-side)}
+.studio-sheet-content{padding:16px var(--site-side)}
+.studio-sheet-header button{width:44px;height:44px;flex:none;padding:0}
+.studio-sheet-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.studio-sheet-footer button{width:100%}
+
+@media(max-width:760px){
+  .actions:has(> :is(.button,button)){grid-template-columns:minmax(0,1fr)}
+  .actions > :is(.button,button),
+  .storefront :is(.highlight-content,.catalog-help) > .button,
+  .contact-grid > a,
+  .mobile-studio-bar button{width:100%}
+  .storefront :is(h1,h2,h3,p),.design-studio :is(h1,h2,h3),.customer-account :is(h1,h2,h3),
+  .staff-area .section-heading,.studio-sheet h2{ text-align:start }
+  .storefront :is(.banner-copy,.catalog-help,.catalog-heading,.guide-heading){align-items:stretch;text-align:start}
+  .storefront .banner-copy .actions{width:100%}
+  .storefront .banner-controls :is([data-prev],[data-next]){display:none}
+  .storefront .banner-content{height:clamp(285px,72vw,335px)}
+  .storefront .banner-slider.has-banner-photos .banner-content{height:clamp(500px,125vw,565px)}
+  .storefront .banner-content.slide-with-photo{grid-template-rows:minmax(0,1.2fr) minmax(0,.8fr)}
+  .contact-grid{grid-template-columns:minmax(0,1fr)}
+  .studio-config .studio-steps button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:var(--control-height)}
+}
+
+.storefront .product-copy .actions :is(.button,button){padding:0 10px}
+@media(max-width:760px){
+  .studio-sheet-footer,.mobile-studio-bar{display:grid;grid-template-columns:minmax(0,1fr)}
+  .design-studio:has(.mobile-studio-bar){padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){
+  .customer-bar{flex-wrap:wrap;gap:4px 7px}
+  .customer-bar button,.customer-bar a{padding-inline:5px;font-size:.73rem}
+  .header nav{gap:5px}
+  .header nav a{padding-inline:6px;font-size:.78rem;white-space:nowrap}
+  .header nav .px-icon{width:13px;height:13px}
+  .header .brand{flex-shrink:1;min-width:0}
+  .header .brand img{max-width:100%;height:auto}
+}

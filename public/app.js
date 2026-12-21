@@ -1,6 +1,6 @@
 import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=2";
 import { icon } from "./icons.js?v=1";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=8";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=9";
 import { footerMarkup } from "./footer.js?v=4";
 
 const main=document.querySelector("#main");
@@ -16,7 +16,7 @@ function localize(root){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   while(walker.nextNode()){
     const node=walker.currentNode,text=node.nodeValue,key=text.trim();
-    const label=key.endsWith(" ↗")?key.slice(0,-2):key;
+    const label=key;
     const translated=t(label);
     if(label!==translated)node.nodeValue=text.replace(label,translated);
   }
@@ -143,7 +143,7 @@ async function accountPage(){
     <h1>${account?"My Account":token?"Set up your account":"Customer sign in"}</h1>
     ${account?`<p>${esc(account.name)} · ${esc(account.email)}</p><div class="actions"><a class="button" href="/studio">Open Design Studio</a><button class="secondary" type="button" data-customer-logout>Sign out</button></div><p class="status" role="status"></p>`:
       `<div id="account-form"></div>${!token&&!state.registrationEnabled?'<p class="hint">New customer registration is unavailable at the moment.</p>':""}`}
-  </article><div>${account?`<article class="panel account-panel"><h2>Saved designs</h2>${drafts.length?`<ul class="saved-designs">${drafts.map(item=>`<li><a href="${studioLink(item.id)}">${icon("box")}${esc(item.name)}${icon("arrow")}</a></li>`).join("")}</ul>`:"<p>No saved designs yet.</p>"}</article>`:""}<article class="panel account-panel"><h2>Order references</h2>${orderReferences()}</article></div></section>`;
+  </article><div>${account?`<article class="panel account-panel"><h2>Saved designs</h2>${drafts.length?`<ul class="saved-designs">${drafts.map(item=>`<li><a href="${studioLink(item.id)}">${icon("box")}${esc(item.name)}</a></li>`).join("")}</ul>`:"<p>No saved designs yet.</p>"}</article>`:""}<article class="panel account-panel"><h2>Order references</h2>${orderReferences()}</article></div></section>`;
   if(account){
     main.querySelector("[data-customer-logout]").onclick=async()=>{
       try{await api("/api/customer/logout",{});location.reload();}
@@ -242,7 +242,7 @@ function mountSlider(slides){
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
     list.classList.toggle("slide-with-photo",Boolean(slide.image));
-    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image)}`;
+    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image)}`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
@@ -274,7 +274,7 @@ function packagingHighlights(data){
   ];
   const visible=useCases.filter(([id])=>data.products.some(product=>product.id===id));
   if(!visible.length)return "";
-  return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button secondary" href="${productLink(id)}">View product ↗</a></div>${catalogVisual(productImages(data,{id})[0],"","highlight-photo",'loading="lazy" decoding="async"')}</article>`).join("")}</div></section>`;
+  return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button secondary" href="${productLink(id)}">View product</a></div>${catalogVisual(productImages(data,{id})[0],"","highlight-photo",'loading="lazy" decoding="async"')}</article>`).join("")}</div></section>`;
 }
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
@@ -305,17 +305,17 @@ async function catalog(){
     ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo,href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">Previous</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">Next</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input type="search" id="catalog-search" placeholder="Search packaging"></span></label></div>
     <div class="product-grid">${data.products.map(product=>{
       const photo=productImages(data,product)[0];
       return `<article class="product-tile" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"')}</a>
-      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize ${icon("external")}</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
+      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
-  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us ${icon("external")}</button></section>
+  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us</button></section>
   `;
   if(home)mountSlider(slides);
   const search=main.querySelector("#catalog-search");
@@ -356,12 +356,12 @@ async function productPage(){
   const images=productImages(data,product);
   const online=product.studio||product.pricing?.enabled;
   main.innerHTML=header()+`<section class="product-page">
-    <a class="back-link" href="/shop">← All products</a>
+    <a class="back-link" href="/shop">All products</a>
     <div class="product-detail">
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        <div class="actions"><a class="button" href="${studioLink(product.id)}">Customize this product ↗</a><button class="secondary" type="button" data-detail-contact>Contact us</button></div>
+        <div class="actions"><a class="button" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button></div>
         <p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>
       </div>
     </div>
@@ -794,7 +794,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=18");
+    const {openAdmin}=await import("./admin.js?v=21");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
