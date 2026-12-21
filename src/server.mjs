@@ -7,7 +7,7 @@ import { cookiePreference, customerLanguage, localeRecord, translate } from "../
 import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { calc, rules } from "./pricing.mjs";
@@ -126,6 +126,36 @@ transaction(()=>{
   };
   for(const product of data.products)if(Object.hasOwn(details,product.id)&&!product.useCases)Object.assign(product,details[product.id]);
   data.packagingDetailsV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.originalProductPhotosV1)return;
+  const galleries=[
+    ["skin-care-packaging", "Cynoreal skincare packaging", ["skin-care-packaging", "skin-care-packaging-open"]],
+    ["attor-perfume-combo", "Attor and perfume presentation boxes", ["attor-perfume-combo", "attor-perfume-combo-teal"]],
+    ["perfume-combo-6ml", "Spring Fragrance 6 ml combo box", ["perfume-combo-6ml"]],
+    ["perfume-combo-3ml", "Rizz Fragrance 3 ml combo box", ["perfume-combo-3ml"]],
+    ["hijab-borkha-abaya-box", "Abaya Avenue packaging", ["hijab-borkha-abaya-box"]],
+    ["sharee-combo-box", "Kinbo BD sharee combo box", ["sharee-combo-box", "sharee-combo-box-open"]],
+    ["food-box", "PushtiFood packaging", ["food-box"]],
+    ["shopping-bag", "Color Q shopping bags", ["shopping-bag"]]
+  ];
+  data.portfolio??=[];
+  const insertMedia=db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)");
+  for(const [productId,name,photos] of galleries){
+    const product=data.products.find(item=>item.id===productId);
+    if(!product)continue;
+    const images=photos.map(photo=>{
+      const id=randomUUID();
+      const bytes=readFileSync(new URL(`./catalog-photos/${photo}.jpg`,import.meta.url));
+      insertMedia.run(id,"image/jpeg",bytes);
+      return id;
+    });
+    data.portfolio.unshift({id:randomUUID(),name,description:"",product:product.id,published:true,images});
+    product.visible=true;
+  }
+  data.originalProductPhotosV1=true;
   write(data);
 });
 function validateRules(value, template = rules) {
