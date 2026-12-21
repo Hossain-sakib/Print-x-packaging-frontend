@@ -124,3 +124,29 @@ html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.9rem,3.6vw,3.65rem);
  .footer-compact .footer-grid{grid-template-columns:1fr}
  .footer-compact .footer-contact-card,.footer-compact .footer-brand{grid-column:auto}
 }
+.customer-account{width:min(100% - 32px,1060px);margin:clamp(30px,6vw,92px) auto;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;align-items:start}
+.customer-account .panel{padding:clamp(20px,3vw,42px);border-color:#d7e3ef}
+.account-panel h1{font-size:clamp(1.85rem,3vw,2.65rem);line-height:1.1;margin:0 0 .7rem}
+.account-panel form{display:grid;gap:12px}
+.account-panel form input{min-height:44px;border-color:#c4d3e6}
+.draft-state{font-size:.86rem;margin:.4rem 0;color:#355377;font-weight:650}
+.draft-state:empty{display:none}
+.studio-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:14px;margin-bottom:15px}
+.studio-product-photo{width:100%;display:block;max-height:540px;aspect-ratio:1;object-fit:cover;object-position:center;border-radius:9px}
+.studio-product-workbench .quote{margin-top:16px}
+.studio-camera{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:10px 0}
+.studio-camera label{display:flex;align-items:center;gap:8px;min-width:min(100%,190px)}
+.studio-camera input{padding:0;border:0;accent-color:#1d4b79}
+.design-studio .preview{background:radial-gradient(ellipse at 50% 38%,#526787,#2b415c 70%,#182b41)}
+.design-studio .preview .bag-shadow{background:#0b1118b0}
+.design-studio .studio-canvas{border-color:#bbcce3}
+.rule-sections{border:0;padding:12px 0;margin:0;min-width:0}
+.rule-sections h3{margin:12px 0 6px}
+.rule-row{align-items:end}
+.rule-group{padding:12px;margin-bottom:8px;border:1px solid #d9e4f1;background:#f6f9fd;border-radius:9px}
+.rule-save{margin:14px 0 0}
+@media(max-width:760px){.customer-account{grid-template-columns:1fr}}
+.saved-designs{list-style:none;padding:0;margin:12px 0 0}
+.saved-designs li+li{margin-top:6px}
+.saved-designs a{display:flex;align-items:center;gap:10px;padding:10px;background:#eef4fc;border:1px solid #d9e5f4;border-radius:7px}
+.saved-designs a .px-icon:last-child{margin-left:auto}

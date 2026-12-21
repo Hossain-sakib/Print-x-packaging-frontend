@@ -1,3 +1,5 @@
+import { configuredEstimate } from "./product-rules.mjs";
+import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
 import { footerMarkup } from "../public/footer.js";
 import { cookiePreference, customerLanguage, localeRecord, translate } from "../public/language.js";
@@ -93,6 +95,23 @@ transaction(()=>{
   data.contactChannelsV3=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.collectionDraftsV1)return;
+  const drafts=[
+    ["skin-care-packaging","Skin Care Packaging","Printed mailer packaging with room for skincare products and an insert."],
+    ["attor-perfume-combo","Attor / Perfume Combo Box","Presentation box with shaped compartments for attor and perfume sets."],
+    ["perfume-combo-6ml","6 ml Perfume Combo Box","Printed packaging for a 6 ml perfume combo."],
+    ["perfume-combo-3ml","3 ml Combo Box","Printed carton for a 3 ml fragrance combo."],
+    ["hijab-borkha-abaya-box","Hijab / Borkha / Abaya Box","Custom printed box for folded hijabs, borkhas, and abayas."],
+    ["sharee-combo-box","Sharee Combo Box","Two-piece printed box for sarees and gift sets."]
+  ];
+  for(const [id,name,description] of drafts){
+    if(!data.products.some(product=>product.id===id||product.name.toLowerCase()===name.toLowerCase()))data.products.push({id,name,description,studio:false,visible:false});
+  }
+  data.collectionDraftsV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");
@@ -119,13 +138,7 @@ function userFor(req) {
 }
 function productEstimate(product, design, config) {
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
-  const rule=product.pricing;
-  if(!rule?.enabled)throw Error("Online pricing is unavailable for this product.");
-  const {quantity}=design;
-  if(!Number.isSafeInteger(quantity) || quantity<rule.minimum || quantity>1000000) throw Error("Choose a quantity between "+rule.minimum+" and 1,000,000.");
-  const subtotal=rule.unitPrice*quantity+rule.setup;
-  if(subtotal>1000000000)throw Error("Contact us for high-value orders.");
-  return {total:subtotal/100};
+  return configuredEstimate(product,design);
 }
 const attempts = new Map();
 const orderAttempts = new Map();
@@ -146,6 +159,7 @@ async function body(req, limit=100000) {
   for await (const chunk of req) { text += chunk; if (text.length > limit) throw Error("Request is too large."); }
   return JSON.parse(text || "{}");
 }
+const handleCustomer=customerAccounts({db,body,send,hash,passwordHash,verifies,transaction});
 const catalogImageIds=["shopping-bag","magnetic-box","mailer-box","folding-carton","food-box","labels","tissue-paper"];
 function htmlText(value) {
   return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
@@ -190,6 +204,7 @@ const server = createServer(async (req,res) => {
   res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   const url = new URL(req.url,"http://localhost");
   const path = url.pathname;
+  if(path==="/account")res.setHeader("Referrer-Policy","no-referrer");
   const user = userFor(req);
   const secure = process.env.SECURE_COOKIES === "true";
   try {
@@ -197,7 +212,7 @@ const server = createServer(async (req,res) => {
       const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||productRoute;
-      const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio"].includes(path) ? "/index.html" : path;
+      const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio","/account"].includes(path) ? "/index.html" : path;
       if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
         let content = await readFile(new URL("../public"+name,import.meta.url));
@@ -244,6 +259,7 @@ const server = createServer(async (req,res) => {
       res.writeHead(200,{"Content-Type":"image/webp","Cache-Control":cache});
       res.end(asset.body);return;
     }
+    if(path.startsWith("/api/customer/"))return await handleCustomer(req,res,path);
     if (path === "/api/health") return send(res,{status:"ok"});
     if (path === "/api/catalog" && method === "GET") return send(res,catalogPayload(read()));
     if (path === "/api/estimate" && method === "POST") return send(res,calc(await body(req),read().rules));
@@ -286,7 +302,10 @@ const server = createServer(async (req,res) => {
           lamination:input.design.lamination,foil:input.design.foil===true,uv:input.design.uv===true,autolock:input.design.autolock===true,
           extras:(input.design.extras||[]).map(index=>data.rules.extras[index].name),estimate
         };
-        if(product.id!=="shopping-bag")order.requirements=typeof input.design.brief==="string"?input.design.brief.trim().slice(0,1000):"";
+        if(product.id!=="shopping-bag"){
+          const brief=typeof input.design.brief==="string"?input.design.brief.trim().slice(0,1000):"";
+          order.requirements=[brief,...(estimate.selected||[]).map(choice=>choice.group+": "+choice.option)].filter(Boolean).join("\n");
+        }
         audit(data,{email:"storefront"},"design-order",id);
         write(data);
         db.prepare("INSERT INTO actions VALUES(?,?,?,?)").run(key,"storefront",signature,id);

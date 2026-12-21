@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=1";
-import { translate } from "./language.js?v=6";
+import { translate } from "./language.js?v=7";
 
 export function footerMarkup(contact, language, logo){
   const escape=value=>String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);

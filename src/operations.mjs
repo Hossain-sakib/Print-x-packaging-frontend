@@ -1,3 +1,4 @@
+import { validateProductRules } from "./product-rules.mjs";
 const need = (ok, message) => { if (!ok) throw Error(message); };
 const count = (n, min = 0) => Number.isSafeInteger(n) && n >= min && n <= 1e9;
 const pick = (data, collection, id) => {
@@ -15,7 +16,7 @@ export const siteDefaults={
   heroProduct:""
 };
 export const permissions = {
-  site:"catalog", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  site:"catalog", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -92,6 +93,12 @@ export function change(data, action, x, id, date) {
       if(heroProduct)pick(data,"products",heroProduct);
       data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct};
       return "storefront";
+    }
+    case "productRules": {
+      const product=pick(data,"products",x.id);
+      need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
+      product.customization=validateProductRules(x);
+      return product.id;
     }
     case "productPricing": {
       const product=pick(data,"products",x.id);

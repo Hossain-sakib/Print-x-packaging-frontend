@@ -1,6 +1,6 @@
 # Print X Packaging
 
-Public packaging catalog, Shopping Bag design studio, and staff dashboard. Requires Node.js 22.13 or newer. There are no npm dependencies.
+Public packaging catalog, Shopping Bag design studio, and staff dashboard. Requires Node.js 22.13 or newer. Run `npm ci` before starting the app.
 
 ```sh
 ADMIN_EMAIL=owner@example.com ADMIN_PASSWORD='your unique password of at least 12 characters' npm start
@@ -23,3 +23,9 @@ Studio orders are saved as pending and unpaid using a server-calculated price. S
 Connect the GitHub repository on branch `main`, with the repository root as the app root. Choose Node.js 22.13 or later, npm, build command `npm run build`, and entry file `start.cjs`. Leave the output directory empty when the interface permits it. Hostinger's assigned `PORT` is used automatically. Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DATA_DIR`, `SECURE_COOKIES=true`, and `APP_ORIGINS=https://printxpackaging.com` in hPanel. Keep the persistent data directory outside the release. On the first successful start, check `/api/health`, `/studio` and `/admin`.
 
 The public catalog lists product types directly. Published photo collections appear in the corresponding product tile and replace the included illustrative photos. The four additional starter product types are editable in Catalog & customization. Scheduled promotion banners appear in the homepage slider.
+
+## Customer accounts and verification mail
+
+Customer sessions are independent of staff sessions. Registration requires a one-time verification link before a customer can set a password. Enable it in Hostinger with `PUBLIC_ORIGIN=https://printxpackaging.com`, `SMTP_HOST`, `SMTP_PORT` (465 for TLS or 587 for STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` (an address authorized by that mailbox). Set secrets in the Hostinger environment rather than Git. With incomplete mail configuration, registration is disabled and existing customer logins still work.
+
+Guests retain customization options in their browser. Signed-in customers can resume product drafts across devices. Artwork files remain in the Studio’s local preview. Under Catalog & customization, configure a product’s base pricing, then add quantity tiers or option groups with per-unit or per-order surcharges. Keep online estimates disabled until the corresponding production rates have been confirmed.

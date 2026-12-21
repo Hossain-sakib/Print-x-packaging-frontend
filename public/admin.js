@@ -178,6 +178,68 @@ async function admin(){
         pick.dispatchEvent(new Event("change"));
         editor.querySelector("input[name=name]").focus();
       }});
+      const rulesPanel=document.createElement("section");
+      rulesPanel.className="panel product-rules";
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p class="hint">Set the base rate under Actions. Tiers replace the base rate at their minimum quantity. Options can add a charge per piece or per order.</p>
+        <form><label>Product<select name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
+        <fieldset class="rule-sections" disabled>
+          <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
+          <h3>Customization options</h3><div data-groups></div><button type="button" class="secondary" data-add-group>Add option group</button>
+          <div class="actions rule-save"><button>Save product rules</button></div>
+        </fieldset><p class="status" role="status"></p></form>`;
+      const ruleForm=rulesPanel.querySelector("form"), productSelect=ruleForm.elements.product;
+      const tierList=ruleForm.querySelector("[data-tiers]"),groupList=ruleForm.querySelector("[data-groups]");
+      const removeButton='<button class="secondary" type="button" data-remove>Remove</button>';
+      function addTier(tier={minimum:1,unitPrice:0}){
+        const row=document.createElement("div");row.className="fields rule-row";
+        row.innerHTML=`<label>From quantity<input name="minimum" type="number" min="1" max="1000000" required value="${tier.minimum}"></label><label>Unit rate (BDT)<input name="unitPrice" type="number" min="0" step=".01" required value="${tier.unitPrice/100}"></label>${removeButton}`;
+        row.querySelector("[data-remove]").onclick=()=>row.remove();
+        tierList.append(row);
+      }
+      function addGroup(group={id:crypto.randomUUID(),name:"",required:false,choices:[]}){
+        const row=document.createElement("section");row.className="rule-group";row.dataset.id=group.id;
+        row.innerHTML=`<div class="fields"><label>Option name<input name="groupName" maxlength="100" required value="${esc(group.name)}"></label><label><input type="checkbox" name="required" ${group.required?"checked":""}> Required</label>${removeButton}</div><div class="rule-choices"></div><button type="button" class="secondary" data-add-choice>Add choice</button>`;
+        const choiceList=row.querySelector(".rule-choices");
+        function addChoice(choice={id:crypto.randomUUID(),name:"",extra:0,basis:"unit"}){
+          const item=document.createElement("div");item.className="fields rule-row";item.dataset.id=choice.id;
+          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select name="basis"><option value="unit">Per unit</option><option value="order">Per order</option></select></label>${removeButton}`;
+          item.querySelector("[name=basis]").value=choice.basis;
+          item.querySelector("[data-remove]").onclick=()=>item.remove();
+          choiceList.append(item);
+        }
+        row.querySelector("[data-remove]").onclick=()=>row.remove();
+        row.querySelector("[data-add-choice]").onclick=()=>addChoice();
+        group.choices.length?group.choices.forEach(addChoice):addChoice();
+        groupList.append(row);
+      }
+      productSelect.onchange=()=>{
+        tierList.replaceChildren();groupList.replaceChildren();
+        const product=data.products.find(item=>item.id===productSelect.value);
+        ruleForm.querySelector("fieldset").disabled=!product;
+        product?.customization?.tiers.forEach(addTier);
+        product?.customization?.groups.forEach(addGroup);
+        message(ruleForm.querySelector(".status"),"");
+      };
+      ruleForm.querySelector("[data-add-tier]").onclick=()=>addTier();
+      ruleForm.querySelector("[data-add-group]").onclick=()=>addGroup();
+      ruleForm.onsubmit=async event=>{
+        event.preventDefault();
+        const status=ruleForm.querySelector(".status"),button=ruleForm.querySelector("button:not([type])");
+        const number=(element,name)=>element.querySelector('[name="'+name+'"]').valueAsNumber;
+        const tiers=[...tierList.children].map(row=>({minimum:number(row,"minimum"),unitPrice:Math.round(number(row,"unitPrice")*100)}));
+        const groups=[...groupList.children].map(row=>({id:row.dataset.id,name:row.querySelector("[name=groupName]").value,
+          required:row.querySelector("[name=required]").checked,choices:[...row.querySelector(".rule-choices").children].map(item=>({
+            id:item.dataset.id,name:item.querySelector("[name=choiceName]").value,extra:Math.round(number(item,"extra")*100),basis:item.querySelector("[name=basis]").value
+          }))}));
+        button.disabled=true;
+        try{
+          await api("/api/admin",{action:"productRules",values:{id:productSelect.value,tiers,groups}},crypto.randomUUID());
+          data=await api("/api/admin");
+          message(status,"Product rules saved.");
+        }catch(error){message(status,error.message,true);}
+        finally{button.disabled=false;}
+      };
+      section.append(rulesPanel);
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");

@@ -9,5 +9,8 @@
     "start": "node start.cjs",
     "test": "node --test",
     "build": "node --check start.cjs && node --check src/server.mjs && node -e \"require('node:sqlite')\""
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.8"
   }
 }

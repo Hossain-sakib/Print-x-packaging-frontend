@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=1";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=6";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=7";
 import { footerMarkup } from "./footer.js?v=4";
 
 const main=document.querySelector("#main");
@@ -115,10 +115,105 @@ function rememberOrder(id,product){
     localStorage.setItem(orderStorageKey,JSON.stringify([{id,product},...orders].slice(0,15)));
   }catch{/* Order submission still works if browser storage is unavailable. */}
 }
-function account(){
+function orderReferences(){
   const orders=storedOrders();
-  popup("My Account",`<p>${orders.length?"Order references saved on this device.":"No order references are saved on this device yet."}</p>${orders.length?`<ul class="account-orders">${orders.map(order=>`<li><strong>${esc(order.product)}</strong><code>${esc(order.id)}</code></li>`).join("")}</ul>`:""}<a class="button secondary" href="/shop">Browse products</a>`);
+  return `<p>${orders.length?"Order references saved on this device.":"No order references are saved on this device yet."}</p>${orders.length?`<ul class="account-orders">${orders.map(order=>`<li><strong>${esc(order.product)}</strong><code>${esc(order.id)}</code></li>`).join("")}</ul>`:""}`;
 }
+
+async function accountPage(){
+  const [state,catalog]=await Promise.all([api("/api/customer/session"),loadCatalog().catch(()=>null)]);
+  const token=new URLSearchParams(location.search).get("verify");
+  if(token)history.replaceState(null,"",preserveLanguage("/account"));
+  const account=state.customer;
+  const drafts=(state.drafts||[]).flatMap(draft=>{
+    const item=catalog?.products.find(product=>product.id===draft.product);
+    return item?[item]:[];
+  });
+  const fields=mode=>`
+    ${mode==="complete"?'<label>Name<input name="name" autocomplete="name" maxlength="120" required></label>':""}
+    ${mode!=="complete"?'<label>Email<input name="email" type="email" maxlength="254" autocomplete="email" required></label>':""}
+    ${mode!=="register"?`<label>Password<input name="password" type="password" autocomplete="${mode==="complete"?"new-password":"current-password"}" ${mode==="complete"?'minlength="12"':""} maxlength="128" required></label>`:""}`;
+  main.classList.add("storefront");
+  main.innerHTML=header()+`<section class="shell customer-account"><article class="panel account-panel">
+    <h1>${account?"My Account":token?"Set up your account":"Customer sign in"}</h1>
+    ${account?`<p>${esc(account.name)} · ${esc(account.email)}</p><div class="actions"><a class="button" href="/studio">Open Design Studio</a><button class="secondary" type="button" data-customer-logout>Sign out</button></div><p class="status" role="status"></p>`:
+      `<div id="account-form"></div>${!token&&!state.registrationEnabled?'<p class="hint">New customer registration is unavailable at the moment.</p>':""}`}
+  </article><div>${account?`<article class="panel account-panel"><h2>Saved designs</h2>${drafts.length?`<ul class="saved-designs">${drafts.map(item=>`<li><a href="${studioLink(item.id)}">${icon("box")}${esc(item.name)}${icon("arrow")}</a></li>`).join("")}</ul>`:"<p>No saved designs yet.</p>"}</article>`:""}<article class="panel account-panel"><h2>Order references</h2>${orderReferences()}</article></div></section>`;
+  if(account){
+    main.querySelector("[data-customer-logout]").onclick=async()=>{
+      try{await api("/api/customer/logout",{});location.reload();}
+      catch(error){message(main.querySelector(".account-panel .status"),error.message,true);}
+    };
+    return;
+  }
+  const host=main.querySelector("#account-form");
+  function formFor(mode){
+    host.innerHTML=`<form>${mode==="register"?'<p>We’ll email you a link to verify your address and choose a password.</p>':""}${fields(mode)}<div class="actions"><button>${{login:"Sign in",register:"Send verification email",complete:"Create account"}[mode]}</button>${state.registrationEnabled&&mode!=="complete"?`<button class="secondary" type="button" data-account-mode="${mode==="login"?"register":"login"}">${mode==="login"?"Create account":"Back to sign in"}</button>`:""}</div><p class="status" role="status"></p></form>`;
+    localize(host);
+    host.querySelector("[data-account-mode]")?.addEventListener("click",event=>formFor(event.currentTarget.dataset.accountMode));
+    host.querySelector("form").onsubmit=async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,button=form.querySelector("button"),status=form.querySelector(".status");
+      button.disabled=true;
+      const values=Object.fromEntries(new FormData(form));
+      if(mode==="complete")values.token=token;
+      try{
+        await api("/api/customer/"+mode,values);
+        if(mode==="register")message(status,"If this address can be registered, a verification link will arrive shortly.");
+        else location.reload();
+      }catch(error){message(status,error.message,true);}
+      finally{button.disabled=false;}
+    };
+  }
+  formFor(token?"complete":"login");
+}
+
+async function designDraft(product,onStatus){
+  const key="printx-design:"+product;
+  const endpoint="/api/customer/draft?product="+encodeURIComponent(product);
+  let timer,customer,latest,version=0, pending=false;
+  const guestKey=key+":guest";
+  let storageKey=guestKey;
+  function deviceDraft(name){
+    try{return JSON.parse(localStorage.getItem(name)||"null");}catch{return null;}
+  }
+  latest=deviceDraft(guestKey);
+  try{
+    const state=await api("/api/customer/session");
+    customer=state.customer;
+    if(customer){
+      storageKey=key+":"+customer.id;
+      latest=deviceDraft(storageKey)||latest;
+      const cloud=await api(endpoint);
+      if(cloud.draft&&(!latest||cloud.updated>=latest.updated))latest={draft:cloud.draft,updated:cloud.updated};
+    }
+  }catch{/* On a temporary network failure, the browser draft still works. */}
+  async function sync(){
+    if(pending)return;
+    pending=true;
+    const current=version;
+    try{
+      const response=await api(endpoint,latest.draft);
+      if(current===version){
+        latest.updated=response.updated;
+        try{localStorage.setItem(storageKey,JSON.stringify(latest));}catch{}
+        onStatus("Saved to your account");
+      }
+    }catch{onStatus("Saved on this device");}
+    finally{
+      pending=false;
+      if(current!==version){clearTimeout(timer);timer=setTimeout(sync,650);}
+    }
+  }
+  return {initial:latest?.draft,save(draft){
+    latest={draft,updated:Date.now()};
+    version++;
+    try{localStorage.setItem(storageKey,JSON.stringify(latest));onStatus("Saved on this device");}
+    catch{onStatus("Could not save on this device");}
+    if(customer){clearTimeout(timer);timer=setTimeout(sync,650);}
+  }};
+}
+
 const productPhotos={
   "shopping-bag":"/product-1.webp","magnetic-box":"/product-2.webp","mailer-box":"/product-3.webp",
   "folding-carton":"/product-4.webp","food-box":"/product-5.webp","labels":"/product-6.webp","tissue-paper":"/product-7.webp"
@@ -274,24 +369,58 @@ async function productPage(){
     for(const other of thumbnails)other.setAttribute("aria-pressed",String(other===thumbnail));
   };
 }
-function customBrief(product,channels){
-  const online=product.pricing?.enabled;
-  const dialogue=popup(`Customize ${product.name}`,`<p>${online?"Enter a quantity for an estimate.":"Tell us what you need for a quote."}</p><form><label>Quantity<input name="quantity" type="number" min="${online?product.pricing.minimum:1}" required></label><label>Dimensions and requirements<textarea name="brief" maxlength="1000" required></textarea></label><button>${online?"Calculate price":"Contact us for pricing"}</button><p class="status" role="status"></p></form>`);
-  const form=dialogue.querySelector("form");
-  form.onsubmit=async event=>{
-    event.preventDefault();
-    const values=new FormData(form),design={quantity:Number(values.get("quantity")),brief:values.get("brief")};
-    if(!online){
-      dialogue.close();contact({name:product.name,details:`Quantity: ${design.quantity}\n${design.brief}`},channels);return;
-    }
-    const status=form.querySelector(".status");
-    form.querySelector("button").disabled=true;
-    try{
-      const result=await api("/api/product-estimate",{product:product.id,quantity:design.quantity});
-      dialogue.close();
-      showOrder(product,design,Math.round(result.total*100),channels,`Quantity: ${design.quantity}\n${design.brief}\nEstimate: ${bdt(result.total)}`);
-    }catch(error){message(status,error.message,true);form.querySelector("button").disabled=false;}
+async function mountProductConfig(form,product,channels){
+  const groups=product.customization?.groups||[];
+  const online=product.pricing?.enabled===true;
+  const quote=form.querySelector("[data-config-quote]"), primary=form.querySelector("[data-config-submit]");
+  const status=form.querySelector(".draft-state");
+  const autosave=await designDraft(product.id,text=>message(status,text));
+  const saved=autosave.initial;
+  if(saved)for(const item of form.elements){
+    const value=saved[item.name];
+    if(typeof value==="string"&&(item.type!=="select-one"||[...item.options].some(option=>option.value===value)))item.value=value;
+  }
+  let revision=0,timer,estimate;
+  const getDesign=()=>{
+    const fields=new FormData(form);
+    return {quantity:Number(fields.get("quantity")),brief:fields.get("brief"),
+      selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
+  function update(){
+    clearTimeout(timer);
+    const revisionNow=++revision;
+    estimate=undefined;
+    primary.disabled=online;
+    if(!online)return;
+    if(!form.checkValidity()){quote.textContent=t("Choose options to see your price.");return;}
+    quote.textContent=t("Updating your estimate…");
+    timer=setTimeout(async()=>{
+      try{
+        const result=await api("/api/product-estimate",{product:product.id,...getDesign()});
+        if(revisionNow!==revision)return;
+        estimate=result;
+        quote.innerHTML=`<div class="quote-summary"><div><span>${t("Estimated total")}</span><strong>${bdt(result.total)}</strong></div><div><span>${t("Per unit")}</span><strong>${bdt(result.perUnit)}</strong></div></div>`;
+        primary.disabled=false;
+      }catch(error){if(revisionNow===revision)quote.textContent=t(error.message);}
+    },220);
+  }
+  form.oninput=()=>{
+    autosave.save(Object.fromEntries(new FormData(form)));
+    update();
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const design=getDesign();
+    const options=groups.flatMap(group=>{
+      const item=group.choices.find(choice=>choice.id===design.selections[group.id]);
+      return item?[group.name+": "+item.name]:[];
+    });
+    const details=[`Quantity: ${design.quantity}`,...options,design.brief].filter(Boolean).join("\n");
+    if(!online)contact({name:product.name,details},channels);
+    else if(estimate)showOrder(product,design,Math.round(estimate.total*100),channels,details+`\nEstimate: ${bdt(estimate.total)}`);
+  };
+  if(saved)message(status,"Draft restored");
+  update();
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
   const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-contact>Contact about this order</button></div><p class="status" role="status"></p></form>`);
@@ -313,7 +442,8 @@ function showOrder(product,design,expectedSubtotal,channels,details){
 }
 async function studio(){
   main.classList.add("design-studio");
-  const {options,products,contact:channels}=await loadCatalog();
+  const data=await loadCatalog();
+  const {options,products,contact:channels}=data;
   const requested=new URLSearchParams(location.search).get("product");
   const product=products.find(item=>item.id===requested)||products.find(item=>item.id==="shopping-bag"&&item.studio)||products[0];
   const picker=`<label class="studio-product-picker">Product type<select id="studio-product">${products.map(item=>`<option value="${esc(item.id)}"${item.id===product?.id?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
@@ -327,18 +457,31 @@ async function studio(){
     return;
   }
   if(product.id!=="shopping-bag"||!product.studio){
-    main.innerHTML=header()+`<section class="shell"><h1>Design Studio</h1>${picker}<article class="panel studio-product-summary"><h2>${esc(product.name)}</h2><p>${esc(product.description)}</p><div class="actions"><button id="product-customize">Customize your own</button><button class="secondary" id="product-contact">Contact us</button></div></article></section>`;
+    const photo=productImages(data,product)[0]||productPhotos[product.id]||"/hero.webp";
+    const groups=product.customization?.groups||[];
+    const online=product.pricing?.enabled===true, minimum=online?product.pricing.minimum:1;
+    main.innerHTML=header()+`<section class="shell"><div class="studio-title"><h1>${esc(product.name)}</h1>${picker}</div><div class="studio studio-product-workbench">
+      <article class="panel"><img class="studio-product-photo" src="${esc(photo)}" alt="${esc(product.name)}"><p>${esc(product.description)}</p></article>
+      <section class="panel studio-config"><h2>Configure your packaging</h2><form id="product-config">
+        <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label>
+        ${groups.map(group=>`<label>${esc(group.name)}<select name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
+        <label>Dimensions and requirements<textarea name="brief" maxlength="1000" rows="4"></textarea></label>
+        <p class="draft-state" role="status"></p>
+        <div class="quote" data-config-quote role="status">${online?"Choose options to see your price.":"Tell us what you need for a quote."}</div>
+        <div class="actions"><button data-config-submit type="submit" disabled>${online?"Place order":"Contact us for pricing"}</button><button class="secondary" type="button" id="product-contact">Contact us</button></div>
+      </form></section></div></section>`;
     bindPicker();
-    document.querySelector("#product-customize").onclick=()=>customBrief(product,channels);
     document.querySelector("#product-contact").onclick=()=>contact(product,channels);
+    await mountProductConfig(document.querySelector("#product-config"),product,channels);
     return;
   }
   const select=(name,label,items)=>`<label>${label}<select name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} ${t("Studio")}</h1>${picker}<div class="studio">
   <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
   <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
+  <div class="studio-camera"><label>Zoom<input type="range" id="studio-zoom" min="75" max="140" value="100"></label><button type="button" class="secondary" id="reset-view">Reset view</button></div>
   <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
-  <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><form id="studio">
+  <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><p class="draft-state" id="draft-state" role="status"></p><form id="studio">
   <div class="studio-steps" role="group" aria-label="Customize your bag">
     <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("ruler")} Size</button>
     <button type="button" class="secondary" data-step="1" aria-pressed="false">${icon("layers")} Materials</button>
@@ -409,13 +552,13 @@ async function studio(){
   const swatches=[...form.querySelectorAll("[data-color]")];
   for(const button of swatches)button.onclick=()=>{
     form.elements.color.value=button.dataset.color;
-    update();
+    update();saveOptions();
   };
   const quantities=[...form.querySelectorAll("[data-quantity]")];
   const laminationHelp=form.querySelector("#lamination-help");
   for(const button of quantities)button.onclick=()=>{
     form.elements.quantity.value=button.dataset.quantity;
-    update();
+    update();saveOptions();
   };
 
   const dimensionNames=["h","w","f"];
@@ -433,7 +576,7 @@ async function studio(){
       field.value=Number.isFinite(inches[name])?String(Number((inches[name]*ratio).toFixed(4))):"";
     }
     form.querySelectorAll("[data-unit]").forEach(label=>label.textContent=t(unit));
-    update();
+    update();saveOptions();
   });
 
   function update(){
@@ -511,7 +654,7 @@ async function studio(){
     const {name,valueAsNumber}=event.target;
     if(name==="rotation"||name==="measurement")return;
     if(dimensionNames.includes(name))inches[name]=valueAsNumber/scaleFor(unit);
-    update();
+    update();saveOptions();
   });
   form.addEventListener("submit",event=>event.preventDefault());
   const artworkImages=[...bag.querySelectorAll(".art")];
@@ -600,16 +743,56 @@ async function studio(){
     drag=undefined;preview.classList.remove("dragging","camera-moving");
   });
   for(const button of views)button.onclick=()=>{stopSpin();face(Number(button.dataset.view));};
+  const zoom=document.querySelector("#studio-zoom");
+  zoom.oninput=()=>{bag.style.scale=String(Number(zoom.value)/100);};
+  document.querySelector("#reset-view").onclick=()=>{
+    stopSpin();face(337);zoom.value="100";zoom.oninput();
+  };
+  const draftStatus=document.querySelector("#draft-state");
+  let autosave;
+  function saveOptions(){
+    if(!autosave)return;
+    const draft={};
+    for(const [key,value] of new FormData(form))if(typeof value==="string"&&key!=="rotation")draft[key]=value;
+    draft.paperName=options.papers[Number(form.elements.paper.value)]?.name||"";
+    draft.handleName=options.handles[Number(form.elements.handle.value)]||"";
+    autosave.save(draft);
+  }
   rotate(angle);
   update();
+  autosave=await designDraft(product.id,text=>message(draftStatus,text));
+  const initial=autosave.initial;
+  if(initial){
+    const savedUnit=initial.measurement==="cm"?"cm":"in";
+    const nextUnit=form.querySelector(`[name=measurement][value="${savedUnit}"]`);
+    nextUnit.checked=true;
+    const saving=autosave;autosave=undefined;
+    nextUnit.dispatchEvent(new Event("change",{bubbles:true}));
+    for(const control of form.elements){
+      const {name,type}=control;
+      if(!name||["measurement","rotation","artwork"].includes(name))continue;
+      if(type==="checkbox")control.checked=Object.hasOwn(initial,name);
+      else if(typeof initial[name]==="string"&&(type!=="select-one"||[...control.options].some(option=>option.value===initial[name])))control.value=initial[name];
+    }
+    const savedPaper=options.papers.findIndex(paper=>paper.name===initial.paperName);
+    const savedHandle=options.handles.findIndex(handle=>handle===initial.handleName);
+    if(initial.paperName)form.elements.paper.value=String(Math.max(0,savedPaper));
+    if(initial.handleName)form.elements.handle.value=String(Math.max(0,savedHandle));
+    for(const name of dimensionNames)inches[name]=form.elements[name].valueAsNumber/scaleFor(unit);
+    autosave=saving;
+    update();
+    message(draftStatus,"Draft restored");
+  }
+
 }
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=15");
+    const {openAdmin}=await import("./admin.js?v=17");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
+  else if(location.pathname==="/account")await accountPage();
   else if(location.pathname.startsWith("/products/"))await productPage();
   else await catalog();
 }catch(error){
@@ -628,7 +811,7 @@ try{
   localize(main);
   preservePageLinks(main);
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
-  main.querySelector("[data-account]")?.addEventListener("click",account);
+  main.querySelector("[data-account]")?.addEventListener("click",()=>{location.href=preserveLanguage("/account");});
   main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
   const loading=document.querySelector("#loading-pack");
   if(loading){

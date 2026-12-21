@@ -97,7 +97,15 @@ const bangla = {
   "Find a product":"পণ্য খুঁজুন","Search packaging":"প্যাকেজিং খুঁজুন",
   "No products match your search.":"এই নামে কোনো পণ্য পাওয়া যায়নি।",
   "Getting a quote":"দাম জানতে যা লাগবে",
-  "Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.":"সাইজ, পরিমাণ আর কী ধরনের ফিনিশ চান, তা ঠিক করে রাখুন। ডিজাইন তৈরি থাকলে যোগাযোগের সময় জানাবেন।"
+  "Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.":"সাইজ, পরিমাণ আর কী ধরনের ফিনিশ চান, তা ঠিক করে রাখুন। ডিজাইন তৈরি থাকলে যোগাযোগের সময় জানাবেন।",
+  "New customer registration is unavailable at the moment.":"এখন নতুন গ্রাহকের অ্যাকাউন্ট খোলা যাচ্ছে না।","Customer sign in":"গ্রাহকের সাইন ইন","Sign in":"সাইন ইন","Sign out":"সাইন আউট","Password":"পাসওয়ার্ড",
+  "Create account":"অ্যাকাউন্ট খুলুন","Set up your account":"অ্যাকাউন্ট তৈরি করুন","Back to sign in":"সাইন ইনে ফিরুন",
+  "Send verification email":"ভেরিফিকেশন ইমেইল পাঠান","We’ll email you a link to verify your address and choose a password.":"আপনার ইমেইল যাচাই করে পাসওয়ার্ড ঠিক করার জন্য একটা লিংক পাঠাব।",
+  "If this address can be registered, a verification link will arrive shortly.":"এই ঠিকানায় অ্যাকাউন্ট খোলা গেলে একটু পরেই ভেরিফিকেশন লিংক পাবেন।",
+  "Saved designs":"সেভ করা ডিজাইন","No saved designs yet.":"এখনো কোনো ডিজাইন সেভ করা নেই।","Order references":"অর্ডারের রেফারেন্স","Saved on this device":"এই ডিভাইসে সেভ হয়েছে","Saved to your account":"অ্যাকাউন্টে সেভ হয়েছে",
+  "Draft restored":"আগের ডিজাইন ফিরে এসেছে","Could not save on this device":"এই ডিভাইসে সেভ করা যায়নি",
+  "Configure your packaging":"প্যাকেজিংয়ের অপশন বেছে নিন","Choose an option":"একটি অপশন বেছে নিন",
+  "Choose options to see your price.":"দাম দেখতে অপশনগুলো বেছে নিন।","Per unit":"প্রতি পিস","Zoom":"জুম","Reset view":"ভিউ রিসেট করুন"
 };
 
 export const translate = (text, language) => language==="bn" && Object.hasOwn(bangla,text) ? bangla[text] : text;
