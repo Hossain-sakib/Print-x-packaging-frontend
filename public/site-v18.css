@@ -46,3 +46,25 @@
  .staff-area .editor-textarea{grid-column:1/-1}
 }
 .storefront .banner-controls[hidden]{display:none}
+.storefront .banner-slider{padding-block:clamp(13px,2.2vw,34px);background:#f6f8fb}
+.storefront .banner-content{height:clamp(219px,18vw,285px);grid-template-columns:minmax(0,1fr);background:#f0f5fb;border:1px solid #dce6f2;box-shadow:none}
+.storefront .banner-copy{padding:clamp(17px,3.15vw,43px);justify-content:safe center}
+.storefront .banner-copy h1{max-width:30ch;margin-bottom:.25em;font-size:clamp(1.85rem,3.4vw,3.2rem);line-height:1.07}
+.storefront .banner-copy p{max-width:68ch;margin-bottom:1rem}
+.storefront .banner-slider.has-banner-controls .banner-copy{padding-bottom:58px}
+.storefront .banner-slider.has-banner-photos .banner-content{height:clamp(290px,28vw,450px)}
+.storefront .banner-content.slide-with-photo{grid-template-columns:minmax(0,58fr) minmax(0,42fr)}
+.storefront .banner-content figure.banner-media{margin:0;padding:clamp(12px,2vw,28px);background:#e7edf6;border:0;box-sizing:border-box}
+.storefront .banner-content figure.banner-media img{width:100%;height:100%;display:block;object-fit:contain}
+.storefront .banner-controls{left:calc(var(--site-side) + clamp(17px,3.15vw,43px));bottom:calc(clamp(13px,2.2vw,34px) + 10px)}
+.storefront .catalog-section{padding-top:clamp(24px,3vw,50px)}
+html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.7rem,3vw,2.8rem);line-height:1.2}
+@media(max-width:760px){
+ .storefront .banner-content{height:clamp(251px,55vw,285px);grid-template-rows:minmax(0,1fr)}
+ .storefront .banner-content.slide-with-photo{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,.9fr)}
+ .storefront .banner-slider.has-banner-photos .banner-content{height:clamp(460px,105vw,515px)}
+ .storefront .banner-slider.has-banner-photos .banner-copy{padding-bottom:16px}
+ .storefront .banner-slider.has-banner-photos .banner-media{padding-bottom:44px}
+ .storefront .banner-slider.has-banner-photos .banner-content:not(.slide-with-photo) .banner-copy{padding-bottom:58px}
+ .storefront .banner-controls{left:calc(var(--site-side) + 15px)}
+}

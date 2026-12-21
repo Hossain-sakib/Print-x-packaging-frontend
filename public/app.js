@@ -1,4 +1,4 @@
-import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=1";
+import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=2";
 import { icon } from "./icons.js?v=1";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=8";
 import { footerMarkup } from "./footer.js?v=4";
@@ -219,7 +219,7 @@ const studioLink=id=>"/studio?product="+encodeURIComponent(id);
 const productLink=id=>"/products/"+encodeURIComponent(id);
 const productImages=(data,product)=>data.portfolio.filter(post=>post.product===product.id).flatMap(post=>post.images.map(id=>"/api/portfolio-media/"+id));
 
-function mountSlider(slides,logo){
+function mountSlider(slides){
   const frame=document.querySelector(".banner-slider");
   const list=frame.querySelector(".banner-content");
   const dots=[...frame.querySelectorAll("[data-slide]")];
@@ -237,7 +237,8 @@ function mountSlider(slides,logo){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
-    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image,logo)}`;
+    list.classList.toggle("slide-with-photo",Boolean(slide.image));
+    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image)}`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
@@ -288,14 +289,19 @@ async function catalog(){
   const data=await loadCatalog();
   const home=location.pathname==="/";
   main.classList.add("storefront");
+  const studioPhoto=productImages(data,{id:"shopping-bag"})[0];
+  const presentationPhoto=productImages(data,{id:"magnetic-box"})[0];
+  const additionalSlides=[
+    {title:"Design your shopping bag.",message:"Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.",image:studioPhoto,href:"/studio",action:"Open Design Studio"},
+    {title:"Make the unboxing yours.",message:"Find a packaging style for your product and tell us what you need.",image:presentationPhoto,href:"#products",action:"Discover packaging"}
+  ].filter(slide=>slide.image);
   const slides=[
     {title:data.site.headline,message:data.site.intro,image:data.site.heroImage,href:"#products",action:"Explore products"},
-    ...(data.site.showBuiltInSlides===false?[]:[{title:"Design your shopping bag.",message:"Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.",image:productImages(data,{id:"shopping-bag"})[0],href:"/studio",action:"Open Design Studio"},
-    {title:"Make the unboxing yours.",message:"Find a packaging style for your product and tell us what you need.",image:productImages(data,{id:"magnetic-box"})[0],href:"#products",action:"Discover packaging"}]),
+    ...(data.site.showBuiltInSlides===false?[]:additionalSlides),
     ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo,href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input type="search" id="catalog-search" placeholder="Search packaging"></span></label></div>
     <div class="product-grid">${data.products.map(product=>{
@@ -307,7 +313,7 @@ async function catalog(){
   ${home?packagingHighlights(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us ${icon("external")}</button></section>
   `;
-  if(home)mountSlider(slides,data.site.logo);
+  if(home)mountSlider(slides);
   const search=main.querySelector("#catalog-search");
   const tiles=[...main.querySelectorAll(".product-tile")];
   search.oninput=()=>{

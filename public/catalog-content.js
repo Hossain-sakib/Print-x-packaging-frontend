@@ -9,10 +9,8 @@ export function catalogVisual(photo,name,classes="",attributes=""){
   return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon("box")}</div>`;
 }
 
-export function bannerVisual(photo,logo){
-  return photo
-    ? `<img class="banner-media" src="${escapeMarkup(photo)}" alt="" fetchpriority="high">`
-    : `<div class="banner-media banner-brand" aria-hidden="true"><div class="banner-brand-mark"><img src="${escapeMarkup(logo||"/apple-touch-icon.png")}" width="180" height="180" alt=""></div></div>`;
+export function bannerVisual(photo){
+  return photo?`<figure class="banner-media"><img src="${escapeMarkup(photo)}" alt="" fetchpriority="high"></figure>`:"";
 }
 
 export function productInformation(product,language){
