@@ -1,7 +1,9 @@
+import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=2";
+import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=2";
 import { icon } from "./icons.js?v=1";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=9";
-import { footerMarkup } from "./footer.js?v=22";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=24";
+import { footerMarkup } from "./footer.js?v=24";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -11,6 +13,7 @@ let storefrontLogo="";
 const language=location.pathname==="/admin"?"en":document.documentElement.lang;
 const t=text=>translate(text,language);
 let currentContact={};
+let currentPolicies=[];
 function localize(root){
   if(language!=="bn")return;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -31,7 +34,7 @@ function languageLink(){
   url.searchParams.set("lang",language==="bn"?"en":"bn");
   return url.pathname+url.search+url.hash;
 }
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><a href="/cart">Cart</a><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
 function preserveLanguage(path){
   if(language!=="bn"||cookiePreference(document.cookie)==="functional")return path;
   if(!path.startsWith("/")||path.startsWith("//")||path.startsWith("/admin"))return path;
@@ -76,6 +79,7 @@ async function loadCatalog(){
   const data=embedded?JSON.parse(embedded.textContent):await api("/api/catalog");
   storefrontLogo=data.site.logo;
   currentContact=data.contact;
+  currentPolicies=data.policies||[];
   return {
     ...data,
     site:{...data.site,...localeRecord(data.site,language,["headline","intro","catalogTitle","catalogIntro"])},
@@ -127,7 +131,8 @@ function orderReferences(){
 
 async function accountPage(){
   const [state,catalog,staff]=await Promise.all([api("/api/customer/session"),loadCatalog().catch(()=>null),api("/api/session").catch(()=>null)]);
-  const token=new URLSearchParams(location.search).get("verify");
+  const params=new URLSearchParams(location.search);
+  const token=params.get("verify")||params.get("token");
   if(token)history.replaceState(null,"",preserveLanguage("/account"));
   const account=state.customer;
   const drafts=(state.drafts||[]).flatMap(draft=>{
@@ -142,7 +147,8 @@ async function accountPage(){
   main.innerHTML=header()+`<section class="shell customer-account"><article class="panel account-panel">
     <h1>${account?"Account dashboard":token?"Set up your account":"Customer sign in"}</h1>
     ${account?`<p>${esc(account.name)} · ${esc(account.email)}</p><div class="actions"><a class="button btn btn-primary" href="/studio">Open Design Studio</a><button class="secondary" type="button" data-customer-logout>Sign out</button></div><p class="status" role="status"></p>`:
-      `<div id="account-form"></div>${!token&&!state.registrationEnabled?'<p class="hint">New customer registration is unavailable at the moment.</p>':""}`}
+      `<div id="account-form"></div><p><a href="/forgot-password">Forgot password?</a></p>${!token&&!state.registrationEnabled?'<p class="hint">New customer registration is unavailable at the moment.</p>':""}`}
+    ${account?`<nav class="product-categories" aria-label="Account">${accountLinks.map(([key,label])=>`<a href="/account/${key}">${label}</a>`).join("")}</nav>`:""}
     ${staff?'<p><a class="button btn btn-outline-secondary secondary" href="/admin">Staff dashboard</a></p>':""}
   </article><div>${account?`<article class="panel account-panel"><h2>Saved designs</h2>${drafts.length?`<ul class="saved-designs">${drafts.map(item=>`<li><a href="${studioLink(item.id)}">${icon("box")}${esc(item.name)}</a></li>`).join("")}</ul>`:"<p>No saved designs yet.</p>"}</article>`:""}<article class="panel account-panel"><h2>Order references</h2>${orderReferences()}</article></div></section>`;
   if(account){
@@ -171,7 +177,7 @@ async function accountPage(){
       finally{button.disabled=false;}
     };
   }
-  formFor(token?"complete":"login");
+  formFor(token?"complete":location.pathname==="/register"&&state.registrationEnabled?"register":"login");
 }
 
 async function designDraft(product,onStatus){
@@ -379,13 +385,21 @@ async function productPage(){
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button></div>
+        <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist>Add to wishlist</button></div><p class="status" role="status" data-wishlist-status></p>
         <p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>
       </div>
     </div>
   </section>`;
   main.querySelector(".product-page").insertAdjacentHTML("beforeend",productInformation(product,language)+`<aside class="product-notes">${icon("orders")}<div><h2>Getting a quote</h2><p>Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.</p></div></aside>`);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
+  main.querySelector("[data-wishlist]").onclick=async()=>{
+    try{
+      const {customer}=await api("/api/customer/session");
+      if(!customer){location.href=preserveLanguage("/login");return;}
+      await api("/api/customer/wishlist",{product:product.id});
+      message(main.querySelector("[data-wishlist-status]"),"Added to your wishlist.");
+    }catch(error){message(main.querySelector("[data-wishlist-status]"),error.message,true);}
+  };
   const thumbnails=[...main.querySelectorAll("[data-photo]")];
   for(const thumbnail of thumbnails)thumbnail.onclick=()=>{
     const index=Number(thumbnail.dataset.photo);
@@ -447,8 +461,14 @@ async function mountProductConfig(form,product,channels){
   update();
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
-  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-contact>Contact about this order</button></div><p class="status" role="status"></p></form>`);
+  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add>Add to cart</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`);
   let key,payload;
+  dialogue.querySelector("[data-cart-add]").onclick=()=>{
+    try{
+      addDesign(product,design);
+      location.href=preserveLanguage("/cart");
+    }catch(error){message(dialogue.querySelector(".status"),error.message,true);}
+  };
   const form=dialogue.querySelector("form");
   form.querySelector("[data-contact]").onclick=()=>{dialogue.close();contact({name:product.name,details},channels);};
   form.onsubmit=async event=>{
@@ -812,11 +832,20 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=23");
+    const {openAdmin}=await import("./admin.js?v=24");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
-  else if(location.pathname==="/account")await accountPage();
+  else if(["/account","/login","/register","/verify-email"].includes(location.pathname))await accountPage();
+  else if(["/forgot-password","/reset-password"].includes(location.pathname)){
+    await loadCatalog().catch(()=>null);
+    passwordPage({main,header,api,message,preserveLanguage});
+  }
+  else if(location.pathname.startsWith("/account/"))await customerPortal({main,header,api,esc,bdt,message,loadCatalog,studioLink,preserveLanguage,productLink});
+  else if(checkoutPaths.has(location.pathname)){
+    await loadCatalog().catch(()=>null);
+    await checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder});
+  }
   else if(main.hasAttribute("data-information-page")){
     const contactButton=main.querySelector("[data-page-contact]");
     if(contactButton){
@@ -837,7 +866,7 @@ try{
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
 } finally{
   if(location.pathname!=="/admin"&&!main.querySelector(".site-footer")){
-    main.insertAdjacentHTML("beforeend",footerMarkup(currentContact,language,storefrontLogo));
+    main.insertAdjacentHTML("beforeend",footerMarkup(currentContact,language,storefrontLogo,currentPolicies));
   }
   localize(main);
   preservePageLinks(main);

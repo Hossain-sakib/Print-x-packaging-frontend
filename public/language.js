@@ -1,4 +1,13 @@
 const bangla = {
+  "Cart":"কার্ট","Your cart":"আপনার কার্ট","Add to cart":"কার্টে রাখুন","Checkout":"অর্ডার চূড়ান্ত করুন","Remove":"সরান",
+  "Track order":"অর্ডারের খবর নিন","Track your order":"আপনার অর্ডারের খবর দেখুন","Order confirmation":"অর্ডার নিশ্চিতকরণ",
+  "Payment instructions":"পেমেন্টের নিয়ম","Account dashboard":"আমার অ্যাকাউন্ট","Profile":"প্রোফাইল",
+  "Address book":"সেভ করা ঠিকানা","Order history":"আগের অর্ডার","Customization requests":"কাস্টমাইজেশনের অনুরোধ",
+  "Quotations":"কোটেশন","Invoices":"ইনভয়েস","Wishlist":"পছন্দের তালিকা","Add to wishlist":"পছন্দের তালিকায় রাখুন",
+  "Forgot password":"পাসওয়ার্ড ভুলে গেছেন","Reset password":"নতুন পাসওয়ার্ড দিন",
+  "Portfolio":"আমাদের কাজ","About us":"আমাদের সম্পর্কে","Blog":"ব্লগ","Categories":"পণ্যের ধরন",
+  "Product categories":"পণ্যের ধরন","All categories":"সব ধরন","Search results":"খোঁজার ফলাফল",
+  "Custom packaging catalog":"কাস্টম প্যাকেজিং ক্যাটালগ",
   "Skip to content":"মূল অংশে যান",
   "Products":"পণ্য","Design Studio":"ডিজাইন স্টুডিও","Staff":"স্টাফ","My Account":"আমার অ্যাকাউন্ট",
   "Contact":"যোগাযোগ","Contact us":"যোগাযোগ করুন","Talk to us":"কথা বলুন","How to order":"অর্ডার করবেন যেভাবে",

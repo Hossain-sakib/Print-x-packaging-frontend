@@ -1,4 +1,5 @@
-import { publicPage, publicPageTitles } from "./public-pages.mjs";
+import { checkoutRoutes } from "./checkout.mjs";
+import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -194,6 +195,27 @@ transaction(()=>{
   data.requestedCatalogV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.editorialV1)return;
+  data.articles??=[];
+  if(!data.articles.some(article=>article.slug==="prepare-your-packaging-brief")){
+    data.articles.push({id:randomUUID(),slug:"prepare-your-packaging-brief",title:"How to prepare a packaging brief",
+      body:"Start with the product you need to pack. Measure its height, width and depth, and leave room for inserts, tissue or protective material if you plan to use them.\n\nTell us how many pieces you need, when they are needed, and whether the packaging will be shipped or handed over in person. Share clear artwork and any brand colour references.\n\nIf you are planning a shopping bag, use the Design Studio to compare paper, handles and finishes. For a box, share reference photos and explain how you want it to open.",published:true});
+  }
+  const drafts=[
+    ["privacy-policy","Privacy Policy","This draft describes account and order information, uploaded artwork, cookies and customer enquiries. Confirm data retention periods, third-party processors, how customers can make privacy requests, and when this policy takes effect before publishing."],
+    ["terms-and-conditions","Terms and Conditions","Confirm the legal business name, sales terms, payment schedule, quote validity, production approval requirements and dispute process before publishing."],
+    ["shipping-policy","Shipping Policy","Confirm delivery regions, charges, dispatch timelines, courier responsibilities and the procedure for delayed or damaged deliveries before publishing."],
+    ["return-and-refund-policy","Return and Refund Policy","Confirm eligibility for stock and custom-printed goods, time limits, conditions for damaged or incorrect items, and how approved refunds are issued before publishing."],
+    ["custom-order-policy","Custom Order Policy","Confirm the order approval process, accepted artwork formats, minimum quantities, deposits, change and cancellation deadlines, and how tolerances or production differences are handled before publishing."]
+  ];
+  for(const [slug,title,body] of drafts){
+    if(!data.articles.some(article=>article.slug===slug))data.articles.push({id:randomUUID(),slug,title,body,published:false});
+  }
+  data.editorialV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");
@@ -241,7 +263,7 @@ async function body(req, limit=100000) {
   for await (const chunk of req) { text += chunk; if (text.length > limit) throw Error("Request is too large."); }
   return JSON.parse(text || "{}");
 }
-const handleCustomer=customerAccounts({db,body,send,hash,passwordHash,verifies,transaction});
+const {handleCustomer,customerSession}=customerAccounts({db,body,send,hash,passwordHash,verifies,transaction});
 function htmlText(value) {
   return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 }
@@ -259,7 +281,7 @@ function storefrontSettings(data) {
 }
 const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav></header>`;
 function catalogPayload(data) {
-  return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
+  return {products:storefrontProducts(data),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }
@@ -279,19 +301,20 @@ function publicCatalogMarkup(path,data,product,language) {
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
 }
+const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   try {
     const url = new URL(req.url,"http://localhost");
     const path = url.pathname;
-    if(path==="/account")res.setHeader("Referrer-Policy","no-referrer");
+    if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||path==="/categories"||path==="/catalog"||path==="/search"||productRoute;
-      const appRoute=["/admin","/studio","/account"].includes(path);
+      const appRoute=["/admin","/studio","/account","/cart","/checkout","/order-confirmation","/payment-result","/order-tracking","/login","/register","/verify-email","/forgot-password","/reset-password"].includes(path)||/^\/account\/(profile|addresses|orders|designs|wishlist|quotations|invoices|requests)(\/[a-f0-9-]{36})?$/.test(path);
       const informationRoute=Object.hasOwn(publicPageTitles,path)||path==="/404"||(!catalogRoute&&!appRoute&&!script&&!path.includes("."));
       const name = script ? "/"+script[1]+".js" : catalogRoute||appRoute||informationRoute ? "/index.html" : path;
       if (!/^\/(?:styles\/)?[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
@@ -320,10 +343,11 @@ const server = createServer(async (req,res) => {
         }
         if(informationRoute){
           const data=read(),site=storefrontSettings(data);
-          if(!Object.hasOwn(publicPageTitles,path))status=404;
-          const title=publicPageTitles[path]||"Page not found";
+          const editorial=editorialPage(path,data,htmlText);
+          if(!Object.hasOwn(publicPageTitles,path)&&!editorial)status=404;
+          const title=editorial?.title||publicPageTitles[path]||"Page not found";
           content=Buffer.from(content.toString().replace("<title>Print X Packaging</title>",`<title>${htmlText(title)} | Print X Packaging</title>`)
-            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language,path)}${publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo)}</main>`));
+            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language,path)}${editorial?.markup||publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
         }
         if(catalogRoute){
           const data=read();
@@ -333,14 +357,15 @@ const server = createServer(async (req,res) => {
           const preload=path==="/"&&site.heroImage?`<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`:"";
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
           const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
-          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo)}</main>`));
+          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
         }
         res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache","Vary":"Cookie"}:{})});res.end(content);
       } catch(error) {
         if(error.code==="ENOENT")send(res,{error:"Not found."},404);
         else {
           console.error("Print X page rendering failed:",error.code||error.name);
-          send(res,{error:"Page temporarily unavailable."},503);
+          res.writeHead(503,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Retry-After":"60"});
+          res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page unavailable | Print X Packaging</title><link rel="stylesheet" href="/styles/bootstrap.min.css?v=5.3.8"></head><body><main class="container py-5"><h1>Page temporarily unavailable</h1><p>Please try again in a moment.</p><a class="btn btn-dark" href="/">Back to homepage</a></main></body></html>');
         }
       }
       return;
@@ -365,6 +390,55 @@ const server = createServer(async (req,res) => {
       const cache=url.searchParams.get("v")===asset.version?"public, max-age=31536000, immutable":"no-cache";
       res.writeHead(200,{"Content-Type":"image/webp","Cache-Control":cache});
       res.end(asset.body);return;
+    }
+    if(path.startsWith("/api/checkout/"))return await handleCheckout(req,res,path);
+    if(path==="/api/customer/requests"){
+      const customer=customerSession(req);
+      if(!customer)return send(res,{error:"Sign in to continue."},401);
+      if(method==="GET"){
+        const rows=(read().customRequests||[]).filter(row=>row.customerAccount===customer.id);
+        return send(res,rows.map(({id,product,quantity,brief,date,status})=>({id,product,quantity,brief,date,status})));
+      }
+      if(method!=="POST")return send(res,{error:"Not found."},404);
+      const input=await body(req,4096),key=req.headers["idempotency-key"];
+      const brief=typeof input.brief==="string"?input.brief.trim():"";
+      if(!/^[a-f0-9-]{36}$/i.test(key||"")||!brief||brief.length>1000||!Number.isSafeInteger(input.quantity)||input.quantity<1||input.quantity>1000000){
+        return send(res,{error:"Enter your quantity and describe your customization."},400);
+      }
+      const signature=hash(JSON.stringify(input));
+      const id=transaction(()=>{
+        const prior=db.prepare("SELECT actor,hash,record FROM actions WHERE id=?").get(key);
+        if(prior){
+          if(prior.actor!==customer.id||prior.hash!==signature)throw Error("Request ID is already in use.");
+          return prior.record;
+        }
+        const data=read(),product=data.products.find(item=>item.id===input.product&&item.visible!==false);
+        if(!product)throw Error("Choose an available product.");
+        data.customRequests??=[];
+        if(data.customRequests.filter(item=>item.customerAccount===customer.id&&item.status!=="Closed").length>=20)throw Error("You have too many open requests.");
+        const id=randomUUID();
+        data.customRequests.push({id,customerAccount:customer.id,customer:customer.name,email:customer.email,product:product.name,
+          quantity:input.quantity,brief,date:new Date().toISOString(),status:"Received"});
+        write(data);
+        db.prepare("INSERT INTO actions VALUES(?,?,?,?)").run(key,customer.id,signature,id);
+        return id;
+      });
+      return send(res,{id},201);
+    }
+    if(path==="/api/customer/orders"&&method==="GET"){
+      const customer=customerSession(req);
+      if(!customer)return send(res,{error:"Sign in to continue."},401);
+      const data=read();
+      return send(res,data.orders.filter(order=>order.customerAccount===customer.id).map(order=>{
+        const {id,date,product,quantity,subtotal,delivery,discount,fulfillment,payment,tracking}=order;
+        return {id,date,product,quantity,subtotal,delivery,discount,fulfillment,payment,tracking};
+      }));
+    }
+    if(path==="/api/customer/quotations"&&method==="GET"){
+      const customer=customerSession(req);
+      if(!customer)return send(res,{error:"Sign in to continue."},401);
+      return send(res,read().quotes.filter(quote=>quote.email?.toLowerCase()===customer.email&&quote.status!=="Draft")
+        .map(({id,date,product,quantity,subtotal,status})=>({id,date,product,quantity,subtotal,status})));
     }
     if(path.startsWith("/api/customer/"))return await handleCustomer(req,res,path);
     if (path === "/api/health") return send(res,{status:"ok"});
@@ -403,6 +477,7 @@ const server = createServer(async (req,res) => {
         const order=data.orders.at(-1);
         order.phone=phone;
         order.source="Design Studio";
+        order.customerAccount=customerSession(req)?.id;
         if(product.id==="shopping-bag")order.design={
           h:input.design.h,w:input.design.w,f:input.design.f,colors:input.design.colors,
           paper:data.rules.papers[input.design.paper].name,handle:data.rules.handles[input.design.handle].name,
@@ -508,6 +583,7 @@ const server = createServer(async (req,res) => {
         cod:d.cod, contact:can("marketing") || can("wholesale") ? d.contact : undefined, products:can("catalog") ? d.products : [],
         site:can("catalog") ? storefrontSettings(d) : undefined,
         portfolio:can("catalog") ? (d.portfolio||[]) : [],
+        articles:can("marketing")?(d.articles||[]):[],customRequests:can("orders")?(d.customRequests||[]):[],
         rules:can("catalog") ? d.rules : undefined, audit:can("admin") ? d.audit : [],
         staff:can("admin") ? db.prepare("SELECT email,name,role FROM users").all() : [],
         integrations:can("admin") ? db.prepare("SELECT kind,provider,updated,0 AS verified FROM integrations").all() : []

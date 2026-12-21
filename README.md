@@ -38,3 +38,8 @@ Guests retain customization options in their browser. Signed-in customers can re
 - `scripts/build-assets.mjs` copies the pinned Bootstrap stylesheet into the published assets.
 - `src/` holds the Node server, pricing, account and dashboard workflows, and the original catalog photos used by the catalog migration.
 - `test/` contains pricing regression checks.
+
+
+Cart checkout uses the enabled shipping and payment methods from Payments and shipping. Enable at least one of each to accept cart orders. Cart prices and shipping are recomputed on the server at submission. Direct Studio orders remain available. The order tracking page requires the reference and the email entered at checkout.
+
+Accounts, pending orders, and saved designs are managed separately from staff access. Customers see orders placed while signed in. Registration and password reset email use the SMTP settings above. Blog posts and policy pages can be edited and published under Promotions. The recognized policy slugs are `privacy-policy`, `terms-and-conditions`, `shipping-policy`, `return-and-refund-policy`, and `custom-order-policy`.

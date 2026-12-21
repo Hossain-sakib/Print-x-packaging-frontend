@@ -40,3 +40,27 @@ export function publicPage(path,data,escape){
   }
   return `<section class="information-page"><h1>${title}</h1>${body}</section>`;
 }
+
+const policySlugs=new Set(["privacy-policy","terms-and-conditions","shipping-policy","return-and-refund-policy","custom-order-policy"]);
+
+export const policyLinks=data=>(data.articles||[])
+  .filter(item=>item.published&&policySlugs.has(item.slug))
+  .map(({slug,title})=>({href:"/"+slug,title}));
+
+export function editorialPage(path,data,escape){
+  const published=(data.articles||[]).filter(item=>item.published);
+  if(path==="/blog"){
+    return {title:"Blog",markup:`<section class="information-page"><h1>Blog</h1><div class="product-grid">
+      ${published.filter(item=>!policySlugs.has(item.slug)).map(article=>`<article class="product-tile"><div class="product-copy">
+      <h2><a href="/blog/${encodeURIComponent(article.slug)}">${escape(article.title)}</a></h2>
+      <p>${escape(article.body.split("\n\n")[0])}</p></div></article>`).join("")}</div></section>`};
+  }
+  const slug=path.match(/^\/blog\/([a-z0-9-]+)$/)?.[1]||path.slice(1);
+  const policy=policySlugs.has(slug);
+  if(!policy&&!path.startsWith("/blog/"))return null;
+  const article=published.find(item=>item.slug===slug);
+  if(!article)return null;
+  const title=escape(article.title);
+  return {title:article.title,markup:`<article class="information-page"><h1>${title}</h1>
+    ${article.body.split(/\n\n+/).map(paragraph=>`<p>${escape(paragraph)}</p>`).join("")}</article>`};
+}

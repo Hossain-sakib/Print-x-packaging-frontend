@@ -16,7 +16,7 @@ export const siteDefaults={
   heroProduct:"",showBuiltInSlides:true
 };
 export const permissions = {
-  site:"catalog", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -28,6 +28,16 @@ export function published(data, now) {
   return data.banners.filter(b => active(b, now) && (!b.code || data.discounts.some(d =>
     d.code === b.code && active(d, now) && (!d.limit || data.orders.filter(o => o.code === d.code).length < d.limit)
   )));
+}
+
+export function orderDiscount(data,code,subtotal,delivery,now){
+  if(!code)return 0;
+  const entry=data.discounts.find(discount=>discount.code===code&&active(discount,now));
+  need(entry,"This discount is inactive.");
+  need(!entry.limit||data.orders.filter(order=>order.code===code).length<entry.limit,"Discount limit reached.");
+  if(entry.kind==="shipping")return delivery;
+  if(entry.kind==="percent")return Math.round(subtotal*entry.value/100);
+  return Math.min(subtotal,entry.value);
 }
 
 export function change(data, action, x, id, date) {
@@ -67,13 +77,7 @@ export function change(data, action, x, id, date) {
     need(x.method !== "cod" || data.cod, "Cash on delivery is disabled.");
     const delivery = shipping && !shipping.free ? shipping.charge : 0;
     const code = str("code", true).toUpperCase();
-    let discount = 0;
-    if (code) {
-      const entry = data.discounts.find(d => d.code === code && active(d, Date.parse(date)));
-      need(entry, "This discount is inactive.");
-      need(!entry.limit || data.orders.filter(row => row.code === code).length < entry.limit, "Discount limit reached.");
-      discount = entry.kind === "shipping" ? delivery : entry.kind === "percent" ? Math.round(base.subtotal * entry.value / 100) : Math.min(base.subtotal,entry.value);
-    }
+    const discount=orderDiscount(data,code,base.subtotal,delivery,Date.parse(date));
     data.orders.push({ ...base, id, date, delivery, discount, code,
       shipping: shipping?.name || "", method: method?.name || (x.method === "cod" ? "Cash on delivery" : ""),
       fulfillment: "Pending", payment: "Unpaid", tracking: "" });
@@ -94,6 +98,20 @@ export function change(data, action, x, id, date) {
         x[field]===undefined?current[field]||"":str(field,true)]));
       return save("products",{name:str("name"),description:str("description"),nameBn:str("nameBn",true),descriptionBn:str("descriptionBn",true),
         category:x.category===undefined?current.category||"":str("category",true),visible:x.visible!==false,studio:x.id==="shopping-bag"&&x.studio===true,...extended});
+    }
+    case "article": {
+      const slug=str("slug").toLowerCase();
+      need(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&slug.length<=80,"Use a short URL slug with letters, numbers and hyphens.");
+      data.articles??=[];
+      need(!data.articles.some(article=>article.slug===slug&&article.id!==x.id),"This URL is already in use.");
+      const body=typeof x.body==="string"?x.body.trim():"";
+      need(body.length>0&&body.length<=16000,"Enter up to 16,000 characters of page content.");
+      return save("articles",{slug,title:str("title"),body,published:x.published===true});
+    }
+    case "requestStatus": {
+      const request=pick(data,"customRequests",x.id);
+      request.status=choice("status",["Received","Reviewing","Quoted","Closed"]);
+      return request.id;
     }
     case "site": {
       const heroProduct=str("heroProduct",true);

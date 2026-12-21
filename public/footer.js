@@ -1,7 +1,7 @@
 import { icon } from "./icons.js?v=1";
-import { translate } from "./language.js?v=8";
+import { translate } from "./language.js?v=24";
 
-export function footerMarkup(contact, language, logo){
+export function footerMarkup(contact, language, logo, policies=[]){
   const escape=value=>String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
   const text=label=>escape(translate(label,language));
   const email=typeof contact?.email==="string" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email)?contact.email:"";
@@ -22,8 +22,11 @@ export function footerMarkup(contact, language, logo){
         <p>${text("Custom bags, boxes, and printed packaging.")}</p>
         <nav aria-label="${text("Explore")}">
           <a href="/shop">${icon("box")}${text("Products")}</a>
+          <a href="/cart">${text("Cart")}</a>
+          <a href="/order-tracking">${text("Track order")}</a>
           <a href="/categories">${text("Categories")}</a>
           <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>
+          <a href="/blog">${text("Blog")}</a>
           <a href="/portfolio">${text("Portfolio")}</a>
           <a href="/about">${text("About us")}</a>
           <a href="/contact">${text("Contact us")}</a>
@@ -37,6 +40,6 @@ export function footerMarkup(contact, language, logo){
         ${socialLinks?`<div class="footer-socials">${socialLinks}</div>`:""}
       </address>
     </div>
-    <div class="footer-bottom"><small>© ${new Date().getFullYear()} Print X Packaging</small><button type="button" data-cookie-preferences>${icon("sliders")}${text("Cookie preferences")}</button></div>
+    <div class="footer-bottom"><small>© ${new Date().getFullYear()} Print X Packaging</small>${policies.length?`<nav aria-label="Policies">${policies.map(({href,title})=>`<a href="${escape(href)}">${escape(title)}</a>`).join(" ")}</nav>`:""}<button type="button" data-cookie-preferences>${icon("sliders")}${text("Cookie preferences")}</button></div>
   </div></footer>`;
 }

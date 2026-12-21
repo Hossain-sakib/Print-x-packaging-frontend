@@ -280,3 +280,32 @@ html[lang=bn] .storefront .banner-copy h1{font-family:inherit;letter-spacing:nor
   appearance:auto;
 }
 .staff-area .table{--bs-table-bg:transparent;--bs-table-color:var(--ink)}
+
+.checkout-page .checkout-card,.checkout-page .checkout-lines{
+  max-width:52rem;margin:0 0 18px;
+}
+.checkout-card{
+  background:#fffdf9;border:1px solid var(--line);border-radius:14px;padding:clamp(14px,3vw,28px);
+}
+.checkout-page .checkout-lines .list-group-item{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;
+  background:#fffdf9;border-color:var(--line);
+}
+.checkout-page .checkout-card .fields{gap:12px}
+.checkout-page :is(.checkout-card,.checkout-lines) .btn{min-height:44px;white-space:nowrap}
+@media(max-width:760px){
+  .checkout-page .checkout-lines .list-group-item{grid-template-columns:minmax(0,1fr) auto}
+  .checkout-page .checkout-lines button{grid-column:1/-1;width:100%}
+  .checkout-page .checkout-card .fields{grid-template-columns:minmax(0,1fr)}
+}
+
+.footer-compact .footer-bottom nav{display:flex;flex-wrap:wrap;gap:6px 14px}
+.footer-compact .footer-bottom nav a{color:#fff3e9}
+@media print{
+  .checkout-page:has([data-print-invoice]) :is(.product-categories,.actions){display:none}
+  main:has([data-print-invoice]) :is(.header,.customer-bar,.site-footer){display:none}
+}
+
+@media(max-width:760px){
+  .customer-bar{flex-wrap:wrap}
+}

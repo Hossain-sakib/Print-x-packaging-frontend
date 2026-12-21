@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=1";
-import { workflows, columns } from "./definitions.js?v=22";
+import { workflows, columns } from "./definitions.js?v=24";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -13,9 +13,9 @@ function field(field,data,preset={}){
     const group=type.slice(1);
     let entries=data[group]??[];
     if(group==="methods"&&data.cod)entries=[{id:"cod",name:"Cash on delivery"},...entries];
-    return `<label>${label}<select class="form-select" name="${key}" data-collection="${group}"><option value="">Select</option>${entries.map(row=>`<option value="${esc(row.id)}"${row.id===value?" selected":""}>${esc(row.name||row.reference||row.code||row.customer||[row.sku,row.location].join(" · "))}</option>`).join("")}</select></label>`;
+    return `<label>${label}<select class="form-select" name="${key}" data-collection="${group}"><option value="">Select</option>${entries.map(row=>`<option value="${esc(row.id)}"${row.id===value?" selected":""}>${esc(row.name||row.title||row.reference||row.code||row.customer||[row.sku,row.location].join(" · "))}</option>`).join("")}</select></label>`;
   }
-  if(type==="textarea")return `<label class="editor-textarea">${label}<textarea name="${key}" rows="3" maxlength="1500">${esc(value)}</textarea></label>`;
+  if(type==="textarea")return `<label class="editor-textarea">${label}<textarea name="${key}" rows="3" maxlength="${key==="body"?16000:1500}">${esc(value)}</textarea></label>`;
   if(type==="checkbox")return `<label><input name="${key}" type="checkbox"${value===true?" checked":""}>${label}</label>`;
   return `<label>${label}<input name="${key}" type="${type==="money"?"number":type||"text"}" value="${esc(type==="money"&&value!==""?value/100:value)}"${type==="money"?' step=".01"':""}></label>`;
 }
@@ -36,7 +36,9 @@ function table(title,items,cols,{report=false,invoices=false,orders=false,edit=n
     for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(result[Number(button.dataset.editRow)]);
     host.querySelectorAll("[data-invoice]").forEach(btn=>btn.onclick=()=>{
       const row=result[btn.dataset.invoice];
-      const dialog=popup("Print X Packaging invoice",`<p>${esc(row.id)}</p><p>${esc(row.customer)} · ${esc(row.email)}</p><p>${esc(row.product)} × ${row.quantity}</p>${row.phone?`<p>${esc(row.phone)}</p>`:""}${row.design?`<p>${esc(row.design.h)} × ${esc(row.design.w)} × ${esc(row.design.f)} in · ${esc(row.design.paper)} · ${esc(row.design.handle)} · ${esc(row.design.colors)} colors · ${esc(row.design.lamination)} lamination</p><p>${esc([row.design.foil&&"Foil",row.design.uv&&"Spot UV",row.design.autolock&&"Autolock",...row.design.extras].filter(Boolean).join(", "))}</p>`:""}${row.requirements?`<p>${esc(row.requirements)}</p>`:""}<p>Subtotal ${bdt(row.subtotal/100)} · Shipping ${bdt(row.delivery/100)} · Discount ${bdt(row.discount/100)}</p><p><strong>Total ${bdt(total(row)/100)}</strong></p><button id="print-invoice">Print invoice</button>`,"invoice");
+      const dialog=popup("Print X Packaging invoice",`<p>${esc(row.id)}</p><p>${esc(row.customer)} · ${esc(row.email)}</p><p>${esc(row.product)} × ${row.quantity}</p>${row.phone?`<p>${esc(row.phone)}</p>`:""}${row.design?`<p>${esc(row.design.h)} × ${esc(row.design.w)} × ${esc(row.design.f)} in · ${esc(row.design.paper)} · ${esc(row.design.handle)} · ${esc(row.design.colors)} colors · ${esc(row.design.lamination)} lamination</p><p>${esc([row.design.foil&&"Foil",row.design.uv&&"Spot UV",row.design.autolock&&"Autolock",...row.design.extras].filter(Boolean).join(", "))}</p>`:""}${row.requirements?`<p>${esc(row.requirements)}</p>`:""}${row.address?`<p>${esc(row.address)}</p>`:""}
+        ${row.lines?.length?`<ul>${row.lines.map(line=>`<li><strong>${esc(line.name)} × ${esc(line.quantity)}</strong>
+        <p>${esc(line.specifications?.join(" · ")||"")}</p></li>`).join("")}</ul>`:""}<p>Subtotal ${bdt(row.subtotal/100)} · Shipping ${bdt(row.delivery/100)} · Discount ${bdt(row.discount/100)}</p><p><strong>Total ${bdt(total(row)/100)}</strong></p><button id="print-invoice">Print invoice</button>`,"invoice");
       dialog.querySelector("#print-invoice").onclick=()=>window.print();
     });
   }
@@ -183,6 +185,8 @@ async function admin(){
     if(tab==="inventory"){append("Stock by location","stock");append("Movement history","movements",{report:true});append("Suppliers","suppliers");append("Purchase orders","purchases");}
     if(tab==="wholesale"){append("Buyer applications","buyers");append("Wholesale price list","priceList");append("Quotes","quotes");}
     if(tab==="promotions"){append("Published and draft banners","banners");append("Discount codes","discounts");}
+    if(tab==="orders")append("Customization requests","customRequests");
+    if(tab==="promotions")append("Blog and policy pages","articles");
     if(tab==="payments"){append("Shipping methods","shipping");append("Manual payment methods","methods");if(user.role==="admin")append("Gateway and courier status","integrations");}
     if(tab==="reports"){
       if(["admin","orders","finance"].includes(user.role)){section.append(table("Sales",paid.map(row=>({...row,date:row.paidAt})),columns.orders,{report:true}),table("Receivables",data.orders.filter(row=>row.payment==="Unpaid"&&!["Cancelled","Returned"].includes(row.fulfillment)),columns.orders,{report:true}));}

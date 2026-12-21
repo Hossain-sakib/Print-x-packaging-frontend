@@ -6,6 +6,9 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
     CREATE TABLE IF NOT EXISTS customers(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_sessions(token TEXT PRIMARY KEY, customer TEXT NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_verifications(token TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS customer_password_resets(token TEXT PRIMARY KEY, customer TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS customer_addresses(id TEXT PRIMARY KEY, customer TEXT NOT NULL, label TEXT NOT NULL, address TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS customer_wishlist(customer TEXT NOT NULL, product TEXT NOT NULL, PRIMARY KEY(customer,product));
     CREATE TABLE IF NOT EXISTS customer_drafts(customer TEXT NOT NULL, product TEXT NOT NULL, design TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(customer,product));
   `);
   const {SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASSWORD,SMTP_FROM,PUBLIC_ORIGIN}=process.env;
@@ -48,7 +51,7 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
     setCookie(res,token,ttl/1000);
     send(res,{name:customer.name,email:customer.email});
   }
-  return async function handleCustomer(req,res,path){
+  async function handleCustomer(req,res,path){
     const method=req.method;
     if(path==="/api/customer/session"&&method==="GET"){
       const customer=session(req);
@@ -59,6 +62,47 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
       const token=tokenFor(req);
       if(token)db.prepare("DELETE FROM customer_sessions WHERE token=?").run(hash(token));
       setCookie(res,"",0);return send(res,{ok:true});
+    }
+    if(path==="/api/customer/profile"||path==="/api/customer/addresses"||path==="/api/customer/wishlist"){
+      const customer=session(req);
+      if(!customer)return send(res,{error:"Sign in to continue."},401);
+      if(method==="GET"){
+        if(path.endsWith("/profile"))return send(res,{name:customer.name,email:customer.email});
+        if(path.endsWith("/addresses"))return send(res,db.prepare("SELECT id,label,address FROM customer_addresses WHERE customer=? ORDER BY label").all(customer.id));
+        return send(res,db.prepare("SELECT product FROM customer_wishlist WHERE customer=? ORDER BY product").all(customer.id).map(row=>row.product));
+      }
+      if(method!=="POST")return send(res,{error:"Not found."},404);
+      const input=await body(req,2048);
+      if(path.endsWith("/profile")){
+        const name=typeof input.name==="string"?input.name.trim():"";
+        if(!name||name.length>120)return send(res,{error:"Enter your name."},400);
+        db.prepare("UPDATE customers SET name=? WHERE id=?").run(name,customer.id);
+      }else if(path.endsWith("/addresses")){
+        const label=typeof input.label==="string"?input.label.trim():"";
+        const address=typeof input.address==="string"?input.address.trim():"";
+        if(input.remove===true){
+          db.prepare("DELETE FROM customer_addresses WHERE id=? AND customer=?").run(String(input.id||""),customer.id);
+        }else if(!label||label.length>80||!address||address.length>500){
+          return send(res,{error:"Enter an address and label."},400);
+        }else if(input.id){
+          db.prepare("UPDATE customer_addresses SET label=?,address=? WHERE id=? AND customer=?").run(label,address,String(input.id),customer.id);
+        }else{
+          const added=transaction(()=>{
+            if(db.prepare("SELECT COUNT(*) AS total FROM customer_addresses WHERE customer=?").get(customer.id).total>=20)return false;
+            db.prepare("INSERT INTO customer_addresses VALUES(?,?,?,?)").run(randomUUID(),customer.id,label,address);
+            return true;
+          });
+          if(!added)return send(res,{error:"You can save up to 20 addresses."},400);
+        }
+      }else{
+        if(typeof input.product!=="string"||!/^[a-z0-9-]{1,100}$/.test(input.product))return send(res,{error:"Choose a product."},400);
+        if(input.remove===true)db.prepare("DELETE FROM customer_wishlist WHERE customer=? AND product=?").run(customer.id,input.product);
+        else transaction(()=>{
+          if(db.prepare("SELECT COUNT(*) AS total FROM customer_wishlist WHERE customer=?").get(customer.id).total>=100)throw Error("Your wishlist is full.");
+          db.prepare("INSERT OR IGNORE INTO customer_wishlist VALUES(?,?)").run(customer.id,input.product);
+        });
+      }
+      return send(res,{ok:true});
     }
     const product=new URL(req.url,"http://localhost").searchParams.get("product");
     if(path==="/api/customer/draft"){
@@ -86,6 +130,48 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
     }
     if(method!=="POST")return send(res,{error:"Not found."},404);
     const input=await body(req,8192), ip=req.socket.remoteAddress||"unknown";
+    if(path==="/api/customer/forgot"){
+      if(!configured)return send(res,{error:"Password reset email is unavailable."},503);
+      const email=typeof input.email==="string"?input.email.trim().toLowerCase():"";
+      if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))return send(res,{error:"Enter a valid email address."},400);
+      if(!allowed("forgot:"+ip,15,900000)||!allowed("forgot:"+email,3,900000))return send(res,{error:"Too many attempts. Try again later."},429);
+      const customer=db.prepare("SELECT id FROM customers WHERE email=?").get(email);
+      if(!customer)return send(res,{ok:true},202);
+      const token=randomBytes(32).toString("hex");
+      transaction(()=>{
+        db.prepare("DELETE FROM customer_password_resets WHERE expires<=? OR customer=?").run(Date.now(),customer.id);
+        db.prepare("INSERT INTO customer_password_resets VALUES(?,?,?)").run(hash(token),customer.id,Date.now()+30*60000);
+      });
+      const link=new URL("/reset-password",origin);
+      link.searchParams.set("token",token);
+      send(res,{ok:true},202);
+      try{
+        await mail.sendMail({from:SMTP_FROM,to:email,subject:"Reset your Print X Packaging password",
+          text:`Use this link within 30 minutes to reset your password.\n\n${link}\n\nIf you didn’t request this, you can ignore this email.`});
+      }catch(error){
+        db.prepare("DELETE FROM customer_password_resets WHERE token=?").run(hash(token));
+        console.error("Customer reset mail failed",error.code||"SMTP");
+      }
+      return;
+    }
+    if(path==="/api/customer/reset"){
+      if(!allowed("reset:"+ip,20,900000))return send(res,{error:"Too many attempts. Try again later."},429);
+      if(typeof input.token!=="string"||!/^[a-f0-9]{64}$/.test(input.token)||typeof input.password!=="string"||
+        input.password.length<12||input.password.length>128)return send(res,{error:"Enter a valid reset link and a password of at least 12 characters."},400);
+      const digest=hash(input.token);
+      const valid=db.prepare("SELECT customer FROM customer_password_resets WHERE token=? AND expires>?").get(digest,Date.now());
+      if(!valid)return send(res,{error:"This reset link is invalid or has expired."},400);
+      const password=await passwordHash(input.password);
+      const changed=transaction(()=>{
+        if(!db.prepare("DELETE FROM customer_password_resets WHERE token=? AND expires>?").run(digest,Date.now()).changes)return false;
+        db.prepare("UPDATE customers SET password=? WHERE id=?").run(password,valid.customer);
+        db.prepare("DELETE FROM customer_sessions WHERE customer=?").run(valid.customer);
+        return true;
+      });
+      if(!changed)return send(res,{error:"This reset link is invalid or has expired."},400);
+      setCookie(res,"",0);
+      return send(res,{ok:true});
+    }
     if(path==="/api/customer/complete"){
       if(!allowed("complete:"+ip,20,900000))return send(res,{error:"Too many attempts. Try again later."},429);
       if(typeof input.token!=="string"||!/^[a-f0-9]{64}$/.test(input.token)||typeof input.password!=="string"||
@@ -123,7 +209,7 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
       const token=randomBytes(32).toString("hex");
       db.prepare("DELETE FROM customer_verifications WHERE expires <= ?").run(Date.now());
       db.prepare("INSERT INTO customer_verifications VALUES(?,?,?)").run(hash(token),email,Date.now()+30*60000);
-      const link=new URL("/account",origin);link.searchParams.set("verify",token);
+      const link=new URL("/verify-email",origin);link.searchParams.set("token",token);
       try{
         await mail.sendMail({from:SMTP_FROM,to:email,subject:"Verify your Print X Packaging account",
           text:`Use this link within 30 minutes to verify your email and choose a password.\n\n${link}\n\nIf you didn’t request this, you can ignore this email.`});
@@ -134,5 +220,6 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
       }
     }
     return send(res,{ok:true},202);
-  };
+  }
+  return {handleCustomer,customerSession:session};
 }

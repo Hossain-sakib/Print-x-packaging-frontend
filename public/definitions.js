@@ -10,6 +10,7 @@ const methods = [ref("shipping","Shipping method","shipping"),ref("method","Paym
 
 export const workflows = {
   orders:[
+    ["requestStatus","Review customization request",[ref("id","Request","customRequests"),option("status","Status",["Received","Reviewing","Quoted","Closed"])]],
     ["order","Record order",[["customer","Customer"],["email","Email","email"],["product","Product"],number("quantity","Quantity"),amount("subtotal","Subtotal (BDT)"),...methods,["code","Discount code"]]],
     ["fulfillment","Manage fulfillment",[order,option("status","Fulfillment status",["Pending","Packed","Shipped","Delivered","Cancelled","Returned"]),["tracking","Tracking reference"]],true],
     ["payment","Confirm payment or record refund",[order,option("status","Payment status",["Paid","Refunded"]),["reference","Payment reference"]],true]
@@ -30,6 +31,7 @@ export const workflows = {
     ["convert","Convert accepted quote",[ref("id","Quote","quotes"),...methods],true]
   ],
   promotions:[
+    ["article","Add or edit blog or policy page",[ref("id","Existing page","articles"),["slug","URL slug"],["title","Page title"],["body","Page content","textarea"],check("published","Publish")]],
     ["discount","Add or edit discount",[ref("id","Existing discount","discounts"),["code","Code"],option("kind","Type",["fixed","percent","shipping"]),amount("value","Fixed BDT or percentage"),number("limit","Redemption limit (0 unlimited)"),date("start","Starts"),date("end","Ends"),check("enabled","Active")]],
     ["banner","Create or edit banner",[ref("id","Existing banner","banners"),["title","Title (English)"],["message","Message (English)"],["titleBn","Title (Bangla)"],["messageBn","Message (Bangla)"],ref("imageProduct","Banner image from product gallery","products"),["code","Linked code"],date("start","Starts"),date("end","Ends"),check("enabled","Published")]]
   ],
@@ -52,6 +54,8 @@ export const workflows = {
 };
 
 export const columns = {
+  articles:[["title","Title"],["slug","URL slug"],["published","Published"]],
+  customRequests:[["customer","Customer"],["email","Email"],["product","Product"],["quantity","Quantity"],["brief","Requirements"],["status","Status"]],
   orders:[["customer","Customer"],["email","Email"],["product","Product"],["total","Total"],["fulfillment","Fulfillment"],["payment","Payment"],["tracking","Tracking"]],
   stock:[["sku","SKU"],["location","Location"],["onHand","On hand"],["reserved","Reserved"],["available","Available"],["threshold","Alert threshold"]],
   suppliers:[["name","Supplier"],["email","Email"],["phone","Phone"]],
