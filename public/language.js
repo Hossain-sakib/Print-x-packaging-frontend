@@ -105,7 +105,9 @@ const bangla = {
   "Saved designs":"সেভ করা ডিজাইন","No saved designs yet.":"এখনো কোনো ডিজাইন সেভ করা নেই।","Order references":"অর্ডারের রেফারেন্স","Saved on this device":"এই ডিভাইসে সেভ হয়েছে","Saved to your account":"অ্যাকাউন্টে সেভ হয়েছে",
   "Draft restored":"আগের ডিজাইন ফিরে এসেছে","Could not save on this device":"এই ডিভাইসে সেভ করা যায়নি",
   "Configure your packaging":"প্যাকেজিংয়ের অপশন বেছে নিন","Choose an option":"একটি অপশন বেছে নিন",
-  "Choose options to see your price.":"দাম দেখতে অপশনগুলো বেছে নিন।","Per unit":"প্রতি পিস","Zoom":"জুম","Reset view":"ভিউ রিসেট করুন"
+  "Choose options to see your price.":"দাম দেখতে অপশনগুলো বেছে নিন।","Per unit":"প্রতি পিস","Zoom":"জুম","Reset view":"ভিউ রিসেট করুন",
+  "Product details":"পণ্যের বিস্তারিত","Material":"উপকরণ","Size options":"সাইজের অপশন",
+  "Suggested uses":"কী কাজে ব্যবহার করবেন","Lead time":"তৈরি হতে সময়"
 };
 
 export const translate = (text, language) => language==="bn" && Object.hasOwn(bangla,text) ? bangla[text] : text;

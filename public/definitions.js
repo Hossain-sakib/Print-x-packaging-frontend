@@ -31,7 +31,7 @@ export const workflows = {
   ],
   promotions:[
     ["discount","Add or edit discount",[ref("id","Existing discount","discounts"),["code","Code"],option("kind","Type",["fixed","percent","shipping"]),amount("value","Fixed BDT or percentage"),number("limit","Redemption limit (0 unlimited)"),date("start","Starts"),date("end","Ends"),check("enabled","Active")]],
-    ["banner","Create or edit banner",[ref("id","Existing banner","banners"),["title","Title (English)"],["message","Message (English)"],["titleBn","Title (Bangla)"],["messageBn","Message (Bangla)"],["code","Linked code"],date("start","Starts"),date("end","Ends"),check("enabled","Published")]]
+    ["banner","Create or edit banner",[ref("id","Existing banner","banners"),["title","Title (English)"],["message","Message (English)"],["titleBn","Title (Bangla)"],["messageBn","Message (Bangla)"],ref("imageProduct","Banner image from product gallery","products"),["code","Linked code"],date("start","Starts"),date("end","Ends"),check("enabled","Published")]]
   ],
   payments:[
     ["cod","Cash on delivery",[check("enabled","Enabled")]],
@@ -39,8 +39,8 @@ export const workflows = {
     ["shipping","Shipping method",[ref("id","Existing shipping method","shipping"),["name","Name"],amount("charge","Charge (BDT)"),check("free","Free delivery"),check("enabled","Enabled")]]
   ],
   catalog:[
-    ["products","Add or edit product",[ref("id","Existing product","products"),["name","Name (English)"],["description","Description (English)"],["nameBn","Name (Bangla)"],["descriptionBn","Description (Bangla)"],check("studio","Shopping Bag studio available"),check("visible","Show on website")]],
-    ["site","Homepage and catalog",[["headline","Banner headline"],["intro","Banner description"],["catalogTitle","Catalog heading"],["catalogIntro","Catalog introduction"],["headlineBn","Banner headline (Bangla)"],["introBn","Banner description (Bangla)"],["catalogTitleBn","Catalog heading (Bangla)"],["catalogIntroBn","Catalog introduction (Bangla)"],ref("heroProduct","Use a product image for the hero","products")]],
+    ["products","Add or edit product",[ref("id","Existing product","products"),["name","Name (English)"],["description","Short description (English)","textarea"],["nameBn","Name (Bangla)"],["descriptionBn","Short description (Bangla)","textarea"],["details","Product details (English)","textarea"],["detailsBn","Product details (Bangla)","textarea"],["material","Material (English)"],["materialBn","Material (Bangla)"],["dimensions","Size options (English)"],["dimensionsBn","Size options (Bangla)"],["useCases","Suggested uses (English)"],["useCasesBn","Suggested uses (Bangla)"],["leadTime","Lead time (English)"],["leadTimeBn","Lead time (Bangla)"],check("studio","Shopping Bag studio available"),check("visible","Show on website")]],
+    ["site","Homepage and catalog",[["headline","Banner headline"],["intro","Banner description"],["catalogTitle","Catalog heading"],["catalogIntro","Catalog introduction"],["headlineBn","Banner headline (Bangla)"],["introBn","Banner description (Bangla)"],["catalogTitleBn","Catalog heading (Bangla)"],["catalogIntroBn","Catalog introduction (Bangla)"],ref("heroProduct","Use a product image for the hero","products"),check("showBuiltInSlides","Show Design Studio and discovery slides")]],
     ["productPricing","Set quantity pricing for another product",[ref("id","Product type","products"),number("minimum","Minimum quantity"),amount("unitPrice","Unit price (BDT)"),amount("setup","Setup fee (BDT)"),check("enabled","Online estimates enabled")]],
     ["contact","Direct contact and default enquiry",[["whatsapp","WhatsApp (+880…)"],["phone","Direct call (+880…)"],["facebook","Facebook page","url"],["instagram","Instagram profile","url"],["email","Email","email"],["address","Business address"],["message","Default enquiry message"]]]
   ],

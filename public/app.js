@@ -1,5 +1,6 @@
+import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=1";
 import { icon } from "./icons.js?v=1";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=7";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=8";
 import { footerMarkup } from "./footer.js?v=4";
 
 const main=document.querySelector("#main");
@@ -74,7 +75,7 @@ async function loadCatalog(){
   return {
     ...data,
     site:{...data.site,...localeRecord(data.site,language,["headline","intro","catalogTitle","catalogIntro"])},
-    products:data.products.map(product=>({...product,...localeRecord(product,language,["name","description"])})),
+    products:data.products.map(product=>({...product,...localeRecord(product,language,productFields)})),
     banners:data.banners.map(banner=>({...banner,...localeRecord(banner,language,["title","message"])}))
   };
 }
@@ -214,15 +215,11 @@ async function designDraft(product,onStatus){
   }};
 }
 
-const productPhotos={
-  "shopping-bag":"/product-1.webp","magnetic-box":"/product-2.webp","mailer-box":"/product-3.webp",
-  "folding-carton":"/product-4.webp","food-box":"/product-5.webp","labels":"/product-6.webp","tissue-paper":"/product-7.webp"
-};
 const studioLink=id=>"/studio?product="+encodeURIComponent(id);
 const productLink=id=>"/products/"+encodeURIComponent(id);
 const productImages=(data,product)=>data.portfolio.filter(post=>post.product===product.id).flatMap(post=>post.images.map(id=>"/api/portfolio-media/"+id));
 
-function mountSlider(slides){
+function mountSlider(slides,logo){
   const frame=document.querySelector(".banner-slider");
   const list=frame.querySelector(".banner-content");
   const dots=[...frame.querySelectorAll("[data-slide]")];
@@ -234,13 +231,13 @@ function mountSlider(slides){
     pause.dataset.action=paused?"play":"pause";
     pause.setAttribute("aria-label",label);
     pause.title=label;
-    if(!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
+    if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
   function show(next,transition=true){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
-    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div><img src="${esc(slide.image)}"${slide.image==="/edition.webp"?' srcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':""} alt="" fetchpriority="${index===0?"high":"auto"}">`;
+    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button" href="${esc(slide.href)}">${esc(slide.action)} ${icon("external")}</a>${index===0?'<a class="button secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image,logo)}`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
@@ -264,15 +261,15 @@ function mountSlider(slides){
   show(0,false);
 }
 
-function packagingHighlights(products){
+function packagingHighlights(data){
   const useCases=[
     ["shopping-bag","Retail and events","Give customers a carry bag with your own artwork, handle and finish.","bags"],
     ["mailer-box","Online orders","Explore corrugated packaging for delivery and branded unboxing.","truck"],
     ["magnetic-box","Gifts and presentation","Give gift sets, samples and special releases a sturdy presentation box.","gift"]
   ];
-  const visible=useCases.filter(([id])=>products.some(product=>product.id===id));
+  const visible=useCases.filter(([id])=>data.products.some(product=>product.id===id));
   if(!visible.length)return "";
-  return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button secondary" href="${productLink(id)}">View product ↗</a></div><img src="${productPhotos[id]}" alt="" loading="lazy" decoding="async"></article>`).join("")}</div></section>`;
+  return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button secondary" href="${productLink(id)}">View product ↗</a></div>${catalogVisual(productImages(data,{id})[0],"","highlight-photo",'loading="lazy" decoding="async"')}</article>`).join("")}</div></section>`;
 }
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
@@ -293,24 +290,24 @@ async function catalog(){
   main.classList.add("storefront");
   const slides=[
     {title:data.site.headline,message:data.site.intro,image:data.site.heroImage,href:"#products",action:"Explore products"},
-    {title:"Design your shopping bag.",message:"Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.",image:"/product-1.webp",href:"/studio",action:"Open Design Studio"},
-    {title:"Make the unboxing yours.",message:"Find a packaging style for your product and tell us what you need.",image:"/product-2.webp",href:"#products",action:"Discover packaging"},
-    ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:"/hero.webp",href:"#products",action:"Browse products"}))
+    ...(data.site.showBuiltInSlides===false?[]:[{title:"Design your shopping bag.",message:"Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.",image:productImages(data,{id:"shopping-bag"})[0],href:"/studio",action:"Open Design Studio"},
+    {title:"Make the unboxing yours.",message:"Find a packaging style for your product and tell us what you need.",image:productImages(data,{id:"magnetic-box"})[0],href:"#products",action:"Discover packaging"}]),
+    ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo,href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls"><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?`<section class="banner-slider" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(data.site.catalogTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input type="search" id="catalog-search" placeholder="Search packaging"></span></label></div>
     <div class="product-grid">${data.products.map(product=>{
-      const photo=productImages(data,product)[0]||productPhotos[product.id]||"/hero.webp";
-      return `<article class="product-tile" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}"><img src="${esc(photo)}" alt="" loading="lazy" decoding="async"></a>
+      const photo=productImages(data,product)[0];
+      return `<article class="product-tile" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"')}</a>
       <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button" href="${studioLink(product.id)}">Customize ${icon("external")}</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
-  ${home?packagingHighlights(data.products)+buyingGuide():""}
+  ${home?packagingHighlights(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button" data-general>Talk to us ${icon("external")}</button></section>
   `;
-  if(home)mountSlider(slides);
+  if(home)mountSlider(slides,data.site.logo);
   const search=main.querySelector("#catalog-search");
   const tiles=[...main.querySelectorAll(".product-tile")];
   search.oninput=()=>{
@@ -346,13 +343,12 @@ async function productPage(){
     return;
   }
   document.title=`${product.name} | Print X Packaging`;
-  const photos=productImages(data,product);
-  const images=photos.length?photos:[productPhotos[product.id]||"/hero.webp"];
+  const images=productImages(data,product);
   const online=product.studio||product.pricing?.enabled;
   main.innerHTML=header()+`<section class="product-page">
     <a class="back-link" href="/shop">← All products</a>
     <div class="product-detail">
-      <div class="product-detail-gallery"><img class="detail-main-image" alt="${esc(product.name)}" src="${esc(images[0])}" fetchpriority="high">
+      <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
         <div class="actions"><a class="button" href="${studioLink(product.id)}">Customize this product ↗</a><button class="secondary" type="button" data-detail-contact>Contact us</button></div>
@@ -360,7 +356,7 @@ async function productPage(){
       </div>
     </div>
   </section>`;
-  main.querySelector(".product-page").insertAdjacentHTML("beforeend",`<aside class="product-notes">${icon("orders")}<div><h2>Getting a quote</h2><p>Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.</p></div></aside>`);
+  main.querySelector(".product-page").insertAdjacentHTML("beforeend",productInformation(product,language)+`<aside class="product-notes">${icon("orders")}<div><h2>Getting a quote</h2><p>Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.</p></div></aside>`);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
   const thumbnails=[...main.querySelectorAll("[data-photo]")];
   for(const thumbnail of thumbnails)thumbnail.onclick=()=>{
@@ -457,11 +453,11 @@ async function studio(){
     return;
   }
   if(product.id!=="shopping-bag"||!product.studio){
-    const photo=productImages(data,product)[0]||productPhotos[product.id]||"/hero.webp";
+    const photo=productImages(data,product)[0];
     const groups=product.customization?.groups||[];
     const online=product.pricing?.enabled===true, minimum=online?product.pricing.minimum:1;
     main.innerHTML=header()+`<section class="shell"><div class="studio-title"><h1>${esc(product.name)}</h1>${picker}</div><div class="studio studio-product-workbench">
-      <article class="panel"><img class="studio-product-photo" src="${esc(photo)}" alt="${esc(product.name)}"><p>${esc(product.description)}</p></article>
+      <article class="panel">${catalogVisual(photo,product.name,"studio-product-photo")}<p>${esc(product.description)}</p></article>
       <section class="panel studio-config"><h2>Configure your packaging</h2><form id="product-config">
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label>
         ${groups.map(group=>`<label>${esc(group.name)}<select name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
@@ -788,7 +784,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=17");
+    const {openAdmin}=await import("./admin.js?v=18");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

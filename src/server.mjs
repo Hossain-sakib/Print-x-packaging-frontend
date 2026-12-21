@@ -1,3 +1,4 @@
+import { bannerVisual, catalogVisual, productFields, productInformation } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
@@ -112,6 +113,21 @@ transaction(()=>{
   data.collectionDraftsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.packagingDetailsV1)return;
+  const details={
+    "skin-care-packaging":{useCases:"Skincare sets, product launches and branded gift kits."},
+    "attor-perfume-combo":{useCases:"Attor and fragrance sets with multiple bottles."},
+    "perfume-combo-6ml":{useCases:"Combination sets for 6 ml fragrance bottles."},
+    "perfume-combo-3ml":{useCases:"Combination sets for 3 ml fragrance bottles."},
+    "hijab-borkha-abaya-box":{useCases:"Presentation packaging for folded hijabs, borkhas and abayas."},
+    "sharee-combo-box":{useCases:"Saree packaging and gift sets."}
+  };
+  for(const product of data.products)if(Object.hasOwn(details,product.id)&&!product.useCases)Object.assign(product,details[product.id]);
+  data.packagingDetailsV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");
@@ -160,25 +176,23 @@ async function body(req, limit=100000) {
   return JSON.parse(text || "{}");
 }
 const handleCustomer=customerAccounts({db,body,send,hash,passwordHash,verifies,transaction});
-const catalogImageIds=["shopping-bag","magnetic-box","mailer-box","folding-carton","food-box","labels","tissue-paper"];
 function htmlText(value) {
   return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 }
 const storefrontProducts=data=>data.products.filter(item=>item.visible!==false);
 function productPhoto(data,product) {
   const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
-  const index=catalogImageIds.indexOf(product.id);
-  return gallery?`/api/portfolio-media/${gallery.images[0]}`:index>=0?`/product-${index+1}.webp`:"/hero.webp";
+  return gallery?`/api/portfolio-media/${gallery.images[0]}`:"";
 }
 function storefrontSettings(data) {
   const site={...siteDefaults,...data.site};
   const featured=storefrontProducts(data).find(product=>product.id===site.heroProduct);
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
-  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):"/edition.webp"),hasCustomHero:!!assets.hero};
+  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
 const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav></header>`;
 function catalogPayload(data) {
-  return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()),
+  return {products:storefrontProducts(data),site:storefrontSettings(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }
@@ -187,16 +201,15 @@ function publicCatalogMarkup(path,data,product,language) {
   const site={...rawSite,...localeRecord(rawSite,language,["headline","intro","catalogTitle","catalogIntro"])};
   const header=storefrontHeader(site,language,path);
   const t=key=>translate(key,language);
-  const localProduct=item=>({...item,...localeRecord(item,language,["name","description"])});
+  const localProduct=item=>({...item,...localeRecord(item,language,productFields)});
   if(path.startsWith("/products/")){
     if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button" href="/shop">${t("Browse products")}</a></section>`;
     product=localProduct(product);
-    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("← All products")}</a><div class="product-detail"><img class="detail-main-image" alt="${htmlText(product.name)}" src="${htmlText(productPhoto(data,product))}"><div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></section>`;
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("← All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div>${productInformation(product,language)}</section>`;
   }
-  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}"><img src="${htmlText(productPhoto(data,product))}" alt="" loading="lazy" decoding="async"></a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
-  const responsiveHero=site.heroImage==="/edition.webp"?' srcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" sizes="(max-width: 760px) 100vw, 53vw"':"";
+  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
   return header+`
-    ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">${t("Explore products")} ↗</a><a class="button secondary" href="/studio">${t("Start a design")}</a></div></div><img src="${htmlText(site.heroImage)}"${responsiveHero} fetchpriority="high" alt=""></div></section>`:""}
+    ${path==="/"?`<section class="banner-slider" aria-label="Packaging highlights"><div class="banner-content"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">${t("Explore products")} ↗</a><a class="button secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage,site.logo)}</div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
 }
 const server = createServer(async (req,res) => {
@@ -209,7 +222,7 @@ const server = createServer(async (req,res) => {
   const secure = process.env.SECURE_COOKIES === "true";
   try {
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||productRoute;
       const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio","/account"].includes(path) ? "/index.html" : path;
@@ -227,9 +240,7 @@ const server = createServer(async (req,res) => {
           const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
           if(productRoute&&!product)status=404;
           const site=storefrontSettings(data);
-          const preload=path!=="/"?"":site.heroImage==="/edition.webp"
-            ? '<link rel="preload" as="image" fetchpriority="high" imagesrcset="/edition-640.webp 640w, /edition-960.webp 960w, /edition.webp 1440w" imagesizes="(max-width: 760px) 100vw, 53vw">'
-            : `<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`;
+          const preload=path==="/"&&site.heroImage?`<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`:"";
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
           const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
           content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo)}</main>`));

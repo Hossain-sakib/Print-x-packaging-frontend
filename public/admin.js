@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=1";
-import { workflows, columns } from "./definitions.js?v=14";
+import { workflows, columns } from "./definitions.js?v=18";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -15,6 +15,7 @@ function field(field,data,preset={}){
     if(group==="methods"&&data.cod)entries=[{id:"cod",name:"Cash on delivery"},...entries];
     return `<label>${label}<select name="${key}" data-collection="${group}"><option value="">Select</option>${entries.map(row=>`<option value="${esc(row.id)}"${row.id===value?" selected":""}>${esc(row.name||row.reference||row.code||row.customer||[row.sku,row.location].join(" · "))}</option>`).join("")}</select></label>`;
   }
+  if(type==="textarea")return `<label class="editor-textarea">${label}<textarea name="${key}" rows="3" maxlength="1500">${esc(value)}</textarea></label>`;
   if(type==="checkbox")return `<label><input name="${key}" type="checkbox"${value===true?" checked":""}>${label}</label>`;
   return `<label>${label}<input name="${key}" type="${type==="money"?"number":type||"text"}" value="${esc(type==="money"&&value!==""?value/100:value)}"${type==="money"?' step=".01"':""}></label>`;
 }
@@ -62,10 +63,10 @@ async function admin(){
   }
   const scope=sections.filter(([key])=>user.role==="admin"||sectionRoles[key].includes(user.role));
   let active=scope.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):"overview";
-  let data;
+  let data,selectedProductId="";
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
   main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></aside>
-  <section class="workspace"><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
+  <section class="workspace"><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
   document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
   const section=document.querySelector("#section");
   const mobile=document.querySelector(".mobile-nav select");
@@ -77,13 +78,13 @@ async function admin(){
   function workflow(entry,container){
     const [action,title,fields,confirm]=entry, element=document.createElement("details");
     element.dataset.workflow=action;
-    element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="site"?data.site:action==="products"?{visible:true}:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
+    element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="site"?data.site:action==="products"?{visible:false}:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
     const form=element.querySelector("form"),status=form.querySelector(".status"),button=form.querySelector("button");
     const existing=form.querySelector("select[name=id]");
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
       const match=action==="productPricing"?selected?.pricing||{minimum:1,unitPrice:0,setup:0,enabled:false}:selected;
-      if(!match)return;
+      if(!match){form.reset();return;}
       for(const [key,,type] of fields){
         if(key==="id")continue;
         if(action==="products"&&key==="visible"){form.elements[key].checked=match.visible!==false;continue;}
@@ -107,7 +108,8 @@ async function admin(){
       if(signature!==retry.payload)retry={payload:signature,key:crypto.randomUUID()};
       button.disabled=true;message(status,"Saving…");
       try{
-        await api(endpoint,payload,retry.key);
+        const result=await api(endpoint,payload,retry.key);
+        if(action==="products")selectedProductId=result.id;
         retry={payload:"",key:""};
         if(action==="password"){await admin();return;}
         data=await api("/api/admin");render(active);
@@ -120,7 +122,29 @@ async function admin(){
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
-    section.innerHTML=`<header class="section-heading"><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront ↗</a></header>`;
+    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront ${icon("external")}</a></header>`;
+    if(data.rules&&["overview","catalog"].includes(tab)){
+      const tools=document.createElement("section");tools.className="panel catalog-workspace";
+      tools.innerHTML=`<div><h2>Manage your catalog</h2><p>Create a draft product, add photos and pricing, then publish when it’s ready.</p></div>
+        <div class="actions"><button type="button" data-start="product">${icon("box")} Add product</button><button type="button" class="secondary" data-start="rules">${icon("sliders")} Add pricing rules</button><button type="button" class="secondary" data-start="photos">${icon("image")} Upload photos</button><button type="button" class="secondary" data-start="site">${icon("storefront")} Edit homepage</button></div>`;
+      section.append(tools);
+      tools.querySelectorAll("[data-start]").forEach(button=>button.onclick=()=>{
+        const action=button.dataset.start;
+        if(active!=="catalog")render("catalog");
+        const target=section.querySelector({product:'[data-workflow="products"]',rules:".product-rules",photos:".portfolio-admin",site:'[data-workflow="site"]'}[action]);
+        if(!target)return;
+        if(target instanceof HTMLDetailsElement){target.hidden=false;target.open=true;}
+        target.scrollIntoView({block:"start"});
+        if(action==="product"){target.querySelector("form").reset();target.querySelector("[name=name]").focus({preventScroll:true});}
+        else {
+          const field=target.querySelector(action==="photos"?'[name="product"]':"select,input");
+          if((action==="rules"||action==="photos")&&selectedProductId&&[...field.options].some(option=>option.value===selectedProductId)){
+            field.value=selectedProductId;field.dispatchEvent(new Event("change"));
+          }
+          field?.focus({preventScroll:true});
+        }
+      });
+    }
     const list={"orders":"orders","inventory":"inventory","wholesale":"wholesale","promotions":"promotions","payments":"payments","reports":"staff","catalog":"catalog"}[tab];
     if(list){
       const block=document.createElement("div");block.className="forms";
@@ -167,7 +191,8 @@ async function admin(){
       if(user.role==="admin"){append("Staff roles","staff");append("Audit log","audit",{report:true});}
     }
     if(tab==="catalog"&&data.rules){
-      append("Product types","products",{edit:product=>{
+      append("Products","products",{edit:product=>{
+        selectedProductId=product.id;
         const editor=section.querySelector('[data-workflow="products"]');
         if(!editor)return;
         const search=section.querySelector(".workflow-heading input");
@@ -180,7 +205,7 @@ async function admin(){
       }});
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p class="hint">Set the base rate under Actions. Tiers replace the base rate at their minimum quantity. Options can add a charge per piece or per order.</p>
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set the base rate under Actions. Tiers replace the base rate at their minimum quantity. Options can add a charge per piece or per order.</p>
         <form><label>Product<select name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
@@ -239,6 +264,7 @@ async function admin(){
         }catch(error){message(status,error.message,true);}
         finally{button.disabled=false;}
       };
+      rulesPanel.querySelector("[data-bag-pricing]").onclick=()=>section.querySelector(".bag-pricing")?.scrollIntoView({block:"start"});
       section.append(rulesPanel);
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
@@ -306,7 +332,7 @@ async function admin(){
         }catch(error){message(status,error.message,true);button.disabled=false;}
       };
       portfolio.classList.add("portfolio-admin");section.append(portfolio);
-      const pricing=document.createElement("section");pricing.className="panel";
+      const pricing=document.createElement("section");pricing.className="panel bag-pricing";
       pricing.innerHTML='<h2>Shopping Bag pricing rules</h2><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
       const groups=pricing.querySelector(".pricing-groups");
       const draft=structuredClone(data.rules);

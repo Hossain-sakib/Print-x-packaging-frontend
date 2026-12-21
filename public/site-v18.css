@@ -1,0 +1,48 @@
+:root{--site-span:1320px;--site-side:max(clamp(14px,4.35vw,64px),calc((100% - var(--site-span))/2))}
+.customer-bar,.storefront .header,.design-studio .header,.staff-area .header,
+.storefront .banner-slider,.storefront .catalog-section,.storefront .packaging-highlights,.storefront .buying-guide,.storefront .buying-faq,
+.storefront .catalog-help,.storefront .product-page,.site-footer.catalog-footer.footer-compact{padding-inline:var(--site-side)}
+.storefront .banner-controls{left:calc(var(--site-side) + clamp(20px,4vw,62px))}
+.footer-compact .footer-shell{max-width:none}
+.design-studio .shell,.customer-account,.staff-area .dashboard{width:calc(100% - 2 * clamp(14px,4.35vw,64px));max-width:var(--site-span);margin-inline:auto}
+.storefront .banner-content{grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:14px}
+.storefront .banner-content .banner-media{width:100%;height:100%;min-width:0;min-height:0;display:block}
+.storefront .banner-content img.banner-media{object-fit:cover;object-position:50% 55%}
+.storefront .banner-content .banner-brand{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 43%,#6686a9 0,#335780 46%,#182c45 88%)}
+.banner-brand-mark{display:grid;place-items:center;width:min(56%,230px);aspect-ratio:1;padding:16%;background:#fff;border-radius:22%;box-shadow:0 21px 55px #0c192b69;transform:rotate(-5deg);padding:clamp(15px,3vw,38px)}
+.banner-brand-mark img{width:100%;height:auto;display:block;object-fit:contain}
+.catalog-image-placeholder{display:grid;place-items:center;background:linear-gradient(145deg,#f0f5fc,#dee8f5);color:#4d6c91;aspect-ratio:1.18}
+.catalog-image-placeholder .px-icon{width:clamp(36px,4vw,58px);height:auto}
+.product-detail-gallery .catalog-image-placeholder,.studio-product-workbench .catalog-image-placeholder{border-radius:10px}
+.highlight-grid .catalog-image-placeholder{min-height:120px;width:100%;height:100%}
+.product-information{margin-top:clamp(22px,4vw,50px);border-radius:12px;border:1px solid #dce8f8;background:white;padding:clamp(15px,3vw,36px)}
+.product-information h2{margin:0 0 12px;font-size:1.4rem}
+.product-long-description{max-width:78ch;white-space:pre-line;color:#435774;margin:0 0 16px}
+.product-information dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:12px}
+.product-information dl div{background:#edf3fb;border-radius:8px;padding:12px}
+.product-information dt{font-weight:700;color:#1f3858}
+.product-information dd{margin:3px 0 0;color:#435774;white-space:pre-line;overflow-wrap:anywhere}
+.staff-area .dashboard{align-items:start;min-height:calc(100vh - 72px)}
+.staff-area .sidebar{border-radius:0 0 14px 14px;padding-inline:10px}
+.staff-area .workspace{padding-right:0;padding-left:clamp(13px,2.2vw,36px)}
+.workspace-title{display:flex;align-items:center;gap:9px}
+.workspace-title>span{display:grid;place-items:center;background:#dfebfa;color:#254d7a;border-radius:9px;width:38px;height:38px;flex:none}
+.workspace-title>span .px-icon{width:20px;height:20px}
+.catalog-workspace{background:#f3f8ff!important;display:grid;gap:12px;grid-template-columns:1fr;margin-bottom:16px}
+.catalog-workspace p{margin:.45rem 0 0;color:var(--muted)}
+.catalog-workspace .actions{gap:7px}
+.staff-area .editor-textarea{grid-column:span 2}
+.staff-area :is([data-workflow],.product-rules,.portfolio-admin,.bag-pricing){scroll-margin-top:92px}
+.mobile-dashboard-tabs{display:none}
+@media(max-width:760px){
+ .storefront .banner-content{grid-template-columns:minmax(0,1fr)}
+ .storefront .banner-controls{left:calc(var(--site-side) + 13px)}
+ .banner-brand-mark{width:min(42%,136px)}
+ .staff-area .workspace{padding-inline:0}
+ .staff-area .mobile-nav{display:none}
+ .mobile-dashboard-tabs{display:flex;gap:6px;overflow-x:auto;padding:3px 0 10px;margin-bottom:11px;scrollbar-width:thin;overscroll-behavior-inline:contain}
+ .mobile-dashboard-tabs button{min-height:43px;white-space:nowrap;background:#fff;color:#254265;border:1px solid #d7e3f3;font-size:.82rem}
+ .mobile-dashboard-tabs button[aria-current=true]{background:#244b79;color:#fff;border-color:#244b79}
+ .staff-area .editor-textarea{grid-column:1/-1}
+}
+.storefront .banner-controls[hidden]{display:none}

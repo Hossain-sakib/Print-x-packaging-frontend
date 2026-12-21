@@ -13,7 +13,7 @@ export const siteDefaults={
   intro:"Design paper bags, boxes and printed packaging around your product. Choose the size, materials and finishes, then get a price or request a quote.",
   catalogTitle:"Packaging products",
   catalogIntro:"Choose a product to customize it or request a quote.",
-  heroProduct:""
+  heroProduct:"",showBuiltInSlides:true
 };
 export const permissions = {
   site:"catalog", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
@@ -87,11 +87,18 @@ export function change(data, action, x, id, date) {
     data.movements.push({ id, date, sku: stock.sku, location: stock.location, onHand, reserved, reason });
   }
   switch (action) {
-    case "products": return save("products", { name:str("name"), description:str("description"), nameBn:str("nameBn",true), descriptionBn:str("descriptionBn",true), visible:x.visible!==false, studio:x.id === "shopping-bag" && x.studio === true });
+    case "products": {
+      const fields=["details","material","dimensions","useCases","leadTime"];
+      const current=x.id?pick(data,"products",x.id):{};
+      const extended=Object.fromEntries(fields.flatMap(field=>[field,field+"Bn"]).map(field=>[field,
+        x[field]===undefined?current[field]||"":str(field,true)]));
+      return save("products",{name:str("name"),description:str("description"),nameBn:str("nameBn",true),descriptionBn:str("descriptionBn",true),
+        visible:x.visible!==false,studio:x.id==="shopping-bag"&&x.studio===true,...extended});
+    }
     case "site": {
       const heroProduct=str("heroProduct",true);
       if(heroProduct)pick(data,"products",heroProduct);
-      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct};
+      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
       return "storefront";
     }
     case "productRules": {
@@ -169,7 +176,10 @@ export function change(data, action, x, id, date) {
     case "banner": {
       const code = str("code",true).toUpperCase();
       need(!code || data.discounts.some(d => d.code === code), "Choose an existing discount.");
-      return save("banners",{ title:str("title"), message:str("message"), titleBn:str("titleBn",true), messageBn:str("messageBn",true), code, ...dates() });
+      const previous=x.id?pick(data,"banners",x.id):{};
+      const imageProduct=x.imageProduct===undefined?previous.imageProduct||"":str("imageProduct",true);
+      if(imageProduct)pick(data,"products",imageProduct);
+      return save("banners",{ imageProduct,title:str("title"), message:str("message"), titleBn:str("titleBn",true), messageBn:str("messageBn",true), code, ...dates() });
     }
     case "discount": {
       const code = str("code").toUpperCase(), kind = choice("kind",["fixed","percent","shipping"]), value = n("value");
