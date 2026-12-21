@@ -125,10 +125,10 @@ html:has(.studio-sheet[open]){overflow:hidden}
 html[lang=bn] body{font-family:"Noto Sans Bengali","Nirmala UI",Vrinda,Arial,sans-serif}
 html[lang=bn] .storefront .banner-copy h1,html[lang=bn] .storefront .catalog-heading :is(h1,h2),html[lang=bn] .product-detail h1,html[lang=bn] .design-studio h1,html[lang=bn] .buying-guide h2,html[lang=bn] .buying-faq h2,html[lang=bn] .catalog-help h2{font-family:inherit;letter-spacing:0;line-height:1.18}
 html[lang=bn] .storefront .banner-copy h1{font-size:clamp(2.25rem,4.8vw,5.5rem);max-width:19ch}
-.loading-pack{inset:0;translate:none;width:auto;height:auto;margin:0;border:0;border-radius:0;background:#fff;box-shadow:none;z-index:30;animation:pack-dismiss .2s 2.4s both}
+.loading-pack{inset:auto 16px 16px auto;translate:none;width:84px;height:88px;margin:0;border:1px solid #e0e4ed;border-radius:16px;background:#fff;box-shadow:0 8px 24px #24243c18;z-index:30;animation:pack-dismiss .2s 1.2s both}
 .loading-pack.loader-done{animation:pack-dismiss .18s ease-out both}
 .loader-logo{display:grid;place-items:center;gap:14px;animation:logo-rise .85s cubic-bezier(.3,.65,.35,1) infinite alternate}
-.loader-logo img{display:block;width:76px;height:76px;object-fit:contain;border-radius:16px;box-shadow:0 10px 34px #24243c23}
+.loader-logo img{display:block;width:48px;height:48px;object-fit:contain;border-radius:16px;box-shadow:0 10px 34px #24243c23}
 .loader-dots{display:flex;gap:6px}
 .loading-pack .loader-dots i{position:static;display:block;width:6px;height:6px;background:#bc1632;animation:pack-bounce .65s ease infinite}
 .loading-pack .loader-dots i:nth-child(2){animation-delay:.12s;background:#e9a21e}

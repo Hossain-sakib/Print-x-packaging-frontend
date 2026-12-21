@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdirSync, readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { calc, rules } from "./pricing.mjs";
 import { allowed, change, permissions, published, siteDefaults } from "./operations.mjs";
@@ -245,12 +245,11 @@ function publicCatalogMarkup(path,data,product,language) {
 const server = createServer(async (req,res) => {
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-  const url = new URL(req.url,"http://localhost");
-  const path = url.pathname;
-  if(path==="/account")res.setHeader("Referrer-Policy","no-referrer");
-  const user = userFor(req);
-  const secure = process.env.SECURE_COOKIES === "true";
   try {
+    const url = new URL(req.url,"http://localhost");
+    const path = url.pathname;
+    if(path==="/account")res.setHeader("Referrer-Policy","no-referrer");
+    const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
       const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
@@ -258,7 +257,22 @@ const server = createServer(async (req,res) => {
       const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio","/account"].includes(path) ? "/index.html" : path;
       if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
-        let content = await readFile(new URL("../public"+name,import.meta.url));
+        const file=new URL("../public"+name,import.meta.url);
+        if(name!=="/index.html"){
+          const info=await stat(file);
+          const etag=`W/"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
+          const headers={"Cache-Control":"public, max-age=300","ETag":etag};
+          if(req.headers["if-none-match"]===etag){
+            res.writeHead(304,headers);
+            res.end();
+            return;
+          }
+          const content=await readFile(file);
+          res.writeHead(200,{...headers,"Content-Type":mime[name.slice(name.lastIndexOf("."))]});
+          res.end(content);
+          return;
+        }
+        let content = await readFile(file);
         let status=200;
         const language=path==="/admin"?"en":customerLanguage(url.searchParams.get("lang"),req.headers.cookie);
         if(name==="/index.html"){
@@ -276,7 +290,13 @@ const server = createServer(async (req,res) => {
           content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo)}</main>`));
         }
         res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache","Vary":"Cookie"}:{})});res.end(content);
-      } catch { send(res,{error:"Not found."},404); }
+      } catch(error) {
+        if(error.code==="ENOENT")send(res,{error:"Not found."},404);
+        else {
+          console.error("Print X page rendering failed:",error.code||error.name);
+          send(res,{error:"Page temporarily unavailable."},503);
+        }
+      }
       return;
     }
     const method = req.method;
@@ -368,6 +388,7 @@ const server = createServer(async (req,res) => {
       res.setHeader("Set-Cookie","printx="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400"+(secure ? "; Secure" : ""));
       return send(res,{email:row.email,name:row.name,role:row.role});
     }
+    const user = userFor(req);
     if (!user) return send(res,{error:"Sign in to continue."},401);
     if (path === "/api/session") return send(res,user);
     if (path === "/api/logout" && method === "POST") {

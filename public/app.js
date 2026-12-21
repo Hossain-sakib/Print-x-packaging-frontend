@@ -62,6 +62,10 @@ const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class
 const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
+  const contentType=response.headers.get("Content-Type")||"";
+  if(!contentType.includes("application/json")){
+    throw Error(response.status>=500?"The site is temporarily unavailable. Please try again.":"The server returned an unexpected response. Refresh to try again.");
+  }
   const value=await response.json();
   if(url==="/api/catalog"&&response.ok){storefrontLogo=value.site.logo;currentContact=value.contact;}
   if(!response.ok)throw Error(value.error||"Unable to complete your request.");
