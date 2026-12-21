@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=1";
-import { workflows, columns } from "./definitions.js?v=18";
+import { workflows, columns } from "./definitions.js?v=22";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -8,12 +8,12 @@ const sectionRoles={overview:["orders","inventory","finance","marketing"],orders
 
 function field(field,data,preset={}){
   const [key,label,type]=field; const value=preset[key]??"";
-  if(Array.isArray(type))return `<label>${label}<select name="${key}">${type.map(v=>`<option${v===value?" selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
+  if(Array.isArray(type))return `<label>${label}<select class="form-select" name="${key}">${type.map(v=>`<option${v===value?" selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
   if(type?.startsWith("@")){
     const group=type.slice(1);
     let entries=data[group]??[];
     if(group==="methods"&&data.cod)entries=[{id:"cod",name:"Cash on delivery"},...entries];
-    return `<label>${label}<select name="${key}" data-collection="${group}"><option value="">Select</option>${entries.map(row=>`<option value="${esc(row.id)}"${row.id===value?" selected":""}>${esc(row.name||row.reference||row.code||row.customer||[row.sku,row.location].join(" · "))}</option>`).join("")}</select></label>`;
+    return `<label>${label}<select class="form-select" name="${key}" data-collection="${group}"><option value="">Select</option>${entries.map(row=>`<option value="${esc(row.id)}"${row.id===value?" selected":""}>${esc(row.name||row.reference||row.code||row.customer||[row.sku,row.location].join(" · "))}</option>`).join("")}</select></label>`;
   }
   if(type==="textarea")return `<label class="editor-textarea">${label}<textarea name="${key}" rows="3" maxlength="1500">${esc(value)}</textarea></label>`;
   if(type==="checkbox")return `<label><input name="${key}" type="checkbox"${value===true?" checked":""}>${label}</label>`;
@@ -21,7 +21,7 @@ function field(field,data,preset={}){
 }
 function table(title,items,cols,{report=false,invoices=false,orders=false,edit=null}={}){
   const host=document.createElement("section");host.className="panel";
-  host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap" tabindex="0"></div>`;
+  host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select class="form-select" name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select class="form-select" name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap table-responsive" tabindex="0"></div>`;
   const cell=(row,key)=> ({total:()=>bdt(total(row)/100),available:()=>row.onHand-row.reserved,due:()=>row.quantity-row.received,
     subtotal:()=>bdt(row.subtotal/100),price:()=>bdt(row.price/100),charge:()=>bdt(row.charge/100),
     verified:()=>row.verified?"Verified":"Saved · verification pending",date:()=>row.date?.slice(0,10)})[key]?.() ??
@@ -32,7 +32,7 @@ function table(title,items,cols,{report=false,invoices=false,orders=false,edit=n
     const selector=name=>host.querySelector(`[name="${name}"]`)?.value||"";
     const from=selector("from"),to=selector("to"),fulfillment=selector("fulfillment"),payment=selector("payment");
     result=items.filter(row=>{const d=(row.date||"").slice(0,10);return(!from||d>=from)&&(!to||d<=to)&&(!fulfillment||row.fulfillment===fulfillment)&&(!payment||row.payment===payment)&&cols.some(([key])=>String(cell(row,key)).toLowerCase().includes(term));});
-    host.querySelector(".table-wrap").innerHTML=result.length?`<table><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${result.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
+    host.querySelector(".table-wrap").innerHTML=result.length?`<table class="table align-middle"><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${result.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
     for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(result[Number(button.dataset.editRow)]);
     host.querySelectorAll("[data-invoice]").forEach(btn=>btn.onclick=()=>{
       const row=result[btn.dataset.invoice];
@@ -122,7 +122,7 @@ async function admin(){
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
-    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
+    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button btn btn-outline-secondary secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
     if(data.rules&&["overview","catalog"].includes(tab)){
       const tools=document.createElement("section");tools.className="panel catalog-workspace";
       tools.innerHTML=`<div><h2>Manage your catalog</h2><p>Create a draft product, add photos and pricing, then publish when it’s ready.</p></div>
@@ -206,7 +206,7 @@ async function admin(){
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
       rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set the base rate under Actions. Tiers replace the base rate at their minimum quantity. Options can add a charge per piece or per order.</p>
-        <form><label>Product<select name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
+        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
           <h3>Customization options</h3><div data-groups></div><button type="button" class="secondary" data-add-group>Add option group</button>
@@ -227,7 +227,7 @@ async function admin(){
         const choiceList=row.querySelector(".rule-choices");
         function addChoice(choice={id:crypto.randomUUID(),name:"",extra:0,basis:"unit"}){
           const item=document.createElement("div");item.className="fields rule-row";item.dataset.id=choice.id;
-          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select name="basis"><option value="unit">Per unit</option><option value="order">Per order</option></select></label>${removeButton}`;
+          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option></select></label>${removeButton}`;
           item.querySelector("[name=basis]").value=choice.basis;
           item.querySelector("[data-remove]").onclick=()=>item.remove();
           choiceList.append(item);
@@ -267,7 +267,7 @@ async function admin(){
       rulesPanel.querySelector("[data-bag-pricing]").onclick=()=>section.querySelector(".bag-pricing")?.scrollIntoView({block:"start"});
       section.append(rulesPanel);
       const branding=document.createElement("section");branding.className="panel";
-      branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
+      branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");
       async function saveBrandImage(reset){
         const status=brandForm.querySelector(".status"),file=brandForm.elements.file.files[0],kind=brandForm.elements.kind.value;

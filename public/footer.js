@@ -22,9 +22,12 @@ export function footerMarkup(contact, language, logo){
         <p>${text("Custom bags, boxes, and printed packaging.")}</p>
         <nav aria-label="${text("Explore")}">
           <a href="/shop">${icon("box")}${text("Products")}</a>
+          <a href="/categories">${text("Categories")}</a>
           <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>
-          <a href="/#how-to-order">${icon("orders")}${text("How to order")}</a>
-          <a href="/#before-you-order">${text("Before you order")}</a>
+          <a href="/portfolio">${text("Portfolio")}</a>
+          <a href="/about">${text("About us")}</a>
+          <a href="/contact">${text("Contact us")}</a>
+          <a href="/faq">${text("FAQ")}</a>
         </nav>
       </div>
       <address class="footer-contact-card">

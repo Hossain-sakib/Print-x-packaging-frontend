@@ -8,9 +8,10 @@
   "scripts": {
     "start": "node start.cjs",
     "test": "node --test",
-    "build": "node --check start.cjs && node --check src/server.mjs && node -e \"require('node:sqlite')\""
+    "build": "node scripts/build-assets.mjs && node --check start.cjs && node --check src/server.mjs && node -e \"require('node:sqlite')\""
   },
   "dependencies": {
+    "bootstrap": "5.3.8",
     "nodemailer": "^10.6.8"
   }
 }

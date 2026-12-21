@@ -1,3 +1,4 @@
+import { publicPage, publicPageTitles } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -158,6 +159,41 @@ transaction(()=>{
   data.originalProductPhotosV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.requestedCatalogV1)return;
+  const groups=[
+    ["Shopping Bags", [["shopping-bag","Shopping Bag","Custom paper carry bags with printed artwork and a choice of handles."]]],
+    ["Apparel Packaging", [
+      ["shirt-box","Shirt Box","Branded packaging for folded shirts."],
+      ["panjabi-box","Panjabi Box","Presentation packaging for folded panjabis."],
+      ["sharee-combo-box","Saree Box","Presentation packaging for sarees and gift sets."]]],
+    ["Corrugated Packaging", [
+      ["shoe-box","Shoe Box","Corrugated packaging for footwear."],
+      ["mailer-box","Mailer Box","Corrugated packaging for shipping and retail presentation."]]],
+    ["Food Packaging", [["food-box","Organic Food Box","Branded packaging for organic food products."]]],
+    ["Perfume Packaging", [["attor-perfume-combo","Perfume Box","Branded packaging for perfume and attor bottles and sets."]]],
+    ["Magnetic Packaging", [["magnetic-box","Magnetic Box","Rigid presentation packaging with a magnetic closure."]]],
+    ["Drawer Packaging", [["drawer-box","Drawer Box","Packaging with a sliding inner tray and outer sleeve."]]]
+  ];
+  const listed=[];
+  for(const [category,products] of groups){
+    for(const [id,name,description] of products){
+      const existing=data.products.find(product=>product.id===id||product.name.toLowerCase()===name.toLowerCase());
+      const product=existing||{id,studio:false};
+      Object.assign(product,{name,category,visible:true,description:existing?.description||description});
+      listed.push(product);
+    }
+  }
+  const archived=data.products.filter(product=>!listed.includes(product));
+  for(const product of archived)product.visible=false;
+  for(const gallery of data.portfolio||[]){
+    if(["perfume-combo-3ml","perfume-combo-6ml"].includes(gallery.product))gallery.product=listed.find(product=>product.category==="Perfume Packaging").id;
+  }
+  data.products=[...listed,...archived];
+  data.requestedCatalogV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");
@@ -216,7 +252,8 @@ function productPhoto(data,product) {
 }
 function storefrontSettings(data) {
   const site={...siteDefaults,...data.site};
-  const featured=storefrontProducts(data).find(product=>product.id===site.heroProduct);
+  const products=storefrontProducts(data);
+  const featured=products.find(product=>product.id===site.heroProduct)||products.find(product=>product.category==="Perfume Packaging");
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
@@ -233,13 +270,13 @@ function publicCatalogMarkup(path,data,product,language) {
   const t=key=>translate(key,language);
   const localProduct=item=>({...item,...localeRecord(item,language,productFields)});
   if(path.startsWith("/products/")){
-    if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button" href="/shop">${t("Browse products")}</a></section>`;
+    if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button btn btn-primary" href="/shop">${t("Browse products")}</a></section>`;
     product=localProduct(product);
-    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div>${productInformation(product,language)}</section>`;
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div>${productInformation(product,language)}</section>`;
   }
-  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
+  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
   return header+`
-    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button" href="#products">${t("Explore products")}</a><a class="button secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
+    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
 }
 const server = createServer(async (req,res) => {
@@ -253,9 +290,11 @@ const server = createServer(async (req,res) => {
     if (!path.startsWith("/api/")) {
       const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
-      const catalogRoute=path==="/"||path==="/shop"||productRoute;
-      const name = script ? "/"+script[1]+".js" : catalogRoute||["/admin","/studio","/account"].includes(path) ? "/index.html" : path;
-      if (!/^\/[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
+      const catalogRoute=path==="/"||path==="/shop"||path==="/categories"||path==="/catalog"||path==="/search"||productRoute;
+      const appRoute=["/admin","/studio","/account"].includes(path);
+      const informationRoute=Object.hasOwn(publicPageTitles,path)||path==="/404"||(!catalogRoute&&!appRoute&&!script&&!path.includes("."));
+      const name = script ? "/"+script[1]+".js" : catalogRoute||appRoute||informationRoute ? "/index.html" : path;
+      if (!/^\/(?:styles\/)?[a-zA-Z0-9_.-]+$/.test(name) || !mime[name.slice(name.lastIndexOf("."))]) return send(res,{error:"Not found."},404);
       try {
         const file=new URL("../public"+name,import.meta.url);
         if(name!=="/index.html"){
@@ -278,6 +317,13 @@ const server = createServer(async (req,res) => {
         if(name==="/index.html"){
           content=Buffer.from(content.toString().replace('lang="en"',`lang="${language}"`).replace("Skip to content",translate("Skip to content",language)));
           if(path!=="/admin"&&cookiePreference(req.headers.cookie)==="functional"&&["en","bn"].includes(url.searchParams.get("lang")))res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
+        }
+        if(informationRoute){
+          const data=read(),site=storefrontSettings(data);
+          if(!Object.hasOwn(publicPageTitles,path))status=404;
+          const title=publicPageTitles[path]||"Page not found";
+          content=Buffer.from(content.toString().replace("<title>Print X Packaging</title>",`<title>${htmlText(title)} | Print X Packaging</title>`)
+            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language,path)}${publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo)}</main>`));
         }
         if(catalogRoute){
           const data=read();
