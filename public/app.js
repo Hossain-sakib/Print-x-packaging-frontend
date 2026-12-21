@@ -1,6 +1,6 @@
 import { icon } from "./icons.js?v=1";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=6";
-import { footerMarkup } from "./footer.js?v=3";
+import { footerMarkup } from "./footer.js?v=4";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");

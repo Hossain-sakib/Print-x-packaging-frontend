@@ -99,3 +99,28 @@ html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.9rem,3.6vw,3.65rem);
 .product-notes .px-icon{color:#2a517d;font-size:1.45rem}
 .product-notes h2{font-size:1.1rem;margin:0 0 4px}
 .product-notes p{margin:0;color:#435774;max-width:66ch}
+.site-footer.catalog-footer.footer-compact{padding:clamp(23px,3.5vw,52px) clamp(16px,5vw,96px) 0;background:#eff4fa;color:#172643;border-top:1px solid #dbe6f3}
+.footer-compact .footer-shell{max-width:1260px;margin-inline:auto}
+.footer-compact .footer-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:clamp(16px,4vw,56px);padding-bottom:clamp(21px,3vw,35px)}
+.footer-compact .footer-brand p{color:#485b74;max-width:32ch;font-size:.95rem}
+.footer-compact .footer-brand img{width:142px;height:65px;padding:5px 8px;border:1px solid #dae5f2;border-radius:10px}
+.footer-compact .footer-brand nav{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
+.footer-compact .footer-brand nav a{color:#1c3c64;display:inline-flex;align-items:center;gap:5px;min-height:34px;font-weight:650}
+.footer-compact .footer-brand nav a:hover,.footer-compact .footer-email:hover,.footer-compact .footer-phone:hover{color:#a31831}
+.footer-compact .footer-contact-card{display:block;min-width:0;padding:clamp(14px,2vw,24px);border:1px solid #d9e5f2;border-radius:14px;background:#fff;box-shadow:0 7px 21px #1a31550d}
+.footer-compact .footer-contact-card h2{color:#193253;font-size:1.05rem;margin:0 0 10px}
+.footer-compact .footer-contact-card .px-icon{color:#456a96}
+.footer-compact .footer-direct,.footer-compact .footer-socials{display:flex;flex-wrap:wrap;gap:5px 15px}
+.footer-compact :is(.footer-phone,.footer-email,.footer-social){display:inline-flex;align-items:center;gap:6px;color:#254566;padding:4px 0;min-width:0;max-width:100%}
+.footer-compact .footer-email span{min-width:0;overflow-wrap:anywhere}
+.footer-compact .footer-contact-card .footer-location{color:#485b74;margin:8px 0 11px;max-width:none}
+.footer-compact .footer-socials{gap:6px}
+.footer-compact .footer-social{border:1px solid #dce7f4;border-radius:7px;padding:4px 8px;background:#f5f8fd;min-height:31px;font-size:.84rem}
+.footer-compact .footer-social:hover{background:#e6effb;color:#193d69}
+.footer-compact .footer-bottom{border-color:#d6e2ef;color:#485b74}
+.footer-compact .footer-bottom button{border-color:#c7d7ea;background:#fff;color:#254566}
+.footer-compact .footer-bottom button:hover{background:#e6effb}
+@media(max-width:720px){
+ .footer-compact .footer-grid{grid-template-columns:1fr}
+ .footer-compact .footer-contact-card,.footer-compact .footer-brand{grid-column:auto}
+}
