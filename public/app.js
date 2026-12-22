@@ -533,12 +533,16 @@ async function studio(){
     return;
   }
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
-  main.innerHTML=header()+`<section class="shell"><h1>${esc(product.name)} ${t("Studio")}</h1>${picker}<div class="studio">
+  main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header><div class="studio studio-bag-workbench">
   <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
-  <div class="viewer-toolbar"><div class="actions" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div><label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label><p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
-  <div class="studio-camera"><label>Zoom<input type="range" id="studio-zoom" min="75" max="140" value="100"></label><button type="button" class="secondary" id="reset-view">Reset view</button></div>
-  <div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact about this design</button></div></div>
-  <section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><p class="draft-state" id="draft-state" role="status"></p><form id="studio">
+  <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
+  <details class="viewer-settings"><summary>Rotation and zoom</summary><div class="viewer-settings-body">
+    <label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label>
+    <div class="studio-camera"><label>Zoom<input type="range" id="studio-zoom" min="75" max="140" value="100"></label><button type="button" class="secondary" id="reset-view">Reset view</button></div>
+    <p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
+  </div></details>
+  <div class="studio-purchase"><div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact us</button></div></div></div>
+  <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><p class="draft-state" id="draft-state" role="status"></p><form id="studio">
   <div class="studio-steps" role="group" aria-label="Customize your bag">
     <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("ruler")} Size</button>
     <button type="button" class="secondary" data-step="1" aria-pressed="false">${icon("layers")} Materials</button>
@@ -560,13 +564,14 @@ async function studio(){
   <label>Horizontal position<input name="artX" type="range" min="-20" max="20" value="0"></label>
   <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
   <label>Artwork side<select class="form-select" name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
-  <label>Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></section></form></section></div></section>
+  <label class="studio-art-upload">Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
+  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></section></form></section></div></div></section>
   <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} Customize</button></div>
   <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
   const sheet=document.querySelector("#studio-sheet"), controls=document.querySelector("#studio-controls");
+  const purchase=main.querySelector(".studio-purchase"),purchaseHome=purchase.parentElement;
   const controlsHome=controls.parentElement, customize=document.querySelector("#open-studio-controls");
   const mobileQuote=document.querySelector("#mobile-quote"), sheetQuote=document.querySelector("#sheet-quote");
   function showMobileQuote(text){mobileQuote.textContent=t(text);sheetQuote.textContent=t(text);}
@@ -581,10 +586,13 @@ async function studio(){
   steps.forEach((button,index)=>button.onclick=()=>selectStep(index));
   selectStep(0);
   function arrangeControls(){
-    if(phoneLayout.matches)sheet.querySelector(".studio-sheet-content").append(controls);
+    if(phoneLayout.matches){
+      sheet.querySelector(".studio-sheet-content").append(controls);
+      purchaseHome.append(purchase);
+    }
     else {
       if(sheet.open)sheet.close();
-      controlsHome.append(controls);
+      controlsHome.append(controls,purchase);
     }
   }
   phoneLayout.addEventListener("change",arrangeControls);
