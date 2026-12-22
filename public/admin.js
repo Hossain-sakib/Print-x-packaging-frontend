@@ -1,9 +1,9 @@
-import { icon } from "./icons.js?v=1";
+import { icon } from "./icons.js?v=38";
 import { workflows, columns } from "./definitions.js?v=25";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
-const sectionIcons={overview:"overview",orders:"orders",inventory:"box",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront"};
+const sectionIcons={overview:"overview",orders:"orders",inventory:"inventory",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront"};
 const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"]};
 
 function field(field,data,preset={}){
@@ -132,7 +132,7 @@ async function admin(){
     if(data.rules&&["overview","catalog"].includes(tab)){
       const tools=document.createElement("section");tools.className="panel catalog-workspace";
       tools.innerHTML=`<div><h2>Manage your catalog</h2><p>Create a draft product, add photos and pricing, then publish when it’s ready.</p></div>
-        <div class="actions"><button type="button" data-start="product">${icon("box")} Add product</button><button type="button" class="secondary" data-start="rules">${icon("sliders")} Add pricing rules</button><button type="button" class="secondary" data-start="photos">${icon("image")} Upload photos</button><button type="button" class="secondary" data-start="site">${icon("storefront")} Edit homepage</button></div>`;
+        <div class="actions"><button type="button" data-start="product">${icon("boxPlus")} Add product</button><button type="button" class="secondary" data-start="rules">${icon("sliders")} Add pricing rules</button><button type="button" class="secondary" data-start="photos">${icon("image")} Upload photos</button><button type="button" class="secondary" data-start="site">${icon("storefront")} Edit homepage</button></div>`;
       section.append(tools);
       tools.querySelectorAll("[data-start]").forEach(button=>button.onclick=()=>{
         const action=button.dataset.start;
@@ -177,7 +177,7 @@ async function admin(){
     const paid=data.orders.filter(r=>r.payment==="Paid"), low=data.stock.filter(r=>r.onHand-r.reserved<=r.threshold);
     if(tab==="overview"){
       const metrics=document.createElement("div");metrics.className="metric-grid";
-      metrics.innerHTML=`<article class="metric"><header>${icon("card")} Confirmed sales</header><strong>${bdt(paid.reduce((sum,row)=>sum+total(row),0)/100)}</strong></article><article class="metric"><header>${icon("orders")} Orders</header><strong>${data.orders.length}</strong></article><article class="metric"><header>${icon("box")} Low-stock alerts</header><strong>${low.length}</strong></article>`;section.querySelector(".section-heading").after(metrics);
+      metrics.innerHTML=`<article class="metric"><header>${icon("card")} Confirmed sales</header><strong>${bdt(paid.reduce((sum,row)=>sum+total(row),0)/100)}</strong></article><article class="metric"><header>${icon("orders")} Orders</header><strong>${data.orders.length}</strong></article><article class="metric"><header>${icon("alert")} Low-stock alerts</header><strong>${low.length}</strong></article>`;section.querySelector(".section-heading").after(metrics);
       const trend={};for(const row of paid){const date=row.paidAt.slice(0,10);trend[date]=(trend[date]||0)+total(row);}
       const bars=Object.entries(trend).sort().slice(-7),peak=Math.max(1,...bars.map(([,amount])=>amount));
       const chart=document.createElement("div");chart.className="panel sales-overview";

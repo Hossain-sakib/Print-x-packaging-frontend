@@ -1,6 +1,14 @@
 // Small, shared outline icons. All artwork is selected from this fixed set.
 const shapes={
-  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  hanger:'<path d="M10 7a2 2 0 1 1 4 0c0 1-2 2-2 3l9 5v3H3v-3l9-5"/>',
+  food:'<path d="M3 6h18l-2 14H5L3 6zm0 0 2-3h14l2 3M8 11h8"/>',
+  perfume:'<rect x="5" y="9" width="14" height="12" rx="2"/><path d="M9 9V5h6v4m-3-4V3h5m-8 12h6"/>',
+  magnet:'<path d="M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0V4zm0 5h5m6 0h5"/>',
+  drawer:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 12h18m-11-3h4m-4 7h4"/>',
+  inventory:'<path d="M3 21V3h18v18M3 12h18M7 6h4v6H7zm6 9h4v6h-4zM3 21h18"/>',
+  alert:'<path d="M12 4 2.5 20h19L12 4zm0 6v4m0 3h.01"/>',
+  boxPlus:'<path d="m12 2 9 5v7m-9 8-9-5V7l9-5zm0 20v-9l-9-5m9 5 9-5m-2 8v6m-3-3h6"/>',
+  menu:'<path d="M4 8h16M10 16h10"/>',
   cart:'<path d="M2 3h3l3 12h11l3-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
   heart:'<path d="M20.8 8.4c0 4-8.8 9.6-8.8 9.6S3.2 12.4 3.2 8.4a4.5 4.5 0 0 1 8.8-1.2 4.5 4.5 0 0 1 8.8 1.2Z"/>',
   box:'<path d="M21 8l-9 5-9-5m9 5v9M3 7l9-5 9 5v10l-9 5-9-5zM7.5 4.5l9 5"/>',

@@ -1,4 +1,6 @@
 let menuId=0;
+let activeMenu;
+const supportsPopover=typeof HTMLElement.prototype.showPopover==="function";
 
 function enhance(select){
   const label=select.getAttribute("aria-label")||Array.from(select.labels||[],element=>{
@@ -13,7 +15,11 @@ function enhance(select){
   trigger.className="select-trigger";
   list.className="select-menu";
   list.id=`select-menu-${++menuId}`;
-  list.setAttribute("popover","auto");
+  if(supportsPopover)list.setAttribute("popover","auto");
+  else {
+    list.classList.add("select-menu-fallback");
+    list.hidden=true;
+  }
   list.setAttribute("role","listbox");
   list.setAttribute("aria-label",label||"Options");
   trigger.setAttribute("aria-haspopup","listbox");
@@ -35,8 +41,14 @@ function enhance(select){
     trigger.setAttribute("aria-disabled",String(disabled));
     trigger.tabIndex=disabled?-1:0;
   }
+  const isOpen=()=>supportsPopover?list.matches(":popover-open"):!list.hidden;
   function close(restoreFocus=false){
-    if(list.matches(":popover-open"))list.hidePopover();
+    if(isOpen()){
+      if(supportsPopover)list.hidePopover();
+      else list.hidden=true;
+    }
+    trigger.setAttribute("aria-expanded","false");
+    if(activeMenu===control)activeMenu=undefined;
     if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
   }
   function place(){
@@ -53,7 +65,8 @@ function enhance(select){
   function open(direction){
     sync();
     if(select.matches(":disabled"))return;
-    if(list.matches(":popover-open")){close(true);return;}
+    if(isOpen()){close(true);return;}
+    activeMenu?.close();
     list.replaceChildren(...Array.from(select.options,option=>{
       const button=document.createElement("button");
       button.type="button";
@@ -80,7 +93,9 @@ function enhance(select){
     const host=select.closest("dialog")||select.closest("main")||document.body;
     if(list.parentElement!==host)host.append(list);
     place();
-    list.showPopover();
+    if(supportsPopover)list.showPopover();
+    else list.hidden=false;
+    activeMenu=control;
     trigger.setAttribute("aria-expanded","true");
     const options=[...list.querySelectorAll("button:not(:disabled)")];
     (options.find(option=>option.getAttribute("aria-selected")==="true")||
@@ -111,25 +126,29 @@ function enhance(select){
       options.find(option=>option.textContent.toLocaleLowerCase().startsWith(search.toLocaleLowerCase()))?.focus();
     }
   };
-  list.addEventListener("toggle",()=>trigger.setAttribute("aria-expanded",String(list.matches(":popover-open"))));
+  if(supportsPopover)list.addEventListener("toggle",()=>{
+    trigger.setAttribute("aria-expanded",String(isOpen()));
+    if(!isOpen()&&activeMenu===control)activeMenu=undefined;
+  });
   select.addEventListener("change",sync);
   select.addEventListener("focus",()=>trigger.focus());
   select.addEventListener("invalid",()=>{
     trigger.setAttribute("aria-invalid","true");
   });
+  const control={sync,place,list,trigger,isOpen,close};
   sync();
-  return {sync,place,list};
+  return control;
 }
 
 export function initializeSelectMenus(root){
-  if(typeof HTMLElement.prototype.showPopover!=="function")return;
   const controls=new Map();
   let frame;
   function refresh(){
     frame=undefined;
-    for(const [select,{list}] of controls){
+    for(const [select,control] of controls){
       if(root.contains(select))continue;
-      list.remove();
+      control.close();
+      control.list.remove();
       controls.delete(select);
     }
     for(const select of root.querySelectorAll("select:not([multiple])")){
@@ -145,8 +164,11 @@ export function initializeSelectMenus(root){
   observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["disabled","selected","label"]});
   for(const event of ["click","input","change","reset"])root.addEventListener(event,requestRefresh);
   const reposition=()=>{
-    for(const {list,place} of controls.values())if(list.matches(":popover-open"))place();
+    if(activeMenu?.isOpen())activeMenu.place();
   };
+  root.addEventListener("pointerdown",event=>{
+    if(activeMenu&&!activeMenu.list.contains(event.target)&&!activeMenu.trigger.contains(event.target))activeMenu.close();
+  },true);
   window.addEventListener("scroll",reposition,true);
   window.addEventListener("resize",reposition);
   refresh();

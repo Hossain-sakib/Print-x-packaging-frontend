@@ -34,3 +34,6 @@
 .select-menu .select-option[aria-selected=true]::after{content:"✓";flex:none}
 .select-menu .select-option:not(:disabled):is(:hover,:focus-visible){outline:2px solid #b21830;outline-offset:-2px;background:#fff0f2;color:#8e1228}
 .select-menu .select-option:disabled{color:#656565;cursor:default}
+
+.select-menu-fallback:not([hidden]){display:grid;align-content:start;gap:2px;z-index:1000}
+.select-menu-fallback[hidden]{display:none}

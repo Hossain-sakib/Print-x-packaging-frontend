@@ -342,7 +342,7 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=(site,language)=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}</header>`;
+const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,...product})=>({
     ...product,pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
@@ -378,8 +378,13 @@ const server = createServer(async (req,res) => {
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
       const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu)\.js$/);
+      if(path==="/categories"){
+        const lang=url.searchParams.get("lang");
+        const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";
+        res.writeHead(302,{Location:location});res.end();return;
+      }
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
-      const catalogRoute=path==="/"||path==="/shop"||path==="/categories"||path==="/catalog"||path==="/search"||productRoute;
+      const catalogRoute=path==="/"||path==="/shop"||path==="/catalog"||path==="/search"||productRoute;
       const appRoute=["/admin","/studio","/account","/cart","/checkout","/order-confirmation","/payment-result","/order-tracking","/login","/register","/verify-email","/forgot-password","/reset-password"].includes(path)||/^\/account\/(profile|addresses|orders|designs|wishlist|quotations|invoices|requests)(\/[a-f0-9-]{36})?$/.test(path);
       const informationRoute=Object.hasOwn(publicPageTitles,path)||path==="/404"||(!catalogRoute&&!appRoute&&!script&&!path.includes("."));
       const name = script ? "/"+script[1]+".js" : catalogRoute||appRoute||informationRoute ? "/index.html" : path;

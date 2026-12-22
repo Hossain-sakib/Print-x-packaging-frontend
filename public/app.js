@@ -1,11 +1,11 @@
-import { initializeSelectMenus } from "./select-menu.js?v=1";
+import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "./catalog-content.js?v=37";
-import { icon } from "./icons.js?v=25";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=38";
+import { icon } from "./icons.js?v=38";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
-import { footerMarkup } from "./footer.js?v=34";
+import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -65,7 +65,7 @@ function preferenceDialog(){
   dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
 }
 const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class="studio-nav" href="/studio">${icon("sliders")} Design Studio</a>`;
-const header=(staff=false)=>`<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":headerTools(language)+mobileNavigation(language)}</header>`;
+const header=(staff=false)=>`<header class="header"><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":headerTools(language)+mobileNavigation(language)}<a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a></header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const contentType=response.headers.get("Content-Type")||"";
@@ -89,6 +89,65 @@ async function loadCatalog(){
     products:data.products.map(product=>({...product,...localeRecord(product,language,productFields)})),
     banners:data.banners.map(banner=>({...banner,...localeRecord(banner,language,["title","message"])}))
   };
+}
+function installSearchSuggestions(){
+  let request;
+  for(const [index,form] of [...main.querySelectorAll('.header form[action="/search"]')].entries()){
+    const input=form.elements.q,list=document.createElement("div");
+    list.id=`header-suggestions-${index}`;
+    list.className="header-suggestions";
+    list.setAttribute("role","listbox");
+    list.setAttribute("aria-label",t("Search suggestions"));
+    list.hidden=true;
+    input.setAttribute("role","combobox");
+    input.setAttribute("autocomplete","off");
+    input.setAttribute("aria-autocomplete","list");
+    input.setAttribute("aria-controls",list.id);
+    input.setAttribute("aria-expanded","false");
+    form.append(list);
+    let active=-1,revision=0;
+    function hide(){
+      revision++;
+      active=-1;
+      list.hidden=true;
+      input.setAttribute("aria-expanded","false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    async function suggest(){
+      const keyword=input.value.trim().toLocaleLowerCase(language);
+      if(!keyword){hide();return;}
+      const current=++revision;
+      try{
+        request??=loadCatalog().catch(error=>{request=undefined;throw error;});
+        const data=await request;
+        if(current!==revision||document.activeElement!==input)return;
+        const entries=data.products
+          .filter(product=>product.name.toLocaleLowerCase(language).includes(keyword))
+          .map(product=>({label:product.name,link:productLink(product.id)})).slice(0,6);
+        if(!entries.length){hide();return;}
+        list.innerHTML=entries.map(({label,link},slot)=>`<a id="${list.id}-${slot}" role="option" aria-selected="false" tabindex="-1" href="${esc(link)}"><strong>${esc(label)}</strong></a>`).join("");
+        active=-1;
+        input.removeAttribute("aria-activedescendant");
+        input.setAttribute("aria-expanded","true");
+        list.hidden=false;
+      }catch{if(current===revision)hide();}
+    }
+    input.addEventListener("input",suggest);
+    input.addEventListener("focus",suggest);
+    input.addEventListener("keydown",event=>{
+      if(list.hidden)return;
+      const options=[...list.children];
+      if(event.key==="Escape"){event.preventDefault();hide();return;}
+      if(event.key==="Enter"&&active>=0){event.preventDefault();location.href=options[active].href;return;}
+      if(!["ArrowDown","ArrowUp"].includes(event.key))return;
+      event.preventDefault();
+      const offset=event.key==="ArrowDown"?1:-1;
+      active=active<0&&offset<0?options.length-1:(active+offset+options.length)%options.length;
+      options.forEach((option,slot)=>option.setAttribute("aria-selected",String(active===slot)));
+      input.setAttribute("aria-activedescendant",options[active].id);
+    });
+    form.addEventListener("focusout",event=>{if(!form.contains(event.relatedTarget))hide();});
+  }
 }
 function message(el,text,error=false){el.textContent=t(text);el.classList.toggle("error",error);}
 function popup(title,content,extra=""){
@@ -302,13 +361,11 @@ async function catalog(){
   const data=await loadCatalog();
   const home=location.pathname==="/";
   const query=new URLSearchParams(location.search);
-  const categories=[...new Set(data.products.map(product=>product.category).filter(Boolean))];
+  main.classList.add("storefront");
   const pageTitle={
-    "/categories":"Product categories",
     "/catalog":"Custom packaging catalog",
     "/search":"Search results"
   }[location.pathname]||data.site.catalogTitle;
-  main.classList.add("storefront");
   const studioPhoto=productImages(data,{id:"shopping-bag"})[0];
   const presentationPhoto=productImages(data,{id:"magnetic-box"})[0];
   const additionalSlides=[
@@ -323,53 +380,30 @@ async function catalog(){
   main.innerHTML=header()+`
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><form action="/search" method="get"><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input name="q" type="search" id="catalog-search" placeholder="Search packaging"></span></label>${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}</form></div>
-    <div class="catalog-navigation">
-    <label class="mobile-category-picker">Product categories
-      <select class="form-select" id="mobile-category"><option value="">All categories</option>
-        ${categories.map(category=>`<option value="${esc(category)}">${esc(category)}</option>`).join("")}
-      </select>
-    </label>
-    <nav class="product-categories" aria-label="Product categories">
-      <a href="/categories" data-category="">All categories</a>
-      ${categories.map(category=>`<a href="/categories?category=${encodeURIComponent(category)}" data-category="${esc(category)}">${esc(category)}</a>`).join("")}
-    </nav>
-    </div>
+    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div></div>
     <div class="product-grid">${data.products.map(product=>{
       const photo=productImages(data,product)[0];
-      return `<article class="product-tile${photo?"":" product-tile-without-photo"}" data-category="${esc(product.category||"")}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"')}</a>
-      <div class="product-copy">${product.category?`<p class="product-category">${esc(product.category)}</p>`:""}<h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
+      return `<article class="product-tile${photo?"":" product-tile-without-photo"}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
+      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button btn btn-primary" data-general>Talk to us</button></section>
   `;
   if(home)mountSlider(slides);
-  const search=main.querySelector("#catalog-search");
+  const search=main.querySelector("#header-search [name=q]");
   const tiles=[...main.querySelectorAll(".product-tile")];
   search.oninput=()=>{
     const keyword=search.value.trim().toLocaleLowerCase(language);
-    const category=query.get("category");
     let visible=0;
     tiles.forEach(tile=>{
-      tile.hidden=Boolean(category&&tile.dataset.category!==category)||!tile.textContent.toLocaleLowerCase(language).includes(keyword);
+      tile.hidden=!tile.textContent.toLocaleLowerCase(language).includes(keyword);
       if(!tile.hidden)visible++;
     });
     main.querySelector("#catalog-empty").hidden=visible!==0;
   };
-  const categoryPicker=main.querySelector("#mobile-category");
-  categoryPicker.value=query.get("category")||"";
-  categoryPicker.onchange=()=>{
-    const next=new URL("/categories",location.origin);
-    if(categoryPicker.value)next.searchParams.set("category",categoryPicker.value);
-    if(search.value.trim())next.searchParams.set("q",search.value.trim());
-    location.href=preserveLanguage(next.pathname+next.search);
-  };
-  search.value=query.get("q")||"";
+  for(const field of main.querySelectorAll('.header form[action="/search"] [name=q]'))field.value=query.get("q")||"";
   search.oninput();
-  for(const link of main.querySelectorAll(".product-categories a")){
-    if(link.dataset.category===(query.get("category")||""))link.setAttribute("aria-current","page");
-  }
   for(const button of main.querySelectorAll("[data-contact]")){
     button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
   }
@@ -929,7 +963,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=34");
+    const {openAdmin}=await import("./admin.js?v=38");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
@@ -970,22 +1004,6 @@ try{
   const locale=main.querySelector(".footer-bottom .locale-link");
   if(locale)locale.href=languageLink();
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
-  const shellHeader=main.querySelector(".header");
-  const searchToggle=main.querySelector(".header-search-toggle");
-  if(searchToggle){
-    const search=main.querySelector("#header-search");
-    function toggleSearch(open){
-      shellHeader.classList.toggle("search-open",open);
-      searchToggle.setAttribute("aria-expanded",String(open));
-      if(open)search.elements.q.focus();
-    }
-    searchToggle.onclick=()=>toggleSearch(!shellHeader.classList.contains("search-open"));
-    search.addEventListener("keydown",event=>{
-      if(event.key==="Escape"&&shellHeader.classList.contains("search-open")){
-        toggleSearch(false);searchToggle.focus();
-      }
-    });
-  }
   const mobileMenu=main.querySelector(".mobile-header-menu");
   mobileMenu?.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&mobileMenu.open){
@@ -993,6 +1011,7 @@ try{
       mobileMenu.querySelector("summary").focus();
     }
   });
+  installSearchSuggestions();
   initializeSelectMenus(document.body);
   const loading=document.querySelector("#loading-pack");
   if(loading){

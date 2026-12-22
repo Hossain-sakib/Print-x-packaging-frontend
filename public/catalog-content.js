@@ -1,12 +1,18 @@
-import { icon } from "./icons.js?v=29";
+import { icon } from "./icons.js?v=38";
 import { localeRecord, translate } from "./language.js?v=29";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
 
-export function catalogVisual(photo,name,classes="",attributes=""){
+const categories={
+  "Shopping Bags":"bags","Apparel Packaging":"hanger","Corrugated Packaging":"layers",
+  "Food Packaging":"food","Perfume Packaging":"perfume","Magnetic Packaging":"magnet","Drawer Packaging":"drawer"
+};
+export const categoryIcon=category=>Object.hasOwn(categories,category)?categories[category]:"box";
+
+export function catalogVisual(photo,name,classes="",attributes="",placeholder="box"){
   if(photo)return `<img class="${classes}" src="${escapeMarkup(photo)}" alt="${escapeMarkup(name)}" ${attributes}>`;
-  return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon("box")}</div>`;
+  return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon(placeholder)}</div>`;
 }
 
 export function bannerVisual(photo){
@@ -28,11 +34,20 @@ export function productInformation(product,language){
 export function mobileNavigation(language){
   const label=key=>escapeMarkup(translate(key,language));
   return `<details class="mobile-header-menu">
-    <summary>${icon("menu")} <span>${label("Menu")}</span></summary>
+    <summary>${icon("menu")}${icon("close")}<span>${label("Menu")}</span></summary>
     <nav aria-label="${label("Menu")}">
       <a href="/shop">${icon("box")}${label("Products")}</a>
-      <a href="/categories">${icon("box")}${label("Categories")}</a>
       <a href="/studio">${icon("sliders")}${label("Design Studio")}</a>
+      <div class="mobile-menu-tools">
+        <form action="/search" method="get" role="search">
+          <label>${label("Search packaging")}<input type="search" name="q" required></label>
+          ${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}
+          <button type="submit" aria-label="${label("Search packaging")}">${icon("search")}</button>
+        </form>
+        <a href="/account">${icon("person")}${label("My Account")}</a>
+        <a href="/cart">${icon("cart")}${label("Cart")}</a>
+        <a href="/account/wishlist">${icon("heart")}${label("Wishlist")}</a>
+      </div>
     </nav>
   </details>`;
 }
@@ -41,7 +56,6 @@ export function mobileNavigation(language){
 export function headerTools(language){
   const label=key=>escapeMarkup(translate(key,language));
   return `<div class="header-tools">
-    <button class="header-tool header-search-toggle" type="button" aria-label="${label("Search packaging")}" aria-controls="header-search" aria-expanded="false">${icon("search")}</button>
     <form class="header-search" id="header-search" action="/search" method="get" role="search">
       <input type="search" name="q" aria-label="${label("Search packaging")}" placeholder="${label("Search packaging")}" required>
       ${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}

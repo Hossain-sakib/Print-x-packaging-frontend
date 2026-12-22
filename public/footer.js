@@ -20,13 +20,6 @@ export function footerMarkup(contact, language, logo, policies=[]){
       <div class="footer-brand">
         <a href="/"><img width="128" height="58" loading="lazy" src="${escape(logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a>
         <p>${text("Custom bags, boxes, and printed packaging.")}</p>
-        <nav aria-label="${text("Explore")}">
-          <a href="/shop">${icon("box")}${text("Products")}</a>
-          <a href="/account">${icon("person")}${text("My Account")}</a>
-          <a href="/cart" aria-label="${text("Cart")}" title="${text("Cart")}">${icon("cart")}</a>
-          <a href="/categories">${text("Categories")}</a>
-          <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>
-        </nav>
       </div>
       <address class="footer-contact-card">
         <h2>${text("Contact")}</h2>
