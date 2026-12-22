@@ -185,18 +185,18 @@ body,.storefront,.design-studio,.staff-area{background:var(--paper);color:var(--
 .header nav .studio-nav{background:#fff0f2;color:#a31328;border-color:#ffd5db}
 .storefront .banner-slider{background:var(--paper)}
 .storefront .banner-content{
-  background:#171717;color:#ffffff;border-color:#171717;
-  border-radius:20px;box-shadow:0 15px 40px #17171719;
+  background:#fff;color:var(--ink);border-color:var(--line);
+  border-radius:16px;box-shadow:0 8px 24px #1717170b;
 }
 .storefront .banner-copy h1{
-  font-family:Georgia,"Times New Roman",serif;color:#ffffff;
-  font-weight:500;letter-spacing:-.045em;line-height:1.03;max-width:18ch;
+  font-family:inherit;color:var(--ink);
+  font-weight:750;letter-spacing:-.04em;line-height:1.08;max-width:23ch;
 }
 html[lang=bn] .storefront .banner-copy h1{font-family:inherit;letter-spacing:normal}
-.storefront .banner-copy p{color:#e8e8e8}
-.storefront .banner-copy .secondary{background:transparent;border-color:#737373;color:#ffffff}
-.storefront .banner-copy .secondary:hover{background:#303030;color:#fff}
-.storefront .banner-content figure.banner-media{background:#eeeeee;padding:0}
+.storefront .banner-copy p{color:var(--muted);max-width:54ch}
+.storefront .banner-copy .secondary{background:#fff;border-color:#d8d8d8;color:var(--ink)}
+.storefront .banner-copy .secondary:hover{background:#f2f2f2;color:var(--ink)}
+.storefront .banner-content figure.banner-media{background:#f4f4f4;padding:0}
 .storefront .banner-controls{background:#ffffff;color:#202020;border:1px solid #dddddd}
 .storefront .banner-controls button{color:#202020}
 .storefront .banner-controls button:hover{background:#f2f2f2}
@@ -318,8 +318,8 @@ html[lang=bn] .storefront .banner-copy h1{font-family:inherit;letter-spacing:nor
   border-top:3px solid transparent;border-image:var(--logo-stripe) 1;
 }
 .storefront .banner-controls [aria-current=true]::after{background:var(--logo-red)}
-.storefront .banner-copy .button:not(.secondary){background:var(--logo-red);color:var(--ink)}
-.storefront .banner-copy .button:not(.secondary):hover{background:#ff5261}
+.storefront .banner-copy .button:not(.secondary){background:var(--accent);color:#fff}
+.storefront .banner-copy .button:not(.secondary):hover{background:#a31328}
 .header nav .studio-nav:hover{background:#ffe0e5}
 .storefront .banner-controls button:focus-visible,
 .product-categories a:focus-visible,
@@ -373,3 +373,21 @@ html{scroll-padding-top:84px}
 .customer-bar .cart-icon{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 .customer-bar .cart-icon .px-icon{display:block;width:20px;height:20px}
 [data-wishlist] .px-icon,[data-cart-add] .px-icon{width:20px;height:20px}
+
+.storefront .banner-content{
+  border-top:3px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,var(--logo-stripe) border-box;
+}
+.storefront .banner-controls{border-radius:8px;box-shadow:none}
+@media(min-width:761px){
+  .actions:has(> :is(.button,button)){
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;
+  }
+  .actions > :is(.button,button){width:auto;padding-inline:15px}
+  .storefront .product-copy .actions :is(.button,button){padding-inline:11px}
+  .storefront .banner-slider.has-banner-photos .banner-content{height:clamp(300px,25vw,390px)}
+  .storefront .banner-content.slide-with-photo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .storefront .banner-content figure.banner-media{
+    align-self:stretch;width:auto;height:auto;margin:12px;border-radius:10px;overflow:hidden;
+  }
+}
