@@ -109,7 +109,6 @@ function contact(product,c){
     ["WhatsApp","message",phone(c.whatsapp)?`https://wa.me/${c.whatsapp.slice(1)}?text=${encodeURIComponent(text)}`:""],
     ["Direct call","phone",phone(c.phone)?"tel:"+c.phone:""],
     ["Facebook","facebook",/^https:\/\/(www\.)?facebook\.com\//i.test(c.facebook)?c.facebook:""],
-    ["Instagram","instagram",/^https:\/\/(www\.)?instagram\.com\//i.test(c.instagram)?c.instagram:""],
     ["Email","mail",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)?`mailto:${c.email}?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(text)}`:""]
   ].filter(([,,url])=>url);
   popup("Contact us",`<p>${esc(product.name)}</p>${c.address?`<address class="contact-location"><strong>${icon("pin")} Address</strong><p>${esc(c.address)}</p></address>`:""}${options.length?`<div class="contact-grid">${options.map(([label,symbol,url])=>`<a class="button btn btn-outline-secondary secondary" href="${esc(url)}"${url.startsWith("https:")?' target="_blank" rel="noopener noreferrer"':""}>${icon(symbol)}${label}</a>`).join("")}</div>`:'<p>Contact options have not been configured yet.</p>'}`);
