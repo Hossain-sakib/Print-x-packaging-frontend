@@ -1,9 +1,9 @@
-import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=2";
+import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=2";
-import { icon } from "./icons.js?v=1";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=24";
-import { footerMarkup } from "./footer.js?v=24";
+import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=25";
+import { icon } from "./icons.js?v=25";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=25";
+import { footerMarkup } from "./footer.js?v=25";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -34,7 +34,7 @@ function languageLink(){
   url.searchParams.set("lang",language==="bn"?"en":"bn");
   return url.pathname+url.search+url.hash;
 }
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><a href="/cart">Cart</a><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
+const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><a href="/cart" class="cart-icon" aria-label="Cart" title="Cart">${icon("cart")}</a><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
 function preserveLanguage(path){
   if(language!=="bn"||cookiePreference(document.cookie)==="functional")return path;
   if(!path.startsWith("/")||path.startsWith("//")||path.startsWith("/admin"))return path;
@@ -148,7 +148,7 @@ async function accountPage(){
     <h1>${account?"Account dashboard":token?"Set up your account":"Customer sign in"}</h1>
     ${account?`<p>${esc(account.name)} · ${esc(account.email)}</p><div class="actions"><a class="button btn btn-primary" href="/studio">Open Design Studio</a><button class="secondary" type="button" data-customer-logout>Sign out</button></div><p class="status" role="status"></p>`:
       `<div id="account-form"></div><p><a href="/forgot-password">Forgot password?</a></p>${!token&&!state.registrationEnabled?'<p class="hint">New customer registration is unavailable at the moment.</p>':""}`}
-    ${account?`<nav class="product-categories" aria-label="Account">${accountLinks.map(([key,label])=>`<a href="/account/${key}">${label}</a>`).join("")}</nav>`:""}
+    ${account?`<nav class="product-categories" aria-label="Account">${accountLinks.map(([key,label])=>`<a href="/account/${key}" aria-label="${label}">${key==="wishlist"?icon("heart"):label}</a>`).join("")}</nav>`:""}
     ${staff?'<p><a class="button btn btn-outline-secondary secondary" href="/admin">Staff dashboard</a></p>':""}
   </article><div>${account?`<article class="panel account-panel"><h2>Saved designs</h2>${drafts.length?`<ul class="saved-designs">${drafts.map(item=>`<li><a href="${studioLink(item.id)}">${icon("box")}${esc(item.name)}</a></li>`).join("")}</ul>`:"<p>No saved designs yet.</p>"}</article>`:""}<article class="panel account-panel"><h2>Order references</h2>${orderReferences()}</article></div></section>`;
   if(account){
@@ -385,7 +385,7 @@ async function productPage(){
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist>Add to wishlist</button></div><p class="status" role="status" data-wishlist-status></p>
+        <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
         <p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>
       </div>
     </div>
@@ -461,7 +461,7 @@ async function mountProductConfig(form,product,channels){
   update();
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
-  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add>Add to cart</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`);
+  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cart")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`);
   let key,payload;
   dialogue.querySelector("[data-cart-add]").onclick=()=>{
     try{
@@ -832,7 +832,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=24");
+    const {openAdmin}=await import("./admin.js?v=25");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

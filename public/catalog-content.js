@@ -1,8 +1,8 @@
 import { icon } from "./icons.js?v=1";
-import { localeRecord, translate } from "./language.js?v=8";
+import { localeRecord, translate } from "./language.js?v=25";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
-export const productFields=["name","description","details","material","dimensions","useCases","leadTime"];
+export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
 
 export function catalogVisual(photo,name,classes="",attributes=""){
   if(photo)return `<img class="${classes}" src="${escapeMarkup(photo)}" alt="${escapeMarkup(name)}" ${attributes}>`;
@@ -15,7 +15,7 @@ export function bannerVisual(photo){
 
 export function productInformation(product,language){
   const local=localeRecord(product,language,productFields);
-  const facts=[["Material",local.material],["Size options",local.dimensions],["Suggested uses",local.useCases],["Lead time",local.leadTime]].filter(([,value])=>value);
+  const facts=[["Material",local.material],["Size options",local.dimensions],["Print and finishes",local.finishes],["Handles and closure",local.handles],["Artwork and preview",local.artwork],["Suggested uses",local.useCases],["Lead time",local.leadTime]].filter(([,value])=>value);
   const text=label=>escapeMarkup(translate(label,language));
   if(!local.details&&!facts.length)return "";
   return `<section class="product-information"><h2>${text("Product details")}</h2>

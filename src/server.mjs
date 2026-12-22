@@ -216,6 +216,32 @@ transaction(()=>{
   data.editorialV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.shoppingBagSpecificationsV1)return;
+  const bag=data.products.find(product=>product.id==="shopping-bag");
+  if(bag){
+    const specifications={
+      details:"Build a printed paper shopping bag around what you need to carry. Choose the height, width and side fold, then select your paper, print colours, handle and finish.",
+      detailsBn:"যা বহন করবেন, তার মাপ অনুযায়ী প্রিন্টেড পেপার ব্যাগ বানান। ব্যাগের উচ্চতা, চওড়া আর পাশের ভাঁজের মাপ দিন। তারপর কাগজ, প্রিন্টের রং, হাতল আর ফিনিশ বেছে নিন।",
+      material:"Swedish paper: 210, 300 or 350 GSM\nArt paper: 120, 150 or 170 GSM\nCraft paper: 150 or 170 GSM\nBangla coated paper: 180 or 200 GSM\nBangla non-coated paper: 180 GSM",
+      materialBn:"সুইডিশ পেপার: ২১০, ৩০০ বা ৩৫০ জিএসএম\nআর্ট পেপার: ১২০, ১৫০ বা ১৭০ জিএসএম\nক্রাফট পেপার: ১৫০ বা ১৭০ জিএসএম\nবাংলা কোটেড পেপার: ১৮০ বা ২০০ জিএসএম\nবাংলা নন-কোটেড পেপার: ১৮০ জিএসএম",
+      dimensions:"Custom height × width × side fold. Enter measurements in inches or centimetres in the Design Studio.",
+      dimensionsBn:"উচ্চতা × চওড়া × পাশের ভাঁজের মাপ নিজের মতো দিন। স্টুডিওতে ইঞ্চি বা সেন্টিমিটার বেছে নিতে পারবেন।",
+      finishes:"Optional foil printing and spot UV. Glossy or matte lamination is available on art paper and Swedish paper.",
+      finishesBn:"চাইলে ফয়েল প্রিন্ট বা স্পট ইউভি নিতে পারবেন। আর্ট পেপার ও সুইডিশ পেপারে গ্লসি বা ম্যাট ল্যামিনেশন করা যায়।",
+      handles:"Standard handles or Premium levels 1, 2 and 3. Auto-lock is optional.",
+      handlesBn:"সাধারণ হাতল অথবা প্রিমিয়াম লেভেল ১, ২ ও ৩ থেকে বেছে নিন। চাইলে অটো-লক যোগ করুন।",
+      artwork:"Choose the number of print colours. Upload JPG, PNG or WebP artwork to preview it on the front, back or both sides.",
+      artworkBn:"প্রিন্টে কয়টি রং থাকবে বেছে নিন। JPG, PNG বা WebP ছবি দিয়ে সামনে, পেছনে বা দুই পাশেই ডিজাইন দেখে নিন।",
+      useCases:"Retail shopping, boutique apparel, events and branded gifts.",
+      useCasesBn:"দোকানের কেনাকাটা, বুটিকের পোশাক, অনুষ্ঠান আর ব্র্যান্ডের উপহারের জন্য।"
+    };
+    for(const [field,value] of Object.entries(specifications))if(!bag[field])bag[field]=value;
+  }
+  data.shoppingBagSpecificationsV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");

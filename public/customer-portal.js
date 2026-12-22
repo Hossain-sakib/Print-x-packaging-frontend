@@ -1,3 +1,4 @@
+import { icon } from "./icons.js?v=25";
 export const accountLinks=[
   ["profile","Profile"],["addresses","Address book"],["orders","Order history"],
   ["designs","Saved designs"],["requests","Customization requests"],["quotations","Quotations"],["invoices","Invoices"],["wishlist","Wishlist"]
@@ -11,7 +12,7 @@ export async function customerPortal({main,header,api,esc,bdt,message,loadCatalo
   const page=content=>{
     main.classList.add("storefront");
     main.innerHTML=header()+`<section class="information-page checkout-page"><h1>${title}</h1>
-      <nav class="product-categories" aria-label="Account"><a href="/account">Dashboard</a>${accountLinks.map(([id,label])=>`<a href="/account/${id}"${id===section?' aria-current="page"':""}>${label}</a>`).join("")}</nav>
+      <nav class="product-categories" aria-label="Account"><a href="/account">Dashboard</a>${accountLinks.map(([id,label])=>`<a href="/account/${id}" aria-label="${label}"${id===section?' aria-current="page"':""}>${id==="wishlist"?icon("heart"):label}</a>`).join("")}</nav>
       ${content}</section>`;
   };
   function bindForm(form,url){

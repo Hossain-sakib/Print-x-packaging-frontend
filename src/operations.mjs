@@ -92,7 +92,7 @@ export function change(data, action, x, id, date) {
   }
   switch (action) {
     case "products": {
-      const fields=["details","material","dimensions","useCases","leadTime"];
+      const fields=["details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
       const current=x.id?pick(data,"products",x.id):{};
       const extended=Object.fromEntries(fields.flatMap(field=>[field,field+"Bn"]).map(field=>[field,
         x[field]===undefined?current[field]||"":str(field,true)]));

@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1";
-import { translate } from "./language.js?v=24";
+import { icon } from "./icons.js?v=25";
+import { translate } from "./language.js?v=25";
 
 export function footerMarkup(contact, language, logo, policies=[]){
   const escape=value=>String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
@@ -22,7 +22,7 @@ export function footerMarkup(contact, language, logo, policies=[]){
         <p>${text("Custom bags, boxes, and printed packaging.")}</p>
         <nav aria-label="${text("Explore")}">
           <a href="/shop">${icon("box")}${text("Products")}</a>
-          <a href="/cart">${text("Cart")}</a>
+          <a href="/cart" aria-label="${text("Cart")}" title="${text("Cart")}">${icon("cart")}</a>
           <a href="/order-tracking">${text("Track order")}</a>
           <a href="/categories">${text("Categories")}</a>
           <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>

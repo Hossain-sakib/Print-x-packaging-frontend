@@ -8,6 +8,7 @@ const bangla = {
   "Portfolio":"আমাদের কাজ","About us":"আমাদের সম্পর্কে","Blog":"ব্লগ","Categories":"পণ্যের ধরন",
   "Product categories":"পণ্যের ধরন","All categories":"সব ধরন","Search results":"খোঁজার ফলাফল",
   "Custom packaging catalog":"কাস্টম প্যাকেজিং ক্যাটালগ",
+  "Print and finishes":"প্রিন্ট ও ফিনিশ","Handles and closure":"হাতল ও বন্ধ করার ধরন","Artwork and preview":"ডিজাইন ও প্রিভিউ",
   "Skip to content":"মূল অংশে যান",
   "Products":"পণ্য","Design Studio":"ডিজাইন স্টুডিও","Staff":"স্টাফ","My Account":"আমার অ্যাকাউন্ট",
   "Contact":"যোগাযোগ","Contact us":"যোগাযোগ করুন","Talk to us":"কথা বলুন","How to order":"অর্ডার করবেন যেভাবে",
