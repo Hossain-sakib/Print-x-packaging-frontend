@@ -377,7 +377,7 @@ const server = createServer(async (req,res) => {
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||path==="/categories"||path==="/catalog"||path==="/search"||productRoute;
       const appRoute=["/admin","/studio","/account","/cart","/checkout","/order-confirmation","/payment-result","/order-tracking","/login","/register","/verify-email","/forgot-password","/reset-password"].includes(path)||/^\/account\/(profile|addresses|orders|designs|wishlist|quotations|invoices|requests)(\/[a-f0-9-]{36})?$/.test(path);

@@ -1,3 +1,4 @@
+import { initializeSelectMenus } from "./select-menu.js?v=1";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
@@ -975,6 +976,7 @@ try{
       mobileMenu.querySelector("summary").focus();
     }
   });
+  initializeSelectMenus(document.body);
   const loading=document.querySelector("#loading-pack");
   if(loading){
     const done=()=>{loading.classList.add("loader-done");setTimeout(()=>loading.remove(),180);};
