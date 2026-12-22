@@ -124,6 +124,7 @@ async function admin(){
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
     const menu=main.querySelector(".mobile-dashboard-menu");
+    section.dataset.activeSection=tab;
     menu.open=false;
     menu.querySelector("[data-dashboard-section-name]").textContent=sections.find(([key])=>key===tab)[1];
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
@@ -176,10 +177,10 @@ async function admin(){
     const paid=data.orders.filter(r=>r.payment==="Paid"), low=data.stock.filter(r=>r.onHand-r.reserved<=r.threshold);
     if(tab==="overview"){
       const metrics=document.createElement("div");metrics.className="metric-grid";
-      metrics.innerHTML=`<article class="metric">Confirmed sales<strong>${bdt(paid.reduce((sum,row)=>sum+total(row),0)/100)}</strong></article><article class="metric">Orders<strong>${data.orders.length}</strong></article><article class="metric">Low-stock alerts<strong>${low.length}</strong></article>`;section.append(metrics);
+      metrics.innerHTML=`<article class="metric"><header>${icon("card")} Confirmed sales</header><strong>${bdt(paid.reduce((sum,row)=>sum+total(row),0)/100)}</strong></article><article class="metric"><header>${icon("orders")} Orders</header><strong>${data.orders.length}</strong></article><article class="metric"><header>${icon("box")} Low-stock alerts</header><strong>${low.length}</strong></article>`;section.querySelector(".section-heading").after(metrics);
       const trend={};for(const row of paid){const date=row.paidAt.slice(0,10);trend[date]=(trend[date]||0)+total(row);}
       const bars=Object.entries(trend).sort().slice(-7),peak=Math.max(1,...bars.map(([,amount])=>amount));
-      const chart=document.createElement("div");chart.className="panel";
+      const chart=document.createElement("div");chart.className="panel sales-overview";
       chart.innerHTML=`<h2>Recent sales trend</h2>${bars.length?`<div class="sales-bars">${bars.map(([date,amount])=>`<div><span>${date}</span><i style="width:${amount/peak*100}%" aria-hidden="true"></i><strong>${bdt(amount/100)}</strong></div>`).join("")}</div>`:"<p>Confirmed payments will appear here.</p>"}`;section.append(chart);
       const shortcuts=document.createElement("div");shortcuts.className="actions quick";scope.filter(([key])=>key!=="overview").slice(0,4).forEach(([key,title])=>{const button=document.createElement("button");button.className="secondary";button.textContent=title;button.onclick=()=>render(key);shortcuts.append(button);});section.append(shortcuts);
       section.append(table("Recent orders",data.orders.slice(-8).reverse(),columns.orders),table("Low-stock alerts",low,columns.stock));

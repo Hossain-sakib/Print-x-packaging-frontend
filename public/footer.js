@@ -22,6 +22,7 @@ export function footerMarkup(contact, language, logo, policies=[]){
         <p>${text("Custom bags, boxes, and printed packaging.")}</p>
         <nav aria-label="${text("Explore")}">
           <a href="/shop">${icon("box")}${text("Products")}</a>
+          <a href="/account">${icon("person")}${text("My Account")}</a>
           <a href="/cart" aria-label="${text("Cart")}" title="${text("Cart")}">${icon("cart")}</a>
           <a href="/categories">${text("Categories")}</a>
           <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>
@@ -34,6 +35,6 @@ export function footerMarkup(contact, language, logo, policies=[]){
         ${socialLinks?`<div class="footer-socials">${socialLinks}</div>`:""}
       </address>
     </div>
-    <div class="footer-bottom"><small>© ${new Date().getFullYear()} Print X Packaging</small>${policies.length?`<nav aria-label="Policies">${policies.map(({href,title})=>`<a href="${escape(href)}">${escape(title)}</a>`).join(" ")}</nav>`:""}<button type="button" data-cookie-preferences>${icon("sliders")}${text("Cookie preferences")}</button></div>
+    <div class="footer-bottom"><small>© ${new Date().getFullYear()} Print X Packaging</small>${policies.length?`<nav aria-label="Policies">${policies.map(({href,title})=>`<a href="${escape(href)}">${escape(title)}</a>`).join(" ")}</nav>`:""}<div class="footer-utilities"><a class="locale-link" href="?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}" aria-label="${text("Language")}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-cookie-preferences>${icon("sliders")}${text("Cookie preferences")}</button></div></div>
   </div></footer>`;
 }

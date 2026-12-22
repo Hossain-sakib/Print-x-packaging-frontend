@@ -342,7 +342,7 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${mobileNavigation(language)}</header>`;
+const storefrontHeader=(site,language)=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${mobileNavigation(language)}</header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,...product})=>({
     ...product,pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
@@ -354,7 +354,7 @@ function catalogPayload(data) {
 function publicCatalogMarkup(path,data,product,language) {
   const rawSite=storefrontSettings(data);
   const site={...rawSite,...localeRecord(rawSite,language,["headline","intro","catalogTitle","catalogIntro"])};
-  const header=storefrontHeader(site,language,path);
+  const header=storefrontHeader(site,language);
   const t=key=>translate(key,language);
   const localProduct=item=>({...item,...localeRecord(item,language,productFields)});
   if(path.startsWith("/products/")){
@@ -413,7 +413,7 @@ const server = createServer(async (req,res) => {
           if(!Object.hasOwn(publicPageTitles,path)&&!editorial)status=404;
           const title=editorial?.title||publicPageTitles[path]||"Page not found";
           content=Buffer.from(content.toString().replace("<title>Print X Packaging</title>",`<title>${htmlText(title)} | Print X Packaging</title>`)
-            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language,path)}${editorial?.markup||publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
+            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language)}${editorial?.markup||publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
         }
         if(catalogRoute){
           const data=read();

@@ -5,7 +5,7 @@ import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=29";
 import { icon } from "./icons.js?v=25";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
-import { footerMarkup } from "./footer.js?v=28";
+import { footerMarkup } from "./footer.js?v=34";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -36,7 +36,6 @@ function languageLink(){
   url.searchParams.set("lang",language==="bn"?"en":"bn");
   return url.pathname+url.search+url.hash;
 }
-const customerBar=()=>`<aside class="customer-bar" aria-label="${t("Language")}"><a class="locale-link" href="${esc(languageLink())}" lang="${language==="bn"?"en":"bn"}">${icon("globe")} ${language==="bn"?"English":"বাংলা"}</a><button type="button" data-account>${icon("person")} My Account</button><a href="/cart" class="cart-icon" aria-label="Cart" title="Cart">${icon("cart")}</a><button type="button" data-top-contact>${icon("mail")} Contact</button><button type="button" class="cookie-link" data-cookie-preferences>${icon("sliders")} Cookie preferences</button></aside>`;
 function preserveLanguage(path){
   if(language!=="bn"||cookiePreference(document.cookie)==="functional")return path;
   if(!path.startsWith("/")||path.startsWith("//")||path.startsWith("/admin"))return path;
@@ -58,13 +57,15 @@ function preferenceDialog(){
     write("cookie_pref",keep?"functional":"essential",31536000);
     write("site_lang",keep?language:"",keep?31536000:0);
     preservePageLinks(main);
+  const locale=main.querySelector(".footer-bottom .locale-link");
+  if(locale)locale.href=languageLink();
     dialog.close();
   };
   dialog.querySelector("[data-save-preferences]").onclick=()=>save(dialog.querySelector("[name=remember-language]").checked);
   dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
 }
 const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class="studio-nav" href="/studio">${icon("sliders")} Design Studio</a>`;
-const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":mobileNavigation(language)}</header>`;
+const header=(staff=false)=>`<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":mobileNavigation(language)}</header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const contentType=response.headers.get("Content-Type")||"";
@@ -331,7 +332,8 @@ async function catalog(){
   main.innerHTML=header()+`
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">Previous</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">Next</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><form action="/search" method="get"><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input name="q" type="search" id="catalog-search" placeholder="Search packaging"></span></label>${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}</form></div>
+    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><form action="/search" method="get"><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input name="q" type="search" id="catalog-search" placeholder="Search packaging"></span></label>${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}</form></div>
+    <div class="catalog-navigation">
     <label class="mobile-category-picker">Product categories
       <select class="form-select" id="mobile-category"><option value="">All categories</option>
         ${categories.map(category=>`<option value="${esc(category)}">${esc(category)}</option>`).join("")}
@@ -341,9 +343,10 @@ async function catalog(){
       <a href="/categories" data-category="">All categories</a>
       ${categories.map(category=>`<a href="/categories?category=${encodeURIComponent(category)}" data-category="${esc(category)}">${esc(category)}</a>`).join("")}
     </nav>
+    </div>
     <div class="product-grid">${data.products.map(product=>{
       const photo=productImages(data,product)[0];
-      return `<article class="product-tile" data-category="${esc(product.category||"")}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"')}</a>
+      return `<article class="product-tile${photo?"":" product-tile-without-photo"}" data-category="${esc(product.category||"")}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"')}</a>
       <div class="product-copy">${product.category?`<p class="product-category">${esc(product.category)}</p>`:""}<h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
@@ -928,7 +931,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=32");
+    const {openAdmin}=await import("./admin.js?v=34");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
@@ -966,9 +969,9 @@ try{
   }
   localize(main);
   preservePageLinks(main);
+  const locale=main.querySelector(".footer-bottom .locale-link");
+  if(locale)locale.href=languageLink();
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
-  main.querySelector("[data-account]")?.addEventListener("click",()=>{location.href=preserveLanguage("/account");});
-  main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
   const mobileMenu=main.querySelector(".mobile-header-menu");
   mobileMenu?.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&mobileMenu.open){
