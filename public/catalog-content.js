@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=1";
-import { localeRecord, translate } from "./language.js?v=25";
+import { icon } from "./icons.js?v=29";
+import { localeRecord, translate } from "./language.js?v=29";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -22,4 +22,17 @@ export function productInformation(product,language){
     ${local.details?`<p class="product-long-description">${escapeMarkup(local.details)}</p>`:""}
     ${facts.length?`<dl>${facts.map(([label,value])=>`<div><dt>${text(label)}</dt><dd>${escapeMarkup(value)}</dd></div>`).join("")}</dl>`:""}
   </section>`;
+}
+
+
+export function mobileNavigation(language){
+  const label=key=>escapeMarkup(translate(key,language));
+  return `<details class="mobile-header-menu">
+    <summary>${icon("menu")} ${label("Menu")}</summary>
+    <nav aria-label="${label("Menu")}">
+      <a href="/shop">${icon("box")}${label("Products")}</a>
+      <a href="/categories">${icon("box")}${label("Categories")}</a>
+      <a href="/studio">${icon("sliders")}${label("Design Studio")}</a>
+    </nav>
+  </details>`;
 }

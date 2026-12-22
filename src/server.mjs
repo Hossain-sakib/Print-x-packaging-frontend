@@ -1,6 +1,6 @@
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
@@ -327,7 +327,7 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav></header>`;
+const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${mobileNavigation(language)}</header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),

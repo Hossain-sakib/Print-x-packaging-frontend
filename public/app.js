@@ -1,8 +1,8 @@
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=25";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=29";
 import { icon } from "./icons.js?v=25";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=25";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
 import { footerMarkup } from "./footer.js?v=28";
 
 const main=document.querySelector("#main");
@@ -62,7 +62,7 @@ function preferenceDialog(){
   dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
 }
 const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class="studio-nav" href="/studio">${icon("sliders")} Design Studio</a>`;
-const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav></header>`;
+const header=(staff=false)=>`${location.pathname==="/admin"?"":customerBar()}<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":mobileNavigation(language)}</header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const contentType=response.headers.get("Content-Type")||"";
@@ -886,6 +886,13 @@ try{
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
   main.querySelector("[data-account]")?.addEventListener("click",()=>{location.href=preserveLanguage("/account");});
   main.querySelector("[data-top-contact]")?.addEventListener("click",()=>contact({name:"Print X Packaging"},currentContact));
+  const mobileMenu=main.querySelector(".mobile-header-menu");
+  mobileMenu?.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&mobileMenu.open){
+      mobileMenu.open=false;
+      mobileMenu.querySelector("summary").focus();
+    }
+  });
   const loading=document.querySelector("#loading-pack");
   if(loading){
     const done=()=>{loading.classList.add("loader-done");setTimeout(()=>loading.remove(),180);};

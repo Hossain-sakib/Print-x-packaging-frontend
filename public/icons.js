@@ -1,5 +1,6 @@
 // Small, shared outline icons. All artwork is selected from this fixed set.
 const shapes={
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
   cart:'<path d="M2 3h3l3 12h11l3-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/>',
   heart:'<path d="M20.8 8.4c0 4-8.8 9.6-8.8 9.6S3.2 12.4 3.2 8.4a4.5 4.5 0 0 1 8.8-1.2 4.5 4.5 0 0 1 8.8 1.2Z"/>',
   box:'<path d="M21 8l-9 5-9-5m9 5v9M3 7l9-5 9 5v10l-9 5-9-5zM7.5 4.5l9 5"/>',
