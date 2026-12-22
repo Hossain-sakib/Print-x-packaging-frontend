@@ -242,6 +242,28 @@ transaction(()=>{
   data.shoppingBagSpecificationsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.studioPhotographyV1)return;
+  const covers=[
+    ["shopping-bag","Shopping Bag studio image","studio-shopping-bag.jpg"],
+    ["mailer-box","Mailer Box studio image","studio-mailer-box.jpg"],
+    ["attor-perfume-combo","Perfume Box studio image","studio-perfume-box.jpg"],
+    ["sharee-combo-box","Saree Box studio image","studio-saree-box.jpg"],
+    ["food-box","Organic Food Box studio image","studio-food-box.jpg"]
+  ];
+  data.portfolio??=[];
+  const insertMedia=db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)");
+  for(const [slug,name,file] of covers){
+    const product=data.products.find(item=>item.id===slug);
+    if(!product)continue;
+    const media=randomUUID();
+    insertMedia.run(media,"image/jpeg",readFileSync(new URL(`./catalog-photos/${file}`,import.meta.url)));
+    data.portfolio.unshift({id:randomUUID(),name,description:"Studio image based on original product photography.",product:product.id,published:true,images:[media]});
+  }
+  data.studioPhotographyV1=true;
+  write(data);
+});
 function validateRules(value, template = rules) {
   if (Array.isArray(template)) {
     if (!Array.isArray(value) || value.length > 60 || (template.length && !value.length)) throw Error("Check pricing options.");

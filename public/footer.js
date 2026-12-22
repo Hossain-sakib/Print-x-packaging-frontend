@@ -23,14 +23,8 @@ export function footerMarkup(contact, language, logo, policies=[]){
         <nav aria-label="${text("Explore")}">
           <a href="/shop">${icon("box")}${text("Products")}</a>
           <a href="/cart" aria-label="${text("Cart")}" title="${text("Cart")}">${icon("cart")}</a>
-          <a href="/order-tracking">${text("Track order")}</a>
           <a href="/categories">${text("Categories")}</a>
           <a href="/studio">${icon("sliders")}${text("Design Studio")}</a>
-          <a href="/blog">${text("Blog")}</a>
-          <a href="/portfolio">${text("Portfolio")}</a>
-          <a href="/about">${text("About us")}</a>
-          <a href="/contact">${text("Contact us")}</a>
-          <a href="/faq">${text("FAQ")}</a>
         </nav>
       </div>
       <address class="footer-contact-card">

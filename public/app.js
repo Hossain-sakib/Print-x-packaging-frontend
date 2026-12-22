@@ -3,7 +3,7 @@ import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation } from "./catalog-content.js?v=25";
 import { icon } from "./icons.js?v=25";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=25";
-import { footerMarkup } from "./footer.js?v=25";
+import { footerMarkup } from "./footer.js?v=28";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
@@ -322,6 +322,11 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">Previous</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">Next</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><form action="/search" method="get"><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input name="q" type="search" id="catalog-search" placeholder="Search packaging"></span></label>${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}</form></div>
+    <label class="mobile-category-picker">Product categories
+      <select class="form-select" id="mobile-category"><option value="">All categories</option>
+        ${categories.map(category=>`<option value="${esc(category)}">${esc(category)}</option>`).join("")}
+      </select>
+    </label>
     <nav class="product-categories" aria-label="Product categories">
       <a href="/categories" data-category="">All categories</a>
       ${categories.map(category=>`<a href="/categories?category=${encodeURIComponent(category)}" data-category="${esc(category)}">${esc(category)}</a>`).join("")}
@@ -347,6 +352,14 @@ async function catalog(){
       if(!tile.hidden)visible++;
     });
     main.querySelector("#catalog-empty").hidden=visible!==0;
+  };
+  const categoryPicker=main.querySelector("#mobile-category");
+  categoryPicker.value=query.get("category")||"";
+  categoryPicker.onchange=()=>{
+    const next=new URL("/categories",location.origin);
+    if(categoryPicker.value)next.searchParams.set("category",categoryPicker.value);
+    if(search.value.trim())next.searchParams.set("q",search.value.trim());
+    location.href=preserveLanguage(next.pathname+next.search);
   };
   search.value=query.get("q")||"";
   search.oninput();
