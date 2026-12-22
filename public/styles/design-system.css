@@ -70,8 +70,6 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
 .storefront .highlight-grid .highlight-photo{grid-row:1}
 .storefront .highlight-grid article{grid-template-rows:auto 1fr}
 .storefront .highlight-content{padding:14px}
-.storefront .original-gallery{border-block:1px solid var(--ui-border)}
-.storefront .original-gallery-grid{gap:7px}
 .storefront .product-detail-gallery,.storefront .product-information{border:1px solid var(--ui-border);border-radius:12px}
 .storefront .detail-main-image{object-fit:contain;background:#f3f3f3;max-height:510px}
 .storefront .product-detail-copy{align-self:start;padding-top:8px}
@@ -225,7 +223,7 @@ body:has(.app-loading) #loading-pack{display:none}
   .storefront .banner-controls :is([data-prev],[data-next]){width:34px;min-height:34px}
 }
 
-.original-gallery h2,.storefront .guide-heading h2,.workspace-title h1{
+.storefront .guide-heading h2,.workspace-title h1{
   text-wrap:balance;
 }
 .storefront .product-tile{transition:border-color .18s ease,box-shadow .18s ease}
@@ -235,5 +233,60 @@ body:has(.app-loading) #loading-pack{display:none}
 .storefront .highlight-grid article:nth-child(2){border-bottom-color:var(--logo-yellow)}
 .storefront .highlight-grid article:nth-child(3){border-bottom-color:var(--logo-magenta)}
 @media(prefers-reduced-motion:reduce){
-  .product-tile,.product-image-link img,.original-gallery-grid img{transition:none}
+  .product-tile,.product-image-link img{transition:none}
 }
+
+.header-tools{display:flex;align-items:center;gap:4px;min-width:0}
+.header-tools .header-tool{
+  display:inline-grid;place-items:center;flex:none;width:44px;height:44px;padding:0;
+  border:1px solid transparent;border-radius:8px;background:#fff;color:#171717;text-decoration:none;
+}
+.header-tools .header-tool:is(:hover,:focus-visible,[aria-expanded=true]){background:#fff0f2;color:#9b1429;border-color:#f2d3db}
+.header-tools .px-icon{width:21px;height:21px}
+.header-tools .header-search-toggle{display:none}
+.header-search{
+  display:flex;align-items:center;min-width:0;width:clamp(150px,18vw,270px);
+  margin:0 5px 0 0;border:1px solid var(--ui-border);border-radius:8px;background:#fff;
+}
+.header-search:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.header-search input{
+  width:100%;min-width:0;height:42px;padding:0 8px 0 10px;
+  margin:0;border:0;background:transparent;color:#171717;outline:0;
+}
+.header-search button{
+  display:grid;place-items:center;height:42px;width:38px;flex:none;
+  padding:0;background:transparent;color:#171717;border:0;
+}
+@media(max-width:760px){
+  .storefront .header:has(.header-tools),.design-studio .header:has(.header-tools){gap:4px}
+  .header-tools{margin-inline-start:auto;gap:0}
+  .header-tools .header-search-toggle{display:inline-grid}
+  .header-tools .header-search{
+    display:none;position:absolute;inset:calc(100% - 1px) var(--site-side) auto;
+    width:auto;margin:0;background:#fff;box-shadow:0 8px 18px #17171729;
+  }
+  .header.search-open .header-search{display:flex}
+  .header-search input{font-size:16px}
+  .header>.mobile-header-menu summary{min-width:44px;justify-content:center;padding:0}
+  .header>.mobile-header-menu summary span{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+  }
+  .header:has(.header-tools) .brand img{width:clamp(59px,22vw,105px)}
+}
+
+.storefront .buying-faq{display:block}
+.storefront .buying-faq-questions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px;margin-top:14px;
+}
+.storefront .buying-faq-questions details{
+  margin:0;padding:0;background:#fff;border:1px solid var(--ui-border);border-radius:9px;
+}
+.storefront .buying-faq-questions summary{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;
+  padding:9px 12px;list-style:none;cursor:pointer;font-weight:700;
+}
+.storefront .buying-faq-questions summary::-webkit-details-marker{display:none}
+.storefront .buying-faq-questions summary::after{content:"+";flex:none;font-size:1.2em;color:var(--accent)}
+.storefront .buying-faq-questions details[open] summary::after{content:"−"}
+.storefront .buying-faq-questions details p{padding:0 12px 12px;margin:0}
+@media(max-width:760px){.storefront .buying-faq-questions{grid-template-columns:minmax(0,1fr)}}

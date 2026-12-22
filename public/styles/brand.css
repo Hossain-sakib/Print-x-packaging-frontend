@@ -451,18 +451,6 @@ html{scroll-padding-top:84px}
   .header .mobile-header-menu nav a:is(:hover,:focus-visible){background:#fff0f2;color:var(--accent)}
 }
 
-.storefront .original-gallery{padding:clamp(18px,2.8vw,42px) var(--site-side);background:#fff}
-.original-gallery h2{margin:0 0 12px;font-size:clamp(1.45rem,2.5vw,2.35rem);letter-spacing:-.035em}
-.original-gallery-grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;
-}
-.original-gallery-grid button{
-  width:100%;padding:0;overflow:hidden;display:block;aspect-ratio:1.28;
-  border:1px solid var(--line);border-radius:9px;background:#eee;
-}
-.original-gallery-grid img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .2s ease}
-.original-gallery-grid button:is(:hover,:focus-visible) img{transform:scale(1.05)}
-.original-gallery-dialog img{display:block;width:100%;max-height:75dvh;object-fit:contain;border-radius:7px}
 .mobile-dashboard-menu{display:none}
 .staff-area .workspace .section-heading{
   gap:12px;padding:10px 0 14px;border-bottom:1px solid var(--line);margin-bottom:14px;
@@ -476,7 +464,6 @@ html{scroll-padding-top:84px}
 .staff-area .workspace .table th{background:#f5f5f5}
 .staff-area .workspace .table tbody tr:hover{background:#fff3f5}
 @media(max-width:760px){
-  .original-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .mobile-dashboard-menu{display:block;margin-bottom:10px}
   .mobile-dashboard-menu summary{
     display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;

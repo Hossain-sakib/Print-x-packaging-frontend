@@ -1,6 +1,6 @@
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
@@ -342,7 +342,7 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
   return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
 }
-const storefrontHeader=(site,language)=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${mobileNavigation(language)}</header>`;
+const storefrontHeader=(site,language)=>`<header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}</header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,...product})=>({
     ...product,pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},

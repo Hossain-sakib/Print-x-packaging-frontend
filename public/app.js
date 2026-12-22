@@ -2,7 +2,7 @@ import { initializeSelectMenus } from "./select-menu.js?v=1";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=35";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "./catalog-content.js?v=37";
 import { icon } from "./icons.js?v=25";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
 import { footerMarkup } from "./footer.js?v=34";
@@ -65,7 +65,7 @@ function preferenceDialog(){
   dialog.querySelector("[data-essential-only]").onclick=()=>save(false);
 }
 const catalogNavigation=()=>`<a href="/shop">${icon("box")} Products</a><a class="studio-nav" href="/studio">${icon("sliders")} Design Studio</a>`;
-const header=(staff=false)=>`<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":mobileNavigation(language)}</header>`;
+const header=(staff=false)=>`<header class="header"><a class="brand" href="/"><img src="${esc(storefrontLogo||"/brand-logo-128.webp")}"${storefrontLogo?"":' srcset="/brand-logo-128.webp 1x, /brand-logo-256.webp 2x"'} width="480" height="218" alt="Print X Packaging"></a><nav${staff?"":' class="desktop-header-nav"'}>${staff?'<button class="secondary" id="logout">Sign out</button>':catalogNavigation()}</nav>${staff||location.pathname==="/admin"?"":headerTools(language)+mobileNavigation(language)}</header>`;
 async function api(url,data,key){
   const response=await fetch(url,data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json",...(key?{"Idempotency-Key":key}:{})},body:JSON.stringify(data)});
   const contentType=response.headers.get("Content-Type")||"";
@@ -285,21 +285,13 @@ function packagingHighlights(data){
   if(!visible.length)return "";
   return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button btn btn-outline-secondary secondary" href="${productLink(id)}">View product</a></div>${catalogVisual(productImages(data,{id})[0],"","highlight-photo",'loading="lazy" decoding="async"')}</article>`).join("")}</div></section>`;
 }
-function originalPhotoGallery(data){
-  const photos=data.portfolio.filter(post=>!post.generated&&post.description!=="Studio image based on original product photography.")
-    .flatMap(post=>post.images.map((id,index)=>({id,label:post.name,number:index+1})));
-  if(!photos.length)return "";
-  return `<section class="original-gallery" aria-labelledby="original-gallery-title"><h2 id="original-gallery-title">Packaging we’ve made</h2>
-    <div class="original-gallery-grid">${photos.map(({id,label,number})=>`<button type="button" data-gallery-photo="${esc(id)}" data-gallery-label="${esc(label)}" aria-label="${esc(label)} · ${number}">
-      <img src="/api/portfolio-media/${esc(id)}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div></section>`;
-}
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
     <li><strong>Choose your packaging</strong><p>Compare bags, boxes, cartons and printed finishing touches. Open a product to see its photos and options.</p></li>
     <li><strong>Make it yours</strong><p>Set your size, quantity and finishes. In the Shopping Bag Studio, you can preview your artwork and see a live estimate.</p></li>
     <li><strong>Confirm the details</strong><p>Submit your order or send us your brief. We’ll confirm artwork, production and delivery with you.</p></li>
   </ol></section>
-  <section class="buying-faq" id="before-you-order"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div>
+  <section class="buying-faq" id="before-you-order"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div class="buying-faq-questions">
     <details><summary>What should I include in a quote request?</summary><p>Tell us the product type, dimensions, quantity, print colors, preferred finish, and when you need it. Include your artwork if it’s ready.</p></details>
     <details><summary>Which shopping bag papers can be laminated?</summary><p>Swedish and Art Paper support glossy or matte lamination. The Studio shows what’s available for the paper you choose.</p></details>
     <details><summary>Can I order a product without an online price?</summary><p>Yes. Open its product page and send us your specifications and quantity for a quote.</p></details>
@@ -349,15 +341,10 @@ async function catalog(){
       <div class="product-copy">${product.category?`<p class="product-category">${esc(product.category)}</p>`:""}<h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
-  ${home?packagingHighlights(data)+originalPhotoGallery(data)+buyingGuide():""}
+  ${home?packagingHighlights(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button btn btn-primary" data-general>Talk to us</button></section>
   `;
   if(home)mountSlider(slides);
-  for(const button of main.querySelectorAll("[data-gallery-photo]")){
-    button.onclick=()=>popup(button.dataset.galleryLabel,
-      `<img src="/api/portfolio-media/${esc(button.dataset.galleryPhoto)}" alt="${esc(button.dataset.galleryLabel)}">`,
-      "original-gallery-dialog");
-  }
   const search=main.querySelector("#catalog-search");
   const tiles=[...main.querySelectorAll(".product-tile")];
   search.oninput=()=>{
@@ -983,6 +970,22 @@ try{
   const locale=main.querySelector(".footer-bottom .locale-link");
   if(locale)locale.href=languageLink();
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
+  const shellHeader=main.querySelector(".header");
+  const searchToggle=main.querySelector(".header-search-toggle");
+  if(searchToggle){
+    const search=main.querySelector("#header-search");
+    function toggleSearch(open){
+      shellHeader.classList.toggle("search-open",open);
+      searchToggle.setAttribute("aria-expanded",String(open));
+      if(open)search.elements.q.focus();
+    }
+    searchToggle.onclick=()=>toggleSearch(!shellHeader.classList.contains("search-open"));
+    search.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&shellHeader.classList.contains("search-open")){
+        toggleSearch(false);searchToggle.focus();
+      }
+    });
+  }
   const mobileMenu=main.querySelector(".mobile-header-menu");
   mobileMenu?.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&mobileMenu.open){

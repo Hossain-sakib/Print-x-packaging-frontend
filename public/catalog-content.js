@@ -28,11 +28,27 @@ export function productInformation(product,language){
 export function mobileNavigation(language){
   const label=key=>escapeMarkup(translate(key,language));
   return `<details class="mobile-header-menu">
-    <summary>${icon("menu")} ${label("Menu")}</summary>
+    <summary>${icon("menu")} <span>${label("Menu")}</span></summary>
     <nav aria-label="${label("Menu")}">
       <a href="/shop">${icon("box")}${label("Products")}</a>
       <a href="/categories">${icon("box")}${label("Categories")}</a>
       <a href="/studio">${icon("sliders")}${label("Design Studio")}</a>
     </nav>
   </details>`;
+}
+
+
+export function headerTools(language){
+  const label=key=>escapeMarkup(translate(key,language));
+  return `<div class="header-tools">
+    <button class="header-tool header-search-toggle" type="button" aria-label="${label("Search packaging")}" aria-controls="header-search" aria-expanded="false">${icon("search")}</button>
+    <form class="header-search" id="header-search" action="/search" method="get" role="search">
+      <input type="search" name="q" aria-label="${label("Search packaging")}" placeholder="${label("Search packaging")}" required>
+      ${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}
+      <button type="submit" aria-label="${label("Search packaging")}">${icon("search")}</button>
+    </form>
+    <a class="header-tool" href="/account" aria-label="${label("My Account")}" title="${label("My Account")}">${icon("person")}</a>
+    <a class="header-tool" href="/cart" aria-label="${label("Cart")}" title="${label("Cart")}">${icon("cart")}</a>
+    <a class="header-tool" href="/account/wishlist" aria-label="${label("Wishlist")}" title="${label("Wishlist")}">${icon("heart")}</a>
+  </div>`;
 }
