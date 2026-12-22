@@ -252,8 +252,10 @@ html[lang=bn] .storefront .banner-copy h1{font-family:inherit;letter-spacing:nor
 }
 
 .storefront .banner-content figure.banner-media img{object-fit:contain}
-.footer-compact .footer-brand :is(p,a),.footer-compact .footer-bottom{color:#f5f5f5}
-.footer-compact .footer-brand nav a:hover{color:#fff301}
+.footer-compact .footer-brand p,
+.footer-compact .footer-brand nav a,
+.footer-compact .footer-bottom{color:#f5f5f5}
+.footer-compact :is(.footer-brand,.footer-bottom) nav a:is(:hover,:focus-visible){color:var(--logo-yellow)}
 .footer-compact .footer-bottom{border-color:#4c4c4c}
 .information-page{padding:clamp(28px,5vw,74px) var(--site-side)}
 .information-page h1{font-size:clamp(2rem,3.75vw,3.65rem);margin:0 0 12px}
