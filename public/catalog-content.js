@@ -10,7 +10,7 @@ export function catalogVisual(photo,name,classes="",attributes=""){
 }
 
 export function bannerVisual(photo){
-  return photo?`<figure class="banner-media"><img src="${escapeMarkup(photo)}" alt="" fetchpriority="high"></figure>`:"";
+  return photo?`<figure class="banner-media"><img class="banner-image-fill" src="${escapeMarkup(photo)}" alt="" aria-hidden="true" decoding="async"><img class="banner-image-main" src="${escapeMarkup(photo)}" alt="" fetchpriority="high"></figure>`:"";
 }
 
 export function productInformation(product,language){

@@ -2,7 +2,7 @@ import { initializeSelectMenus } from "./select-menu.js?v=1";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=29";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=35";
 import { icon } from "./icons.js?v=25";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
 import { footerMarkup } from "./footer.js?v=34";
@@ -330,7 +330,7 @@ async function catalog(){
     ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo,href:"#products",action:"Browse products"}))
   ];
   main.innerHTML=header()+`
-  ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">Previous</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">Next</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div><form action="/search" method="get"><label class="catalog-search"><span>Find a product</span><span class="catalog-search-input">${icon("search")}<input name="q" type="search" id="catalog-search" placeholder="Search packaging"></span></label>${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}</form></div>
     <div class="catalog-navigation">
@@ -418,10 +418,9 @@ async function productPage(){
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
         <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
         <p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>
-      </div>
+      ${productInformation(product,language)}</div>
     </div>
   </section>`;
-  main.querySelector(".product-page").insertAdjacentHTML("beforeend",productInformation(product,language)+`<aside class="product-notes">${icon("orders")}<div><h2>Getting a quote</h2><p>Have your dimensions, quantity, and preferred finish ready. If you already have artwork, mention it when you contact us.</p></div></aside>`);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
   main.querySelector("[data-wishlist]").onclick=async()=>{
     try{
@@ -553,7 +552,13 @@ async function studio(){
   const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header><div class="studio studio-bag-workbench">
-  <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
+  <div class="panel studio-canvas"><div class="studio-preview-top">
+    <h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2>
+    <div class="studio-scenes" role="group" aria-label="Preview background">
+      <button type="button" class="secondary" data-scene="light" aria-pressed="true">Light</button>
+      <button type="button" class="secondary" data-scene="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
   <details class="viewer-settings"><summary>Rotation and zoom</summary><div class="viewer-settings-body">
     <label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label>
@@ -642,6 +647,7 @@ async function studio(){
   const artwork=new Map(),artworkRequests=new Map(),pendingArtwork=new Set();
   const artworkColorStatus=form.querySelector("#artwork-color-status");
   let manualColors=form.elements.colors.value;
+  const dimensionBadge=main.querySelector(".preview-dimensions");
   const enquiry=document.querySelector("#studio-contact");
   enquiry.onclick=()=>contact({name:"Shopping Bag",details},channels);
   const orderButton=document.querySelector("#place-order");
@@ -702,6 +708,7 @@ async function studio(){
     Object.assign(price,{lamination:form.elements.lamination.value,foil:f.has("foil"),uv:f.has("uv"),autolock:f.has("autolock"),extras:[...f.keys()].filter(k=>k.startsWith("extra:")).map(k=>Number(k.slice(6)))});
     const quoteKey=JSON.stringify(price);
     const dimensions=()=>dimensionNames.map(name=>form.elements[name].value).join(" × ")+" "+unit;
+    dimensionBadge.textContent=dimensionNames.every(name=>form.elements[name].validity.valid)?dimensions():"";
     if(Number.isFinite(price.h)&&Number.isFinite(price.w)&&Number.isFinite(price.f)&&details){
       details=details.replace(/^[^\n]+ \(height × width × fold\)/,dimensions()+" (height × width × fold)");
     }
@@ -832,6 +839,11 @@ async function studio(){
   }
   const preview=bag.closest(".preview"), rotation=document.querySelector("#bag-rotation");
   const angleDisplay=preview.querySelector(".preview-angle"), spin=document.querySelector("#spin-bag");
+  const sceneButtons=main.querySelectorAll("[data-scene]");
+  for(const button of sceneButtons)button.onclick=()=>{
+    preview.dataset.scene=button.dataset.scene;
+    for(const scene of sceneButtons)scene.setAttribute("aria-pressed",String(scene===button));
+  };
   const views=[...document.querySelectorAll("[data-view]")];
   const normalize=degrees=>((degrees%360)+360)%360;
   let drag,angle=-23,frame,lastTime;
