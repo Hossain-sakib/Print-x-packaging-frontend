@@ -68,7 +68,7 @@ async function admin(){
   let data,selectedProductId="";
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
   main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></aside>
-  <section class="workspace"><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
+  <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></details><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
   document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
   const section=document.querySelector("#section");
   const mobile=document.querySelector(".mobile-nav select");
@@ -123,6 +123,9 @@ async function admin(){
   }
   function render(tab){
     active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
+    const menu=main.querySelector(".mobile-dashboard-menu");
+    menu.open=false;
+    menu.querySelector("[data-dashboard-section-name]").textContent=sections.find(([key])=>key===tab)[1];
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
     section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button btn btn-outline-secondary secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
     if(data.rules&&["overview","catalog"].includes(tab)){
@@ -209,7 +212,7 @@ async function admin(){
       }});
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set the base rate under Actions. Tiers replace the base rate at their minimum quantity. Options can add a charge per piece or per order.</p>
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set production costs under Actions. Tiers replace the base cost at their minimum quantity. The shared markup is applied to the resulting total.</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
@@ -340,7 +343,7 @@ async function admin(){
       pricing.innerHTML='<h2>Shopping Bag pricing rules</h2><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
       const groups=pricing.querySelector(".pricing-groups");
       const draft=structuredClone(data.rules);
-      const labels={sheet:"Sheet formula",machines:"Printing machines",papers:"Paper stocks",handles:"Handles",extras:"Extra charges",rates:"Production rates",policy:"Pricing policies"};
+      const labels={sheet:"Sheet formula",machines:"Printing machines",papers:"Paper stocks",handles:"Handles",extras:"Extra charges",artwork:"Artwork color detection",rates:"Production costs and markup",policy:"Pricing policies"};
       const extra={name:"",rate:0,basis:"bag",active:true};
       const choices={basis:["flat","bag","sheet"],machine:["smallest","first","lowest-cost"]};
       const labelFor=key=>key.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,letter=>letter.toUpperCase());

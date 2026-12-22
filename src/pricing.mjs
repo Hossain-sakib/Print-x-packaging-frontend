@@ -12,6 +12,7 @@ export const rules = {
     ["Bangla Coated 200 GSM", 1.4, 100, false], ["Bangla Non Coated 180 GSM", .8, 100, false]
   ].map(([name, rate, pack, lamination]) => ({ name, rate, pack, lamination })),
   handles: [{ name: "Normal", rate: 0 }, { name: "Premium 1", rate: 1.2 }, { name: "Premium 2", rate: 2 }, { name: "Premium 3", rate: 5 }],
+  artwork: { automaticColors: true, colorTolerance: 45, minimumCoverage: 2 },
   extras: [], rates: { foil: 2, uv: 2, autolock: 0, glossy: .0045, matte: .0065, die: 800, cutting: 700, labour: 1200, markup: 30 },
   policy: { rotation: true, machine: "smallest", roundPaper: false, roundRuns: false, printPerColor: false, die: true, platesPerColor: 1, handlesPerBag: 1, printBatch: 1000, cuttingBatch: 1000, labourBatch: 1000 }
 };

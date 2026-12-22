@@ -78,3 +78,57 @@
 @media(max-width:760px){
   .studio-workbench-side:empty{display:none}
 }
+
+.artwork-faces{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  margin:12px 0 8px;padding:4px;border-radius:10px;background:#f2f2f2;
+}
+.artwork-faces button{
+  display:block;min-width:0;min-height:40px;padding:3px 2px;
+  text-align:center;font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.artwork-faces button[aria-pressed=true]{background:#171717;color:#fff;border-color:#171717}
+.artwork-face .fields{margin-top:10px}
+.artwork-face input[type=range]{width:100%;accent-color:var(--accent)}
+.artwork-face [data-art-status]{overflow-wrap:anywhere}
+.design-studio .face img.art{object-fit:contain}
+.studio-sheet{
+  border-radius:18px 18px 0 0;box-shadow:0 -12px 40px #17171722;
+}
+.studio-sheet .form-select,.design-studio .form-select{
+  min-height:44px;border-color:#d8d8d8;background-color:#fff;
+}
+.studio-sheet .form-select:focus,.design-studio .form-select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px #c4193226;
+}
+
+/* Repeating highlights follow the curved rope silhouette. */
+.design-studio .bag .face .handle{
+  width:48%;height:29%;left:26%;top:-21%;
+  padding:6px 6px 0;border:0;border-radius:50% 50% 10% 10%;
+  background:repeating-linear-gradient(132deg,#27211e 0 1px,#625044 1px 2px,#4d3e34 2px 4px,#392f28 4px 5px);
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  filter:drop-shadow(1px 1px 1px #1c15157a);
+  box-shadow:none;transform:translateZ(2px);
+}
+.design-studio .bag:not([data-handle="0"]) .face .handle{padding:8px 8px 0}
+.design-studio .bag :is(.front,.back)::after{
+  content:"";position:absolute;z-index:1;left:0;right:0;top:5%;height:10px;
+  background:
+    radial-gradient(circle at 28% 50%,#261f1b 0 2px,#483b31ad 2.5px,transparent 4px),
+    radial-gradient(circle at 72% 50%,#261f1b 0 2px,#483b31ad 2.5px,transparent 4px);
+  pointer-events:none;
+}
+.design-studio .bag .face.side{
+  background:linear-gradient(100deg,#3023176b 0%,#69462e28 48%,#24161180 49% 51%,#ffffff42 53%,#5c3c282e 100%),var(--paper);
+}
+.design-studio .preview .bag-shadow{
+  left:32%;width:36%;height:8%;bottom:18%;filter:blur(12px);
+  background:radial-gradient(ellipse,#19191966 0%,#1919191f 60%,transparent 76%);
+}
+
+.custom-order-dialog form{display:grid;gap:11px}
+.custom-order-dialog label{display:grid;gap:4px}
+.custom-order-dialog .actions{margin-top:8px;gap:8px}
+.custom-order-dialog .status{margin:0}
+.custom-order-dialog .status:empty{display:none}

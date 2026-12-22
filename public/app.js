@@ -1,3 +1,4 @@
+import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation } from "./catalog-content.js?v=29";
@@ -283,6 +284,14 @@ function packagingHighlights(data){
   if(!visible.length)return "";
   return `<section class="packaging-highlights"><div class="guide-heading"><h2>Packaging for the way you sell</h2><p>Start with what you’re packing and how it will reach your customer.</p></div><div class="highlight-grid">${visible.map(([id,title,copy,glyph])=>`<article><div class="highlight-content">${icon(glyph)}<h3>${title}</h3><p>${copy}</p><a class="button btn btn-outline-secondary secondary" href="${productLink(id)}">View product</a></div>${catalogVisual(productImages(data,{id})[0],"","highlight-photo",'loading="lazy" decoding="async"')}</article>`).join("")}</div></section>`;
 }
+function originalPhotoGallery(data){
+  const photos=data.portfolio.filter(post=>!post.generated&&post.description!=="Studio image based on original product photography.")
+    .flatMap(post=>post.images.map((id,index)=>({id,label:post.name,number:index+1})));
+  if(!photos.length)return "";
+  return `<section class="original-gallery" aria-labelledby="original-gallery-title"><h2 id="original-gallery-title">Packaging we’ve made</h2>
+    <div class="original-gallery-grid">${photos.map(({id,label,number})=>`<button type="button" data-gallery-photo="${esc(id)}" data-gallery-label="${esc(label)}" aria-label="${esc(label)} · ${number}">
+      <img src="/api/portfolio-media/${esc(id)}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div></section>`;
+}
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
     <li><strong>Choose your packaging</strong><p>Compare bags, boxes, cartons and printed finishing touches. Open a product to see its photos and options.</p></li>
@@ -337,10 +346,15 @@ async function catalog(){
       <div class="product-copy">${product.category?`<p class="product-category">${esc(product.category)}</p>`:""}<h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
-  ${home?packagingHighlights(data)+buyingGuide():""}
+  ${home?packagingHighlights(data)+originalPhotoGallery(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button btn btn-primary" data-general>Talk to us</button></section>
   `;
   if(home)mountSlider(slides);
+  for(const button of main.querySelectorAll("[data-gallery-photo]")){
+    button.onclick=()=>popup(button.dataset.galleryLabel,
+      `<img src="/api/portfolio-media/${esc(button.dataset.galleryPhoto)}" alt="${esc(button.dataset.galleryLabel)}">`,
+      "original-gallery-dialog");
+  }
   const search=main.querySelector("#catalog-search");
   const tiles=[...main.querySelectorAll(".product-tile")];
   search.oninput=()=>{
@@ -474,7 +488,7 @@ async function mountProductConfig(form,product,channels){
   update();
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
-  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cart")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`);
+  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cart")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`,"custom-order-dialog");
   let key,payload;
   dialogue.querySelector("[data-cart-add]").onclick=()=>{
     try{
@@ -532,9 +546,10 @@ async function studio(){
     await mountProductConfig(document.querySelector("#product-config"),product,channels);
     return;
   }
+  const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header><div class="studio studio-bag-workbench">
-  <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" alt="" hidden></div><div class="face side"></div><div class="face side left"></div></div></div>
+  <div class="panel studio-canvas"><h2 class="studio-preview-heading">${icon("orbit")} Live preview</h2><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Side</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
   <details class="viewer-settings"><summary>Rotation and zoom</summary><div class="viewer-settings-body">
     <label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="359" value="337"></label>
@@ -553,19 +568,30 @@ async function studio(){
   <div class="fields">
   ${[["h","Height",10],["w","Width",8],["f","Fold",3]].map(([key,label,value])=>`<label><span>${label} (<span data-unit>in</span>)</span><input type="number" name="${key}" required min=".01" max="100" step="any" value="${value}"></label>`).join("")}
   <label>Bag quantity<input type="number" name="quantity" required min="1" max="1000000" step="1" value="1000"></label>
-  <label>Print colors<input type="number" name="colors" required min="0" max="32" step="1" value="2"></label>
+  <label>Print colors<input type="number" name="colors" required min="0" max="32" step="1" value="2" aria-describedby="artwork-color-status"></label>
   </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></section>
-  <section class="studio-group"><h3>Paper and finish</h3><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Handle",options.handles)}
+  <section class="studio-group"><h3>Paper and finish</h3><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Rope handle",options.handles)}
   <label>Lamination<select class="form-select" name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
   ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label class="finish-option"><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
   </div></section><section class="studio-group"><h3>Artwork and preview</h3><div class="fields">  <label>Preview color<input type="color" name="color" value="#d9aa80"></label>
   <div class="paper-swatches" role="group" aria-label="Preview color">${[["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]].map(([color,name])=>`<button type="button" data-color="${color}" aria-pressed="${color==="#d9aa80"}"><span aria-hidden="true" style="--swatch:${color}"></span>${name}</button>`).join("")}</div>
-  <label>Artwork size<input name="art" type="range" min="15" max="95" value="60"></label>
-  <label>Horizontal position<input name="artX" type="range" min="-20" max="20" value="0"></label>
-  <label>Vertical position<input name="artY" type="range" min="-20" max="20" value="0"></label>
-  <label>Artwork side<select class="form-select" name="side"><option value="front">Front</option><option value="back">Back</option><option value="both">Both</option></select></label>
-  <label class="studio-art-upload">Upload artwork<input type="file" name="artwork" accept="image/jpeg,image/png,image/webp"></label>
-  </div><button id="remove-artwork" type="button" class="secondary" hidden>Remove artwork</button><p class="hint">Artwork stays in this browser preview.</p><p class="status" id="art-status" role="status"></p></section></form></section></div></div></section>
+  </div>
+  <div class="artwork-faces" role="group" aria-label="Artwork face">
+    ${artworkFaces.map(([key,label])=>`<button type="button" class="secondary" data-art-face="${key}" aria-pressed="${key==="front"}">${label}</button>`).join("")}
+  </div>
+  ${artworkFaces.map(([key,label])=>`<section class="artwork-face" data-art-panel="${key}" ${key==="front"?"":"hidden"}>
+    <label class="studio-art-upload">${label} artwork<input type="file" data-art-file accept="image/jpeg,image/png,image/webp"></label>
+    <div class="fields">
+      <label>Artwork size<input name="art-${key}" type="range" min="15" max="95" value="60"></label>
+      <label>Horizontal position<input name="artX-${key}" type="range" min="-20" max="20" value="0"></label>
+      <label>Vertical position<input name="artY-${key}" type="range" min="-20" max="20" value="0"></label>
+    </div>
+    <button type="button" class="secondary" data-remove-art hidden>Remove artwork</button>
+    <p class="status" role="status" data-art-status></p>
+  </section>`).join("")}
+  <p class="hint">Artwork stays in this browser preview.</p>
+  <p class="status" role="status" id="artwork-color-status"></p>
+  </section></form></section></div></div></section>
   <div class="mobile-studio-bar"><div><span>Estimated total</span><strong id="mobile-quote">Calculating…</strong></div><button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} Customize</button></div>
   <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">Customize your bag</h2><button type="button" id="close-studio-controls" class="secondary" aria-label="Close customization">✕</button></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>Estimated total</span><strong id="sheet-quote">Calculating…</strong></div><button type="button" id="done-studio-controls">Back to preview</button></div></dialog>`;
   bindPicker();
@@ -608,7 +634,10 @@ async function studio(){
   document.querySelector("#close-studio-controls").onclick=()=>sheet.close();
   document.querySelector("#done-studio-controls").onclick=()=>sheet.close();
 
-  let timer, sequence=0, imageUrl, details, orderDesign, orderTotal, currentQuoteKey;
+  let timer, sequence=0, details, orderDesign, orderTotal, currentQuoteKey;
+  const artwork=new Map(),artworkRequests=new Map(),pendingArtwork=new Set();
+  const artworkColorStatus=form.querySelector("#artwork-color-status");
+  let manualColors=form.elements.colors.value;
   const enquiry=document.querySelector("#studio-contact");
   enquiry.onclick=()=>contact({name:"Shopping Bag",details},channels);
   const orderButton=document.querySelector("#place-order");
@@ -656,11 +685,12 @@ async function studio(){
     bag.style.setProperty("--paper",value.color);
     bag.dataset.handle=String(price.handle);
     for(const button of swatches)button.setAttribute("aria-pressed",String(button.dataset.color===value.color));
-    bag.style.setProperty("--art",value.art);
-    bag.style.setProperty("--art-x",value.artX+"%");
-    bag.style.setProperty("--art-y",value.artY+"%");
-
-    document.querySelectorAll(".art").forEach(img=>img.hidden=!imageUrl || (value.side!=="both"&&!img.parentElement.classList.contains(value.side)));
+    for(const [key] of artworkFaces){
+      const image=bag.querySelector(`[data-art-preview="${key}"]`);
+      image.style.setProperty("--art",value[`art-${key}`]);
+      image.style.setProperty("--art-x",`${value[`artX-${key}`]}%`);
+      image.style.setProperty("--art-y",`${value[`artY-${key}`]}%`);
+    }
     form.elements.lamination.disabled=!options.papers[price.paper]?.lamination;
     if(form.elements.lamination.disabled)form.elements.lamination.value="none";
     laminationHelp.hidden=!form.elements.lamination.disabled;
@@ -701,7 +731,7 @@ async function studio(){
         ].join("\n");
         orderDesign=price;orderTotal=Math.round(result.total*100);
         showMobileQuote(bdt(result.total));
-        enquiry.disabled=false;orderButton.disabled=false;
+        enquiry.disabled=false;orderButton.disabled=pendingArtwork.size>0;
         quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} ${language==="bn"?"ব্যাগ":"bags"} · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} ${language==="bn"?"হাতল":"handle"}</p>`;
         localize(quote);
       }catch(error){
@@ -717,42 +747,85 @@ async function studio(){
   }
   form.addEventListener("input",event=>{
     const {name,valueAsNumber}=event.target;
-    if(name==="rotation"||name==="measurement")return;
+    if(name==="rotation"||name==="measurement"||event.target.type==="file")return;
+    if(name==="colors"){
+      manualColors=form.elements.colors.value;
+      if(artwork.size)message(artworkColorStatus,"Using your print color count.");
+    }
     if(dimensionNames.includes(name))inches[name]=valueAsNumber/scaleFor(unit);
     update();saveOptions();
   });
   form.addEventListener("submit",event=>event.preventDefault());
-  const artworkImages=[...bag.querySelectorAll(".art")];
-  const removeArtwork=document.querySelector("#remove-artwork");
-  let artworkRequest=0;
-  removeArtwork.onclick=()=>{
-    artworkRequest++;
-    URL.revokeObjectURL(imageUrl);
-    imageUrl=undefined;
-    form.elements.artwork.value="";
-    for(const img of artworkImages)img.removeAttribute("src");
-    removeArtwork.hidden=true;
-    message(document.querySelector("#art-status"),"Artwork removed.");
+  function updateArtworkColors(){
+    if(options.artwork?.automaticColors){
+      const count=estimateInkColors([...artwork.values()].map(item=>item.histogram),options.artwork);
+      form.elements.colors.value=artwork.size?String(count):manualColors;
+      message(artworkColorStatus,artwork.size?`Estimated print colors: ${count}. Adjust Print colors if you know the ink count.`:"");
+    }
+    currentQuoteKey=undefined;
     update();
-  };
-  form.elements.artwork.addEventListener("change",async()=>{
-    const file=form.elements.artwork.files[0], status=document.querySelector("#art-status");
-    if(!file)return;
-    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>10e6){message(status,"Choose PNG, JPG or WebP up to 10 MB.",true);return;}
-    const request=++artworkRequest;
-    const next=URL.createObjectURL(file), decoded=new Image();decoded.src=next;
-    try{
-      await decoded.decode();
-      if(decoded.naturalWidth>4096||decoded.naturalHeight>4096)throw Error();
-      if(request!==artworkRequest){URL.revokeObjectURL(next);return;}
-      if(imageUrl)URL.revokeObjectURL(imageUrl);
-      imageUrl=next;
-      for(const img of artworkImages)img.src=next;
-      removeArtwork.hidden=false;
-      message(status,file.name);
-      update();
-    }catch{URL.revokeObjectURL(next);if(request===artworkRequest)message(status,"Use a readable image up to 4096 × 4096 pixels.",true);}
-  });
+  }
+  for(const [key,,angle] of artworkFaces){
+    const panel=form.querySelector(`[data-art-panel="${key}"]`);
+    const button=form.querySelector(`[data-art-face="${key}"]`);
+    const input=panel.querySelector("[data-art-file]"),remove=panel.querySelector("[data-remove-art]");
+    const status=panel.querySelector("[data-art-status]"),image=bag.querySelector(`[data-art-preview="${key}"]`);
+    button.onclick=()=>{
+      for(const tab of form.querySelectorAll("[data-art-face]"))tab.setAttribute("aria-pressed",String(tab===button));
+      for(const section of form.querySelectorAll("[data-art-panel]"))section.hidden=section!==panel;
+      stopSpin();face(angle);
+    };
+    remove.onclick=()=>{
+      artworkRequests.delete(key);
+      pendingArtwork.delete(key);
+      if(artwork.has(key))URL.revokeObjectURL(artwork.get(key).url);
+      artwork.delete(key);
+      input.value="";
+      image.hidden=true;
+      image.removeAttribute("src");
+      remove.hidden=true;
+      message(status,"Artwork removed.");
+      updateArtworkColors();
+    };
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if(!file)return;
+      if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>10e6){
+        input.value="";
+        message(status,"Choose PNG, JPG or WebP up to 10 MB.",true);
+        return;
+      }
+      const request=Symbol(key);
+      artworkRequests.set(key,request);
+      pendingArtwork.add(key);
+      orderButton.disabled=true;
+      const url=URL.createObjectURL(file),decoded=new Image();
+      decoded.src=url;
+      try{
+        await decoded.decode();
+        if(decoded.naturalWidth>4096||decoded.naturalHeight>4096)throw Error();
+        if(artworkRequests.get(key)!==request){URL.revokeObjectURL(url);return;}
+        const histogram=options.artwork?.automaticColors?sampleArtwork(decoded):new Map();
+        if(artwork.has(key))URL.revokeObjectURL(artwork.get(key).url);
+        artwork.set(key,{url,histogram});
+        image.src=url;
+        image.hidden=false;
+        remove.hidden=false;
+        message(status,file.name);
+      }catch{
+        URL.revokeObjectURL(url);
+        if(artworkRequests.get(key)===request){
+          input.value="";
+          message(status,"Use a readable image up to 4096 × 4096 pixels.",true);
+        }
+      }finally{
+        if(artworkRequests.get(key)===request){
+          pendingArtwork.delete(key);
+          updateArtworkColors();
+        }
+      }
+    };
+  }
   const preview=bag.closest(".preview"), rotation=document.querySelector("#bag-rotation");
   const angleDisplay=preview.querySelector(".preview-angle"), spin=document.querySelector("#spin-bag");
   const views=[...document.querySelectorAll("[data-view]")];
@@ -844,6 +917,7 @@ async function studio(){
     if(initial.paperName)form.elements.paper.value=String(Math.max(0,savedPaper));
     if(initial.handleName)form.elements.handle.value=String(Math.max(0,savedHandle));
     for(const name of dimensionNames)inches[name]=form.elements[name].valueAsNumber/scaleFor(unit);
+    manualColors=form.elements.colors.value;
     autosave=saving;
     update();
     message(draftStatus,"Draft restored");
@@ -853,7 +927,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=25");
+    const {openAdmin}=await import("./admin.js?v=32");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

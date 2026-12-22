@@ -30,7 +30,7 @@ export function validateProductRules(input){
   return {tiers:cleanTiers,groups:cleanGroups};
 }
 
-export function configuredEstimate(product,design){
+export function configuredEstimate(product,design,markup=30){
   const rule=product.pricing;
   if(!rule?.enabled)throw Error("Online pricing is unavailable for this product.");
   const {quantity}=design;
@@ -48,6 +48,7 @@ export function configuredEstimate(product,design){
     subtotal+=choice.extra*(choice.basis==="unit"?quantity:1);
     selected.push({group:group.name,option:choice.name});
   }
+  subtotal=Math.round(subtotal*(1+markup/100));
   if(!integer(subtotal))throw Error("Contact us for high-value orders.");
   return {total:subtotal/100,perUnit:Math.round(subtotal/quantity)/100,selected};
 }

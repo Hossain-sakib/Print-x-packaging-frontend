@@ -259,9 +259,21 @@ transaction(()=>{
     if(!product)continue;
     const media=randomUUID();
     insertMedia.run(media,"image/jpeg",readFileSync(new URL(`./catalog-photos/${file}`,import.meta.url)));
-    data.portfolio.unshift({id:randomUUID(),name,description:"Studio image based on original product photography.",product:product.id,published:true,images:[media]});
+    data.portfolio.unshift({id:randomUUID(),name,description:"Studio image based on original product photography.",generated:true,product:product.id,published:true,images:[media]});
   }
   data.studioPhotographyV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.artworkPricingV1)return;
+  data.rules.artwork={...rules.artwork,...data.rules.artwork};
+  for(const gallery of data.portfolio||[])if(gallery.description==="Studio image based on original product photography.")gallery.generated=true;
+  data.rules.rates.markup=30;
+  const bag=data.products.find(product=>product.id==="shopping-bag");
+  if(bag?.handles?.startsWith("Standard handles"))bag.handles=bag.handles.replace("Standard handles","Standard rope handles");
+  if(bag?.handlesBn?.startsWith("সাধারণ হাতল"))bag.handlesBn=bag.handlesBn.replace("সাধারণ হাতল","সাধারণ দড়ির হাতল");
+  data.artworkPricingV1=true;
   write(data);
 });
 function validateRules(value, template = rules) {
@@ -275,6 +287,8 @@ function validateRules(value, template = rules) {
     for (const [field, example] of Object.entries(template)) {
       validateRules(value[field],example);
       if (["printBatch","cuttingBatch","labourBatch","pack"].includes(field) && value[field] <= 0) throw Error("Batch size must be greater than zero.");
+      if (field === "colorTolerance" && (value[field] < 16 || value[field] > 128)) throw Error("Set color tolerance from 16 to 128.");
+      if (field === "minimumCoverage" && (value[field] < .1 || value[field] > 20)) throw Error("Set minimum color coverage from 0.1% to 20%.");
       if (field === "basis" && !["flat","bag","sheet"].includes(value[field])) throw Error("Choose a valid fee basis.");
       if (field === "machine" && !["smallest","first","lowest-cost"].includes(value[field])) throw Error("Choose a valid machine selection.");
     }
@@ -290,10 +304,11 @@ function userFor(req) {
 }
 function productEstimate(product, design, config) {
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
-  return configuredEstimate(product,design);
+  return configuredEstimate(product,design,config.rates.markup);
 }
 const attempts = new Map();
 const orderAttempts = new Map();
+function publicEstimate({total,perBag,perUnit}){return {total,...(perBag===undefined?{perUnit}:{perBag})};}
 function allowOrderAttempt(ip,now=Date.now()) {
   if(orderAttempts.size>=10000){
     for(const [address,record] of orderAttempts)if(record.until<=now)orderAttempts.delete(address);
@@ -329,8 +344,11 @@ function storefrontSettings(data) {
 }
 const storefrontHeader=(site,language,path)=>`<aside class="customer-bar"><a class="locale-link" href="${htmlText(path)}?lang=${language==="bn"?"en":"bn"}" lang="${language==="bn"?"en":"bn"}">${language==="bn"?"English":"বাংলা"}</a></aside><header class="header"><a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${mobileNavigation(language)}</header>`;
 function catalogPayload(data) {
-  return {products:storefrontProducts(data),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
-    options:{papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
+  return {products:storefrontProducts(data).map(({pricing,customization,...product})=>({
+    ...product,pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
+    customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
+  })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
+    options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }
 function publicCatalogMarkup(path,data,product,language) {
@@ -359,7 +377,7 @@ const server = createServer(async (req,res) => {
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors)\.js$/);
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
       const catalogRoute=path==="/"||path==="/shop"||path==="/categories"||path==="/catalog"||path==="/search"||productRoute;
       const appRoute=["/admin","/studio","/account","/cart","/checkout","/order-confirmation","/payment-result","/order-tracking","/login","/register","/verify-email","/forgot-password","/reset-password"].includes(path)||/^\/account\/(profile|addresses|orders|designs|wishlist|quotations|invoices|requests)(\/[a-f0-9-]{36})?$/.test(path);
@@ -491,12 +509,12 @@ const server = createServer(async (req,res) => {
     if(path.startsWith("/api/customer/"))return await handleCustomer(req,res,path);
     if (path === "/api/health") return send(res,{status:"ok"});
     if (path === "/api/catalog" && method === "GET") return send(res,catalogPayload(read()));
-    if (path === "/api/estimate" && method === "POST") return send(res,calc(await body(req),read().rules));
+    if (path === "/api/estimate" && method === "POST") return send(res,publicEstimate(calc(await body(req),read().rules)));
     if (path === "/api/product-estimate" && method === "POST") {
       const input=await body(req), data=read();
       const product=data.products.find(item=>item.visible!==false && item.id===input.product);
       if(!product)throw Error("Choose a product.");
-      return send(res,productEstimate(product,input,data.rules));
+      return send(res,publicEstimate(productEstimate(product,input,data.rules)));
     }
     if (path === "/api/design-orders" && method === "POST") {
       if(!allowOrderAttempt(req.socket.remoteAddress))return send(res,{error:"Too many attempts. Try again in a minute."},429);
