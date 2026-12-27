@@ -2,6 +2,7 @@ import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
+import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
 import { footerMarkup } from "../public/footer.js";
@@ -262,6 +263,18 @@ transaction(()=>{
     data.portfolio.unshift({id:randomUUID(),name,description:"Studio image based on original product photography.",generated:true,product:product.id,published:true,images:[media]});
   }
   data.studioPhotographyV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.catalogSpecificationsV1)return;
+  for(const product of data.products){
+    if(!Object.hasOwn(catalogSpecifications,product.id))continue;
+    for(const [field,value] of Object.entries(catalogSpecifications[product.id])){
+      if(product[field]===undefined)product[field]=value;
+    }
+  }
+  data.catalogSpecificationsV1=true;
   write(data);
 });
 transaction(()=>{
