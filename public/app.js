@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=40";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=41";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=31";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=32";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -1133,13 +1133,30 @@ try{
   const locale=main.querySelector(".footer-bottom .locale-link");
   if(locale)locale.href=languageLink();
   for(const button of main.querySelectorAll("[data-cookie-preferences]"))button.addEventListener("click",preferenceDialog);
-  const mobileMenu=main.querySelector(".mobile-header-menu");
-  mobileMenu?.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&mobileMenu.open){
-      mobileMenu.open=false;
-      mobileMenu.querySelector("summary").focus();
+  const mobileMenu=main.querySelector(".mobile-menu-dialog");
+  if(mobileMenu){
+    const trigger=main.querySelector(".mobile-menu-toggle");
+    const phone=matchMedia("(max-width: 760px)");
+    trigger.onclick=()=>{
+      if(mobileMenu.open)return;
+      mobileMenu.showModal();
+      trigger.setAttribute("aria-expanded","true");
+    };
+    mobileMenu.querySelector(".mobile-menu-close").onclick=()=>mobileMenu.close();
+    mobileMenu.addEventListener("keydown",event=>{
+      if(event.key!=="Escape"||event.defaultPrevented)return;
+      event.preventDefault();
+      mobileMenu.close();
+    });
+    for(const link of mobileMenu.querySelectorAll("nav a")){
+      if(new URL(link.href).pathname===location.pathname)link.setAttribute("aria-current","page");
     }
-  });
+    mobileMenu.addEventListener("close",()=>{
+      trigger.setAttribute("aria-expanded","false");
+      if(phone.matches)trigger.focus();
+    });
+    phone.addEventListener("change",()=>{if(!phone.matches&&mobileMenu.open)mobileMenu.close();});
+  }
   installSearchSuggestions();
   initializeSelectMenus(document.body);
   const loading=document.querySelector("#loading-pack");

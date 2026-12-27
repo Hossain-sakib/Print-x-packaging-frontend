@@ -33,23 +33,26 @@ export function productInformation(product,language){
 
 export function mobileNavigation(language){
   const label=key=>escapeMarkup(translate(key,language));
-  return `<details class="mobile-header-menu">
-    <summary>${icon("menu")}${icon("close")}<span>${label("Menu")}</span></summary>
-    <nav aria-label="${label("Menu")}">
-      <a href="/shop">${icon("box")}${label("Products")}</a>
-      <a href="/studio">${icon("sliders")}${label("Design Studio")}</a>
-      <div class="mobile-menu-tools">
-        <form action="/search" method="get" role="search">
-          <label>${label("Search packaging")}<input type="search" name="q" required></label>
+  return `<div class="mobile-header-menu">
+    <button type="button" class="mobile-menu-toggle" aria-label="${label("Menu")}" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-menu-dialog">${icon("menu")}</button>
+    <dialog class="mobile-menu-dialog" id="mobile-menu-dialog" aria-label="${label("Menu")}">
+      <div class="mobile-menu-top">
+        <form class="mobile-menu-search" action="/search" method="get" role="search">
+          <input type="search" name="q" aria-label="${label("Search packaging")}" placeholder="${label("Search packaging")}" required>
           ${language==="bn"?'<input type="hidden" name="lang" value="bn">':""}
           <button type="submit" aria-label="${label("Search packaging")}">${icon("search")}</button>
         </form>
+        <button type="button" class="mobile-menu-close" aria-label="${label("Close menu")}" autofocus>${icon("close")}</button>
+      </div>
+      <nav aria-label="${label("Menu")}">
+        <a href="/shop">${icon("box")}${label("Products")}</a>
+        <a href="/studio">${icon("sliders")}${label("Design Studio")}</a>
         <a href="/account">${icon("person")}${label("My Account")}</a>
         <a href="/cart">${icon("cart")}${label("Cart")}</a>
         <a href="/account/wishlist">${icon("heart")}${label("Wishlist")}</a>
-      </div>
-    </nav>
-  </details>`;
+      </nav>
+    </dialog>
+  </div>`;
 }
 
 
