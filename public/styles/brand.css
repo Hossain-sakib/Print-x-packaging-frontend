@@ -64,7 +64,6 @@ html[lang=bn] .storefront .banner-copy h1{font-size:clamp(1.7rem,3vw,2.8rem);lin
  .storefront .banner-content.slide-with-photo{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,.9fr)}
  .storefront .banner-slider.has-banner-photos .banner-content{height:clamp(460px,105vw,515px)}
  .storefront .banner-slider.has-banner-photos .banner-copy{padding-bottom:16px}
- .storefront .banner-slider.has-banner-photos .banner-media{padding-bottom:44px}
  .storefront .banner-slider.has-banner-photos .banner-content:not(.slide-with-photo) .banner-copy{padding-bottom:58px}
  .storefront .banner-controls{left:calc(var(--site-side) + 15px)}
 }

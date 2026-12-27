@@ -1,3 +1,4 @@
+import { uploadedAlbums, uploadedProducts, photoPreviewColors } from "./uploaded-catalog.mjs";
 import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
@@ -352,6 +353,59 @@ transaction(()=>{
   data.receiptPocketV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.uploadedCatalogPhotosV1)return;
+  for(const preset of uploadedProducts){
+    if(!data.products.some(product=>product.id===preset.id))data.products.push(structuredClone(preset));
+  }
+  for(const product of data.products){
+    if(!Object.hasOwn(photoPreviewColors,product.id))continue;
+    for(const variant of product.packaging?.variants||[]){
+      const colors=photoPreviewColors[product.id];
+      if(Object.hasOwn(colors,variant.id))variant.previewColor??=colors[variant.id];
+    }
+    if(product.id==="panjabi-box"&&product.packaging){
+      const variants=product.packaging.variants;
+      const photoStyle=variants.findIndex(item=>item.id==="swedish-two-part");
+      if(photoStyle>0)variants.unshift(...variants.splice(photoStyle,1));
+    }
+  }
+  const insert=db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)");
+  const albums=[];
+  for(const [product,name,folder,count,cover] of uploadedAlbums){
+    if(!data.products.some(item=>item.id===product))continue;
+    const photos=Array.from({length:count},(_,index)=>index+1);
+    photos.splice(cover-1,1);
+    photos.unshift(cover);
+    for(let start=0;start<photos.length;start+=4){
+      const images=photos.slice(start,start+4).map(number=>{
+        const id=randomUUID();
+        const asset=new URL(`./catalog-photos/uploads/${folder}/${String(number).padStart(2,"0")}.webp`,import.meta.url);
+        insert.run(id,"image/webp",readFileSync(asset));
+        return id;
+      });
+      albums.push({
+        id:randomUUID(),name:start?`${name} photos ${start+1}–${start+images.length}`:`${name} photos`,
+        description:"",product,published:true,images
+      });
+    }
+  }
+  data.portfolio=[...albums,...(data.portfolio||[])];
+  const legacyOriginal="e8dd58b63738801ae3f41ab29e4eb6a015f2d12110482400fb9d2d2d72b219e6";
+  const current=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  const replace=db.prepare("UPDATE portfolio_media SET body=? WHERE id=?");
+  for(const gallery of data.portfolio.filter(item=>item.product==="hijab-borkha-abaya-box")){
+    for(const id of gallery.images){
+      const original=current.get(id)?.body;
+      if(original&&createHash("sha256").update(original).digest("hex")===legacyOriginal){
+        replace.run(readFileSync(new URL("./catalog-photos/hijab-borkha-abaya-box.jpg",import.meta.url)),id);
+      }
+    }
+  }
+  data.uploadedCatalogPhotosV1=true;
+  write(data);
+});
 function productEstimate(product, design, config) {
   if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
@@ -387,19 +441,34 @@ function productPhoto(data,product) {
   const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
   return gallery?`/api/portfolio-media/${gallery.images[0]}`:"";
 }
+const studioBannerPhotos={
+  "shopping-bag":"/banner-shopping-bag.webp",
+  "panjabi-box":"/banner-panjabi-box.webp",
+  "attor-perfume-combo":"/banner-perfume-box.webp"
+};
+transaction(()=>{
+  const data=read();
+  if(data.studioBannersV1)return;
+  data.previousHeroVersion=db.prepare("SELECT version FROM brand_assets WHERE kind='hero'").get()?.version??null;
+  data.site={...data.site,heroProduct:"shopping-bag",showBuiltInSlides:true};
+  data.studioBannersV1=true;
+  write(data);
+});
 function storefrontSettings(data) {
   const site={...siteDefaults,...data.site};
-  const products=storefrontProducts(data);
-  const featured=products.find(product=>product.id===site.heroProduct)||products.find(product=>product.category==="Perfume Packaging");
-  const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all().map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
-  return {...site,logo:assets.logo||"",heroImage:assets.hero||(featured?productPhoto(data,featured):""),hasCustomHero:!!assets.hero};
+  const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all()
+    .filter(({kind,version})=>kind!=="hero"||version!==data.previousHeroVersion)
+    .map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
+  const heroImage=assets.hero||(Object.hasOwn(studioBannerPhotos,site.heroProduct)?
+    studioBannerPhotos[site.heroProduct]:studioBannerPhotos["shopping-bag"]);
+  return {...site,logo:assets.logo||"",heroImage,hasCustomHero:!!assets.hero,bannerPhotos:studioBannerPhotos};
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
     ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
-  })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
+  })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }

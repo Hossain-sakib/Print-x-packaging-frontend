@@ -54,7 +54,7 @@ function previewControls(viewer,render){
   const canvas=viewer.querySelector("canvas"),angle=viewer.querySelector("[data-box-angle]"),zoom=viewer.querySelector("[data-box-zoom]");
   const angles=[...viewer.querySelectorAll("[data-model-angle]")];
   const spin=viewer.querySelector("[data-model-spin]");
-  let frame,last,pitch=.42;
+  let frame,last,pitch=.55;
   const refresh=()=>{
     for(const button of angles)button.setAttribute("aria-pressed",String(button.dataset.modelAngle===angle.value));
     render(canvas,Number(angle.value),Number(zoom.value)/100,pitch);
@@ -68,7 +68,7 @@ function previewControls(viewer,render){
   function face(value){stop();angle.value=value;refresh();}
   angle.oninput=()=>face(angle.value);
   zoom.oninput=refresh;
-  viewer.querySelector("[data-model-reset]").onclick=()=>{zoom.value=100;pitch=.42;face(337);};
+  viewer.querySelector("[data-model-reset]").onclick=()=>{zoom.value=100;pitch=.55;face(337);};
   for(const button of angles)button.onclick=()=>face(button.dataset.modelAngle);
   spin.onclick=()=>{
     if(frame!==undefined){stop();return;}
@@ -175,8 +175,9 @@ function modelParts(variant,dimensions,paper,open,body){
   const [l,w,h]=[length*scale,width*scale,height*scale];
   const thickness=Math.min(.035,h*.16,w*.1,l*.1);
   const [base,baseTop,inner]=materials[paper]||materials.swedish;
-  const outer=body||base;
-  const top=body||baseTop;
+  const sample=body||variant.previewColor;
+  const outer=sample||base;
+  const top=sample||baseTop;
   const parts=[];
   const add=(position,size,color=outer,transform)=>parts.push({position,size,color,transform});
   const tray=(x,y,z,a,b,c,window=false)=>{
@@ -214,14 +215,18 @@ function modelParts(variant,dimensions,paper,open,body){
   }
   function insert(z,baseHeight){
     if(!variant.cavities||!open)return;
-    const length=l-thickness*2,width=w-thickness*2,cell=length/variant.cavities;
-    const insertY=baseHeight*.79,depth=width*.55,rail=(width-depth)/2;
-    const foam="#81716e";
-    for(const side of [-1,1])add([0,insertY,z+side*(width-rail)/2],[length,thickness,rail],foam);
+    const length=l-thickness*2,width=w-thickness*2;
+    const columns=variant.insertColumns||variant.cavities,rows=Math.ceil(variant.cavities/columns);
+    const cell=length/columns,depth=width/rows,insertY=baseHeight*.79;
+    const foam=variant.insertColumns?"#e5dccf":"#81716e";
     for(let i=0;i<variant.cavities;i++){
-      const x=-length/2+(i+.5)*cell;
-      add([x,insertY-thickness,z],[cell*.7,thickness*.4,depth],"#3a3031");
-      for(const side of [-1,1])add([x+side*cell*.425,insertY,z],[cell*.15,thickness,depth],foam);
+      const x=-length/2+(i%columns+.5)*cell;
+      const y=z-width/2+(Math.floor(i/columns)+.5)*depth;
+      add([x,insertY-thickness,y],[cell*.72,thickness*.4,depth*.72],variant.insertColumns?"#bdb1a2":"#3a3031");
+      for(const side of [-1,1]){
+        add([x+side*cell*.43,insertY,y],[cell*.14,thickness,depth],foam);
+        add([x,insertY,y+side*depth*.43],[cell*.72,thickness,depth*.14],foam);
+      }
     }
   }
   if(variant.style==="drawer"){
@@ -239,7 +244,10 @@ function modelParts(variant,dimensions,paper,open,body){
   tray(0,0,0,l,w,baseH,variant.style==="window");
   insert(0,baseH);
   if(variant.style==="two-part"){
-    lid(open?l*.36:0,open?baseH*.83:baseH-h*.09,open?-w*.58:0,l*1.025,w*1.025,h*.28);
+    if(open){
+      for(const part of parts)part.position[0]+=l*.55;
+      lid(-l*.55,0,-w*.09,l*1.025,w*1.025,h*.28);
+    }else lid(0,baseH-h*.09,0,l*1.025,w*1.025,h*.28);
   }else{
     const pivot=-w/2, opening=open&&["hinged","magnetic"].includes(variant.style)?1.68:0;
     const swing=([x,y,z])=>[x,baseH+(y-baseH)*Math.cos(opening)+(z-pivot)*Math.sin(opening),

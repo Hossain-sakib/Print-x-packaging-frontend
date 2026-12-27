@@ -99,6 +99,9 @@ export function validatePackaging(input) {
       new Set(row.papers).size!==row.papers.length||!row.papers.every(item=>item==="rigid"||Object.hasOwn(paper,item))||
       !Number.isInteger(row.cavities)||!inRange(row.cavities,0,12))throw Error("Check variant IDs, model styles, dimensions, materials and insert slots.");
     seen.add(row.id);
+    if((row.previewColor!=null&&(typeof row.previewColor!=="string"||!/^#[0-9a-f]{6}$/i.test(row.previewColor)))||
+       (row.insertColumns!=null&&(!Number.isInteger(row.insertColumns)||!inRange(row.insertColumns,1,row.cavities))))
+      throw Error("Enter a valid preview color or number of insert columns.");
     let cutSheet=null,rates=null;
     if(row.cutSheet!=null){
       const {axes,perBox,provisional}=row.cutSheet||{};
@@ -120,7 +123,7 @@ export function validatePackaging(input) {
     }
     const production=validateProduction(row.production,row.papers,cutSheet);
     if(production&&rates)throw Error("Choose fixed variant rates or production pricing for each variant.");
-    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,cutSheet,rates,production};
+    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production};
   });
   return {variants,notes:input.notes.trim(),drawerDeduction};
 }
