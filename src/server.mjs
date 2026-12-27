@@ -1,3 +1,4 @@
+import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "../public/catalog-content.js";
@@ -315,8 +316,21 @@ function userFor(req) {
   if (!token) return;
   return db.prepare("SELECT u.email,u.name,u.role FROM sessions s JOIN users u USING(email) WHERE s.token=? AND s.until>?").get(hash(token),Date.now());
 }
+transaction(()=>{
+  const data=read();
+  if(data.packagingModelsV1)return;
+  for(const product of data.products){
+    if(!product.packaging&&Object.hasOwn(packagingDefaults,product.id)){
+      product.packaging=structuredClone(packagingDefaults[product.id]);
+      if(product.pricing?.enabled)for(const variant of product.packaging.variants)variant.rates=null;
+    }
+  }
+  data.packagingModelsV1=true;
+  write(data);
+});
 function productEstimate(product, design, config) {
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
+  if(design.variant!==undefined && product.packaging?.variants.some(item=>item.rates||item.production))return packagingEstimate(product,design,config);
   return configuredEstimate(product,design,config.rates.markup);
 }
 const attempts = new Map();
@@ -357,8 +371,8 @@ function storefrontSettings(data) {
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
-  return {products:storefrontProducts(data).map(({pricing,customization,...product})=>({
-    ...product,pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
+  return {products:storefrontProducts(data).map(({pricing,customization,packaging,...product})=>({
+    ...product,packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
@@ -390,7 +404,7 @@ const server = createServer(async (req,res) => {
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview)\.js$/);
       if(path==="/categories"){
         const lang=url.searchParams.get("lang");
         const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";
@@ -687,7 +701,18 @@ const server = createServer(async (req,res) => {
         }
         const data = read();
         let record;
-        if (action === "pricing") { validateRules(values); data.rules=values;record="bag"; }
+        if (action === "pricing") {
+          validateRules(values);
+          for(const machine of values.machines){
+            if(machine.overridePrint===undefined)continue;
+            if(typeof machine.overridePrint!=="boolean"||typeof machine.printByColor!=="boolean"||
+              typeof machine.printByUnit!=="boolean"||!Number.isSafeInteger(machine.machinePrintBatch)||
+              machine.machinePrintBatch<1||machine.machinePrintBatch>1000000)throw Error("Check the press billing options.");
+          }
+          if(["printBatch","cuttingBatch","labourBatch"].some(key=>values.policy[key]<=0)||values.papers.some(item=>item.pack<=0))
+            throw Error("Batch and pack sizes must be greater than zero.");
+          data.rules=values;record="bag";
+        }
         else record = change(data,action,values,randomUUID(),new Date().toISOString());
         audit(data,user,action,record);
         write(data);

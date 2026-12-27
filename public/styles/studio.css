@@ -157,3 +157,10 @@
 .studio-sheet .studio-steps button[aria-pressed=true]{
   background:#171717;color:#fff;border-color:#171717;
 }
+
+.box-model-preview{
+  display:block;width:100%;height:auto;aspect-ratio:19/13;max-height:540px;
+  border-radius:12px;background:radial-gradient(ellipse at 49% 32%,#fff,#e7eaed);
+  cursor:grab;touch-action:pan-y;
+}
+.box-model-preview:active{cursor:grabbing}

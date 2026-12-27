@@ -1,3 +1,4 @@
+import { packagingPreview, mountPackagingPreview } from "./packaging-preview.js?v=1";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
@@ -457,9 +458,9 @@ async function productPage(){
     for(const other of thumbnails)other.setAttribute("aria-pressed",String(other===thumbnail));
   };
 }
-async function mountProductConfig(form,product,channels){
+async function mountProductConfig(form,product,channels,model){
   const groups=product.customization?.groups||[];
-  const online=product.pricing?.enabled===true;
+  const online=()=>model?.variant().priced || product.pricing?.enabled===true;
   const quote=form.querySelector("[data-config-quote]"), primary=form.querySelector("[data-config-submit]");
   const status=form.querySelector(".draft-state");
   const autosave=await designDraft(product.id,text=>message(status,text));
@@ -468,18 +469,25 @@ async function mountProductConfig(form,product,channels){
     const value=saved[item.name];
     if(typeof value==="string"&&(item.type!=="select-one"||[...item.options].some(option=>option.value===value)))item.value=value;
   }
+  if(saved)model?.restore(saved);
   let revision=0,timer,estimate;
   const getDesign=()=>{
     const fields=new FormData(form);
-    return {quantity:Number(fields.get("quantity")),brief:fields.get("brief"),
+    const notes=[...(model?.details()||[]),fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
+    return {quantity:Number(fields.get("quantity")),brief:notes,
+      ...(model?.variant().priced?{variant:model.variant().id,finishes:model.finishes(),boxType:model.boxType(),...model.production()}:{}),
       selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
   function update(){
     clearTimeout(timer);
+    const minimum=model?.variant().production?.minimum??(product.pricing?.enabled?product.pricing.minimum:1);
+    form.elements.quantity.min=minimum;
     const revisionNow=++revision;
     estimate=undefined;
-    primary.disabled=online;
-    if(!online)return;
+    const priced=online();
+    primary.disabled=priced;
+    primary.textContent=t(priced?"Place order":"Contact us for pricing");
+    if(!priced){quote.textContent=t("Tell us what you need for a quote.");return;}
     if(!form.checkValidity()){quote.textContent=t("Choose options to see your price.");return;}
     quote.textContent=t("Updating your estimate…");
     timer=setTimeout(async()=>{
@@ -504,7 +512,7 @@ async function mountProductConfig(form,product,channels){
       return item?[group.name+": "+item.name]:[];
     });
     const details=[`Quantity: ${design.quantity}`,...options,design.brief].filter(Boolean).join("\n");
-    if(!online)contact({name:product.name,details},channels);
+    if(!online())contact({name:product.name,details},channels);
     else if(estimate)showOrder(product,design,Math.round(estimate.total*100),channels,details+`\nEstimate: ${bdt(estimate.total)}`);
   };
   if(saved)message(status,"Draft restored");
@@ -553,20 +561,27 @@ async function studio(){
   if(product.id!=="shopping-bag"||!product.studio){
     const photo=productImages(data,product)[0];
     const groups=product.customization?.groups||[];
+    const model=product.packaging?.length?packagingPreview(product.packaging,esc):null;
     const online=product.pricing?.enabled===true, minimum=online?product.pricing.minimum:1;
     main.innerHTML=header()+`<section class="shell"><div class="studio-title"><h1>${esc(product.name)}</h1>${picker}</div><div class="studio studio-product-workbench">
-      <article class="panel">${catalogVisual(photo,product.name,"studio-product-photo")}<p>${esc(product.description)}</p></article>
+      <article class="panel" id="product-preview">${model?.viewer||catalogVisual(photo,product.name,"studio-product-photo")}<p class="mt-3 mb-0">${esc(product.description)}</p></article>
       <section class="panel studio-config"><h2>Configure your packaging</h2><form id="product-config">
+        ${model?.fields||""}
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label>
         ${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
-        <label>Dimensions and requirements<textarea name="brief" maxlength="1000" rows="4"></textarea></label>
+        <label>Additional requirements<textarea name="brief" maxlength="750" rows="4"></textarea></label>
         <p class="draft-state" role="status"></p>
         <div class="quote" data-config-quote role="status">${online?"Choose options to see your price.":"Tell us what you need for a quote."}</div>
         <div class="actions"><button data-config-submit type="submit" disabled>${online?"Place order":"Contact us for pricing"}</button><button class="secondary" type="button" id="product-contact">Contact us</button></div>
       </form></section></div></section>`;
     bindPicker();
-    document.querySelector("#product-contact").onclick=()=>contact(product,channels);
-    await mountProductConfig(document.querySelector("#product-config"),product,channels);
+    const form=document.querySelector("#product-config");
+    const controller=model?mountPackagingPreview(form,document.querySelector("#product-preview"),product.packaging):null;
+    await mountProductConfig(form,product,channels,controller);
+    document.querySelector("#product-contact").onclick=()=>{
+      const details=[...(controller?.details()||[]),form.elements.brief.value].filter(Boolean).join("\n");
+      contact({name:product.name,details},channels);
+    };
     return;
   }
   const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
@@ -963,7 +978,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=38");
+    const {openAdmin}=await import("./admin.js?v=39");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

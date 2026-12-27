@@ -1,3 +1,4 @@
+import { validatePackaging } from "./packaging-models.mjs";
 import { validateProductRules } from "./product-rules.mjs";
 const need = (ok, message) => { if (!ok) throw Error(message); };
 const count = (n, min = 0) => Number.isSafeInteger(n) && n >= min && n <= 1e9;
@@ -16,7 +17,7 @@ export const siteDefaults={
   heroProduct:"",showBuiltInSlides:true
 };
 export const permissions = {
-  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -118,6 +119,12 @@ export function change(data, action, x, id, date) {
       if(heroProduct)pick(data,"products",heroProduct);
       data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
       return "storefront";
+    }
+    case "packaging": {
+      const product=pick(data,"products",x.id);
+      need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
+      product.packaging=validatePackaging(x);
+      return product.id;
     }
     case "productRules": {
       const product=pick(data,"products",x.id);

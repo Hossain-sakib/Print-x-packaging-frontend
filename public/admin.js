@@ -274,6 +274,57 @@ async function admin(){
       };
       rulesPanel.querySelector("[data-bag-pricing]").onclick=()=>section.querySelector(".bag-pricing")?.scrollIntoView({block:"start"});
       section.append(rulesPanel);
+      const modelsPanel=document.createElement("section");
+      modelsPanel.className="panel";
+      modelsPanel.innerHTML=`<h2>3D models and production rules</h2>
+        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(item=>item.id!=="shopping-bag").map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
+        <fieldset disabled>
+          <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
+          <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
+          <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label>
+          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots.</p>
+            <p>For each sheet axis enter coefficients in H, L, W, allowance order. Set perBox to the sheets per box and provisional to true for unconfirmed formulas. Use null for cutSheet when unknown.</p>
+            <p>Rates are internal BDT per unit. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
+            <p>For confirmed sheet-based estimates, add a production object with minimum, extraSheets, materials and charges. Each material has paper, rate, basis, maxColors and a lamination array. Each charge has name, rate and basis, with optional paper, after and through fields for quantity bands. Bases: order, unit, sheet, sheet-area, area-per-100-sheets, area-per-250-sheets, per-100-sheets, per-1000-sheets, per-1000-units. Add separate charges for production steps. The shared press, lamination, foil, UV and markup rates are in the Shopping Bag pricing editor.</p></details>
+          <div class="actions"><button>Save model settings</button><button type="button" class="secondary" data-model-example>Add sample variant</button></div>
+        </fieldset><p class="status" role="status"></p></form>`;
+      const modelForm=modelsPanel.querySelector("form");
+      const modelStatus=modelForm.querySelector(".status");
+      const modelFields=modelForm.elements;
+      function showModelSettings(){
+        const item=data.products.find(product=>product.id===modelFields.product.value);
+        modelForm.querySelector("fieldset").disabled=!item;
+        modelFields.notes.value=item?.packaging?.notes||"";
+        modelFields.drawerDeduction.value=item?.packaging?.drawerDeduction??"";
+        modelFields.variants.value=JSON.stringify(item?.packaging?.variants||[],null,2);
+        message(modelStatus,"");
+      }
+      modelFields.product.onchange=showModelSettings;
+      modelForm.querySelector("[data-model-example]").onclick=()=>{
+        try{
+          const variants=JSON.parse(modelFields.variants.value);
+          variants.push({id:crypto.randomUUID(),name:"New box",style:"hinged",dimensions:[10,8,3],papers:["kraft"],cavities:0,cutSheet:null,rates:null});
+          modelFields.variants.value=JSON.stringify(variants,null,2);
+          modelFields.variants.focus();
+        }catch{message(modelStatus,"Check the variant JSON before adding another item.",true);}
+      };
+      modelForm.onsubmit=async event=>{
+        event.preventDefault();
+        const button=modelForm.querySelector("button:not([type])");
+        button.disabled=true;
+        try{
+          await api("/api/admin",{action:"packaging",values:{
+            id:modelFields.product.value,notes:modelFields.notes.value,
+            drawerDeduction:modelFields.drawerDeduction.value===""?null:modelFields.drawerDeduction.valueAsNumber,
+            variants:JSON.parse(modelFields.variants.value)
+          }},crypto.randomUUID());
+          data=await api("/api/admin");
+          message(modelStatus,"3D model and production rules saved.");
+        }catch(error){message(modelStatus,error.message,true);}
+        finally{button.disabled=false;}
+      };
+      section.append(modelsPanel);
+
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");
@@ -341,9 +392,13 @@ async function admin(){
       };
       portfolio.classList.add("portfolio-admin");section.append(portfolio);
       const pricing=document.createElement("section");pricing.className="panel bag-pricing";
-      pricing.innerHTML='<h2>Shopping Bag pricing rules</h2><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
+      pricing.innerHTML='<h2>Shopping Bag and shared pricing rules</h2><p class="hint">Machine rates, shared finishes and markup also apply to sheet-based box estimates. Enable Override Print on a press to set its own batch size, per-color billing or finished-unit billing.</p><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
       const groups=pricing.querySelector(".pricing-groups");
       const draft=structuredClone(data.rules);
+      draft.machines=draft.machines.map(row=>({
+        ...row,overridePrint:row.overridePrint??false,printByColor:row.printByColor??false,
+        printByUnit:row.printByUnit??false,machinePrintBatch:row.machinePrintBatch??draft.policy.printBatch
+      }));
       const labels={sheet:"Sheet formula",machines:"Printing machines",papers:"Paper stocks",handles:"Handles",extras:"Extra charges",artwork:"Artwork color detection",rates:"Production costs and markup",policy:"Pricing policies"};
       const extra={name:"",rate:0,basis:"bag",active:true};
       const choices={basis:["flat","bag","sheet"],machine:["smallest","first","lowest-cost"]};
