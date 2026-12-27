@@ -1,11 +1,12 @@
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview } from "./packaging-preview.js?v=3";
+import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=1";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=4";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=40";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=30";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=31";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -509,7 +510,7 @@ function studioDrawerMarkup(title,initial){
     <button type="button" id="done-studio-controls">${t("Back to preview")}</button></div></dialog>`;
 }
 
-async function mountProductConfig(form,product,channels,model){
+async function mountProductConfig(form,product,channels,model,polyScene){
   const poly=product.polyPricing;
   const groups=poly?[]:product.customization?.groups||[];
   const online=()=>poly || model?.variant().priced || product.pricing?.enabled===true;
@@ -524,21 +525,36 @@ async function mountProductConfig(form,product,channels,model){
     if(item.name==="hasReceiptPocket")item.checked=value==="on";
     else if(typeof value==="string"&&(item.type!=="select-one"||[...item.options].some(option=>option.value===value)))item.value=value;
   }
+  const measurement=form.elements.measurement;
+  let unit=measurement?.value||"in";
   if(saved)model?.restore(saved);
+  const dimensionFields=[...form.querySelectorAll("[data-preview-dimension]")];
+  function syncMeasurement(){
+    const ratio=unit==="cm"?2.54:1;
+    for(const input of dimensionFields){
+      input.min=Number(input.dataset.previewDimension)*ratio;
+      input.max=100*ratio;
+    }
+    form.querySelectorAll("[data-preview-unit]").forEach(label=>{label.textContent=unit;});
+  }
+  syncMeasurement();
+  polyScene?.refresh();
   const pocketFields=form.querySelector("[data-receipt-pocket]");
   function syncPocket(){
     if(!pocketFields)return;
     pocketFields.hidden=pocketFields.disabled=!form.elements.hasReceiptPocket.checked;
-    form.elements.pocketWidth.max=form.elements.width.value||100;
-    form.elements.pocketLength.max=form.elements.length.value||100;
+    const limit=unit==="cm"?254:100;
+    form.elements.pocketWidth.max=form.elements.width.value||limit;
+    form.elements.pocketLength.max=form.elements.namedItem("length").value||limit;
   }
   let revision=0,timer,estimate;
   const getDesign=()=>{
     const fields=new FormData(form);
-    const notes=[...(model?.details()||[]),fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
+    const notes=[...(model?.details()||polyScene?.notes()||[]),fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
     return {quantity:Number(fields.get("quantity")),brief:notes,
-      ...(poly?Object.fromEntries(["width","length","thickness","colors"].map(key=>[key,Number(fields.get(key))])):{}),
-      ...(fields.has("hasReceiptPocket")?{receiptPocket:{width:Number(fields.get("pocketWidth")),length:Number(fields.get("pocketLength"))}}:{}),
+      ...(poly?{width:previewInches(form.elements.width),length:previewInches(form.elements.namedItem("length")),
+        thickness:Number(fields.get("thickness")),colors:Number(fields.get("colors"))}:{}),
+      ...(fields.has("hasReceiptPocket")?{receiptPocket:{width:previewInches(form.elements.pocketWidth),length:previewInches(form.elements.pocketLength)}}:{}),
       ...(model?.variant().priced?{variant:model.variant().id,finishes:model.finishes(),boxType:model.boxType(),...model.production()}:{}),
       selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
@@ -552,6 +568,11 @@ async function mountProductConfig(form,product,channels,model){
     const valid=[...form.elements].every(field=>!field.willValidate||field.validity.valid);
     primary.disabled=priced||!valid;
     primary.textContent=t(priced?"Place order":"Contact us for pricing");
+    for(const button of form.querySelectorAll("[data-config-quantity]")){
+      const quantity=Number(button.dataset.configQuantity);
+      button.hidden=quantity<minimum;
+      button.setAttribute("aria-pressed",String(quantity===form.elements.quantity.valueAsNumber));
+    }
     if(!priced){quote.textContent=t("Tell us what you need for a quote.");showSummary("Request a quote");return;}
     if(!valid){quote.textContent=t("Choose options to see your price.");showSummary("Choose options");return;}
     quote.textContent=t("Updating your estimate…");
@@ -567,11 +588,27 @@ async function mountProductConfig(form,product,channels,model){
       }catch(error){if(revisionNow===revision){quote.textContent=t(error.message);showSummary("See preview");}}
     },220);
   }
-  form.oninput=()=>{
+  form.oninput=event=>{
+    if(event.target===measurement&&measurement.value!==unit){
+      const ratio=measurement.value==="cm"?2.54:1/2.54;
+      for(const input of dimensionFields)if(input.value!==""&&Number.isFinite(input.valueAsNumber))
+        input.value=Number((input.valueAsNumber*ratio).toFixed(6));
+      unit=measurement.value;
+      syncMeasurement();
+    }
+    if(event.target.type==="file")return;
     syncPocket();
-    autosave.save(Object.fromEntries(new FormData(form)));
+    polyScene?.refresh();
+    model?.refresh();
+    autosave.save(Object.fromEntries([...new FormData(form)].filter(([,value])=>typeof value==="string")));
     update();
   };
+  for(const button of form.querySelectorAll("[data-config-quantity]")){
+    button.onclick=()=>{
+      form.elements.quantity.value=button.dataset.configQuantity;
+      form.elements.quantity.dispatchEvent(new Event("input",{bubbles:true}));
+    };
+  }
   form.onsubmit=event=>{
     event.preventDefault();
     const design=getDesign();
@@ -645,15 +682,17 @@ async function studio(){
         <div class="studio-steps" role="group" aria-label="${t("Configure your packaging")}">
           <button type="button" class="secondary" data-step="0">${icon("ruler")} ${t("Size")}</button>
           <button type="button" class="secondary" data-step="1">${icon("layers")} ${t("Materials")}</button>
-          <button type="button" class="secondary" data-step="2">${icon("message")} ${t("Details")}</button>
+          <button type="button" class="secondary" data-step="2">${icon("image")} ${t(model||poly?"Artwork":"Details")}</button>
         </div>
         <section class="studio-group"><h3>${t("Size and quantity")}</h3>
+        ${poly||model?`<div class="fields"><label>${t("Measurement unit")}<select class="form-select" name="measurement"><option value="in">${t("Inches")}</option><option value="cm">${t("Centimeters")}</option></select></label></div>`:""}
         ${model?.sizeFields||""}
         ${poly?`<div class="fields">
-          <label>${t("Width")} (in)<input name="width" type="number" min=".01" max="100" step="any" required></label>
-          <label>${t("Length")} (in)<input name="length" type="number" min=".01" max="100" step="any" required></label>
+          <label>${t("Width")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="width" type="number" min=".01" max="100" step="any" required></label>
+          <label>${t("Length")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="length" type="number" min=".01" max="100" step="any" required></label>
         </div>`:""}
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label></div>
+        <div class="studio-picks mt-2" role="group" aria-label="${t("Quick quantities")}">${[...new Set((poly?[3000,5000,10000,minimum]:[250,500,1000,2000,minimum]))].sort((a,b)=>a-b).map(count=>`<button type="button" class="secondary" data-config-quantity="${count}">${count.toLocaleString()}</button>`).join("")}</div>
         </section>
         <section class="studio-group" hidden><h3>${t("Materials and finishes")}</h3>
         ${model?.materialFields||""}
@@ -664,13 +703,14 @@ async function studio(){
         ${poly?.receiptPocket?`<div class="my-3">
           <label class="finish-option"><input name="hasReceiptPocket" type="checkbox"> ${t("Add receipt pocket")} · ${poly.receiptPocket.thickness} mm</label>
           <fieldset class="mt-2" data-receipt-pocket hidden disabled><legend class="fs-6">${t("Receipt pocket size")}</legend>
-            <div class="fields"><label>${t("Pocket width")} (in)<input name="pocketWidth" type="number" min=".01" max="100" step="any" required></label>
-              <label>${t("Pocket length")} (in)<input name="pocketLength" type="number" min=".01" max="100" step="any" required></label></div>
+            <div class="fields"><label>${t("Pocket width")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="pocketWidth" type="number" min=".01" max="100" step="any" required></label>
+              <label>${t("Pocket length")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="pocketLength" type="number" min=".01" max="100" step="any" required></label></div>
           </fieldset>
         </div>`:""}
         <div class="fields">${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
         </section>
-        <section class="studio-group" hidden><h3>${t("Details")}</h3>
+        <section class="studio-group" hidden><h3>${t(model||poly?"Artwork and preview":"Details")}</h3>
+          ${model||poly?previewArtworkMarkup(t,poly?({"mailer-poly":"#d6dce0","die-cut-poly-bag":"#cf426a","poly-bag-with-handle":"#33878c"}[product.id]||"#f3eee4"):"#f3eee4",poly?previewFaces.slice(0,2):previewFaces):""}
           <label>${t("Additional requirements")}<textarea name="brief" maxlength="750" rows="4"></textarea></label>
         </section>
       </form></section></div></div></section>
@@ -681,11 +721,11 @@ async function studio(){
     const purchase=main.querySelector(".studio-purchase"),preview=document.querySelector("#product-preview"),controlsHome=controls.parentElement;
     studioSteps(controls);
     studioDrawer(controls,phone=>{(phone?preview:controlsHome).append(purchase);});
-    const controller=model?mountPackagingPreview(form,document.querySelector("#product-preview"),product.packaging):null;
-    await mountProductConfig(form,product,channels,controller);
-    if(poly)mountPolyPreview(form,document.querySelector("#product-preview"),product);
+    const controller=model?mountPackagingPreview(form,preview,product.packaging,options.artwork,t):null;
+    const polyScene=poly?mountPolyPreview(form,preview,product,options.artwork,t):null;
+    await mountProductConfig(form,product,channels,controller,polyScene);
     document.querySelector("#product-contact").onclick=()=>{
-      const details=[...(controller?.details()||[]),form.elements.brief.value].filter(Boolean).join("\n");
+      const details=[...(controller?.details()||polyScene?.notes()||[]),form.elements.brief.value].filter(Boolean).join("\n");
       contact({name:product.name,details},channels);
     };
     return;

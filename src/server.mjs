@@ -429,7 +429,7 @@ const server = createServer(async (req,res) => {
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork)\.js$/);
       if(path==="/categories"){
         const lang=url.searchParams.get("lang");
         const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";

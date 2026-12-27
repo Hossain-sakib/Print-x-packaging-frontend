@@ -1,9 +1,12 @@
+import { bindPreviewArtwork, previewFaces } from "./preview-artwork.js?v=1";
 const materials={
   swedish:["#eee5d4","#fff5e7","#c9b799"],
   duplex:["#ddd4c8","#f8f4ed","#9e9488"],
   kraft:["#af8052","#d8a976","#94704d"],
   rigid:["#193b44","#336272","#b9a388"]
 };
+
+export const previewInches=input=>input.valueAsNumber/(input.form.elements.measurement?.value==="cm"?2.54:1);
 
 export function packagingPreview(variants,escape){
   const first=variants[0];
@@ -13,7 +16,7 @@ export function packagingPreview(variants,escape){
       '<div class="studio-picks mb-3" role="group" aria-label="Box material"><button type="button" class="secondary" data-model-family="paper">Paper box</button><button type="button" class="secondary" data-model-family="magnetic">Rigid magnetic box</button></div>':""}<div class="fields">
       <label>Construction<select class="form-select" name="variant">${variants.map(item=>`<option value="${escape(item.id)}">${escape(item.name)}</option>`).join("")}</select></label>
       <label data-box-type hidden>Box type<select class="form-select" name="boxType"><option value="magnetic">Magnetic</option><option value="drawer">Drawer</option></select></label>
-      ${["Length","Width","Height"].map((name,index)=>`<label>${name} (in)<input type="number" name="model${name}" min=".1" max="100" step="any" value="${first.dimensions[index]}" required></label>`).join("")}</div>`,
+      ${["Length","Width","Height"].map((name,index)=>`<label>${name} (<span data-preview-unit>in</span>)<input type="number" data-preview-dimension=".1" name="model${name}" min=".1" max="100" step="any" value="${first.dimensions[index]}" required></label>`).join("")}</div>`,
     materialFields:`<div class="fields"><label>Paper<select class="form-select" name="modelPaper"></select></label></div>
       <div class="fields mt-3" data-production-choices hidden>
         <label>Print colors<input type="number" name="modelColors" min="0" max="32" value="0" required></label>
@@ -31,8 +34,15 @@ function previewMarkup(openView){
         <button type="button" data-model-scene="dark" aria-pressed="false">Dark</button>
       </div></div>
       <canvas class="box-model-preview" width="950" height="650" tabindex="0" aria-label="3D packaging preview. Drag or use the arrow keys to rotate."></canvas>
-      <div class="fields mt-3"><label>Rotation<input type="range" min="0" max="359" value="337" data-box-angle></label>
-      ${openView?'<label class="align-self-center"><input type="checkbox" data-box-open checked> Open view</label>':""}</div>
+      <div class="viewer-toolbar mt-2"><div class="viewer-views" aria-label="Preview angles">
+        <button type="button" class="secondary" data-model-angle="337">Angled</button>
+        <button type="button" class="secondary" data-model-angle="0">Front</button>
+        <button type="button" class="secondary" data-model-angle="90">Side</button>
+        <button type="button" class="secondary" data-model-angle="180">Back</button>
+      </div><button type="button" class="secondary" data-model-spin aria-pressed="false">Play 360°</button></div>
+      <div class="fields mt-3"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label>Rotation<input type="range" min="0" max="359" value="337" data-box-angle></label>
+      ${openView?'<label class="align-self-center"><input type="checkbox" data-box-open checked> Open view</label>':""}
+      <button type="button" class="secondary align-self-center" data-model-reset>Reset view</button></div>
       <p class="hint mt-2 mb-0" data-box-sheet></p>`;
 }
 
@@ -41,20 +51,51 @@ export function polyPreview(){
 }
 
 function previewControls(viewer,render){
-  const canvas=viewer.querySelector("canvas"),angle=viewer.querySelector("[data-box-angle]");
-  const refresh=()=>render(canvas,Number(angle.value));
-  angle.oninput=refresh;
+  const canvas=viewer.querySelector("canvas"),angle=viewer.querySelector("[data-box-angle]"),zoom=viewer.querySelector("[data-box-zoom]");
+  const angles=[...viewer.querySelectorAll("[data-model-angle]")];
+  const spin=viewer.querySelector("[data-model-spin]");
+  let frame,last,pitch=.42;
+  const refresh=()=>{
+    for(const button of angles)button.setAttribute("aria-pressed",String(button.dataset.modelAngle===angle.value));
+    render(canvas,Number(angle.value),Number(zoom.value)/100,pitch);
+  };
+  function stop(){
+    cancelAnimationFrame(frame);
+    frame=undefined;
+    spin.setAttribute("aria-pressed","false");
+    spin.textContent="Play 360°";
+  }
+  function face(value){stop();angle.value=value;refresh();}
+  angle.oninput=()=>face(angle.value);
+  zoom.oninput=refresh;
+  viewer.querySelector("[data-model-reset]").onclick=()=>{zoom.value=100;pitch=.42;face(337);};
+  for(const button of angles)button.onclick=()=>face(button.dataset.modelAngle);
+  spin.onclick=()=>{
+    if(frame!==undefined){stop();return;}
+    last=undefined;
+    spin.setAttribute("aria-pressed","true");
+    spin.textContent="Pause 360°";
+    const tick=time=>{
+      if(!viewer.isConnected)return stop();
+      if(last===undefined)last=time;
+      if(time-last>=32){rotate(2);last=time;}
+      frame=requestAnimationFrame(tick);
+    };
+    frame=requestAnimationFrame(tick);
+  };
   const rotate=offset=>{angle.value=(Number(angle.value)+offset+360)%360;refresh();};
   canvas.onkeydown=event=>{
     if(!["ArrowLeft","ArrowRight"].includes(event.key))return;
-    event.preventDefault();rotate(event.key==="ArrowLeft"?-8:8);
+    event.preventDefault();stop();rotate(event.key==="ArrowLeft"?-8:8);
   };
   let start;
-  canvas.onpointerdown=event=>{start=event.clientX;canvas.setPointerCapture(event.pointerId);};
+  canvas.onpointerdown=event=>{stop();start=[event.clientX,event.clientY];canvas.setPointerCapture(event.pointerId);};
   canvas.onpointermove=event=>{
     if(start===undefined)return;
-    const delta=Math.round(event.clientX-start);
-    if(delta){rotate(delta);start=event.clientX;}
+    const delta=Math.round(event.clientX-start[0]), tilt=event.clientY-start[1];
+    if(event.pointerType==="mouse")pitch=Math.max(.12,Math.min(.92,pitch+tilt*.008));
+    if(delta||tilt)rotate(delta);
+    start=[event.clientX,event.clientY];
   };
   canvas.onlostpointercapture=()=>{start=undefined;};
   for(const button of viewer.querySelectorAll("[data-model-scene]")){
@@ -65,21 +106,23 @@ function previewControls(viewer,render){
       refresh();
     };
   }
-  return refresh;
+  return {refresh,face};
 }
 
-export function mountPolyPreview(form,viewer,product){
+export function mountPolyPreview(form,viewer,product,rules,t){
+  let artwork;
   const sheet=viewer.querySelector("[data-box-sheet]");
   const input=name=>{
-    const value=form.elements[name]?.valueAsNumber;
+    const field=form.elements.namedItem(name);
+    const value=field?previewInches(field):NaN;
     return value>=.01&&value<=100?value:undefined;
   };
-  const refresh=previewControls(viewer,(canvas,angle)=>{
+  const camera=previewControls(viewer,(canvas,angle,zoom,pitch)=>{
     const width=input("width")||10,length=input("length")||13,scale=1/Math.max(width,length);
     const w=width*scale,h=length*scale;
     const film=Math.max(.012,Number(form.elements.thickness.value)*.0014);
     const mailer=product.id==="mailer-poly",dieCut=product.id==="die-cut-poly-bag";
-    const body=mailer?"#d6dce0":dieCut?"#cf426a":"#33878c";
+    const body=artwork?.color||(mailer?"#d6dce0":dieCut?"#cf426a":"#33878c");
     const seam=mailer?"#b8c2c9":dieCut?"#9f2d50":"#28656d";
     const parts=[];
     const add=(position,size,color)=>parts.push({position,size,color});
@@ -117,20 +160,23 @@ export function mountPolyPreview(form,viewer,product){
         for(const side of [-1,1])add([Math.cos(a)*radius,h-.025+Math.sin(a)*radius,side*film*.64],[radius*.13,radius*.13,film*.56],seam);
       }
     }
-    draw(canvas,parts,angle);
+    const decals={front:[[0,h/2,film*.9],[w*.94,h*.85]],back:[[0,h/2,-film*.8],[w*.94,h*.88]]};
+    draw(canvas,parts,angle,zoom,pitch,artwork,decals,true);
     sheet.textContent=input("width")&&input("length")?
       `Bag · ${input("width")} × ${input("length")} in (W × L)`:"Enter a width and length to update the sample.";
   });
-  form.addEventListener("input",refresh);
-  refresh();
-  return refresh;
+  artwork=bindPreviewArtwork(form,camera,rules,t,previewFaces.slice(0,2));
+  camera.refresh();
+  return {notes:artwork.notes,refresh:camera.refresh};
 }
 
-function modelParts(variant,dimensions,paper,open){
+function modelParts(variant,dimensions,paper,open,body){
   const [length,width,height]=dimensions, scale=1/Math.max(...dimensions);
   const [l,w,h]=[length*scale,width*scale,height*scale];
   const thickness=Math.min(.035,h*.16,w*.1,l*.1);
-  const [outer,top,inner]=materials[paper]||materials.swedish;
+  const [base,baseTop,inner]=materials[paper]||materials.swedish;
+  const outer=body||base;
+  const top=body||baseTop;
   const parts=[];
   const add=(position,size,color=outer,transform)=>parts.push({position,size,color,transform});
   const tray=(x,y,z,a,b,c,window=false)=>{
@@ -213,31 +259,42 @@ const faces=[
   [[4,5,7,6],1],[[1,0,2,3],.65],[[5,1,3,7],.79],
   [[0,4,6,2],.88],[[6,7,3,2],1.13],[[0,1,5,4],.7]
 ];
-function draw(canvas,parts,angle){
+function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false){
   const ctx=canvas.getContext("2d");
   if(!ctx)return;
   const {width,height}=canvas;
-  const yaw=-angle*Math.PI/180, pitch=.42;
+  const yaw=-angle*Math.PI/180;
   function project([x,y,z]){
     const horizontal=x*Math.cos(yaw)-z*Math.sin(yaw);
     const depth=x*Math.sin(yaw)+z*Math.cos(yaw);
     return [horizontal,y*Math.cos(pitch)-depth*Math.sin(pitch),y*Math.sin(pitch)+depth*Math.cos(pitch)];
   }
+  const artworkTargets=new Map();
+  const sideNames=["front","back","right","left"];
   const polygons=parts.flatMap(({position,size,color,transform})=>{
     const corners=Array.from({length:8},(_,i)=>{
       const pt=position.map((v,axis)=>v+size[axis]*((i&(1<<axis))?.5:-.5));
       return project(transform?transform(pt):pt);
     });
-    return faces.flatMap(([indices,light])=>{
+    return faces.flatMap(([indices,light],index)=>{
       const points=indices.map(i=>corners[i]),[a,b,c]=points;
       const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-      return area<=0?[]:[{points,depth:points.reduce((sum,pt)=>sum+pt[2],0)/4,color,light}];
+      if(area<=0)return [];
+      const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
+      const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+      const diffuse=Math.max(0,(-.36*nx+.69*ny+.62*area)/Math.hypot(nx,ny,area));
+      const ratio=index<2?size[0]/size[1]:index<4?size[2]/size[1]:size[0]/size[2];
+      const face={points,ratio,depth:points.reduce((sum,pt)=>sum+pt[2],0)/4,color,light:light*(.86+.23*diffuse)};
+      const key=!transform&&sideNames[index];
+      const score=index<2?size[0]*size[1]:size[1]*size[2];
+      if(!decals&&key&&score>(artworkTargets.get(key)?.score||0))artworkTargets.set(key,{face,score});
+      return [face];
     });
   }).sort((a,b)=>a.depth-b.depth);
   const points=polygons.flatMap(face=>face.points);
   const minX=Math.min(...points.map(pt=>pt[0])),maxX=Math.max(...points.map(pt=>pt[0]));
   const minY=Math.min(...points.map(pt=>pt[1])),maxY=Math.max(...points.map(pt=>pt[1]));
-  const zoom=Math.min(width*.78/(maxX-minX),height*.73/(maxY-minY));
+  const zoom=Math.min(width*.78/(maxX-minX),height*.73/(maxY-minY))*magnification;
   const x=width/2-(minX+maxX)*zoom/2,y=height/2+(minY+maxY)*zoom/2;
   ctx.clearRect(0,0,width,height);
   const ground=Math.min(height*.94,y-minY*zoom+height*.025);
@@ -246,6 +303,22 @@ function draw(canvas,parts,angle){
   ctx.save();
   ctx.translate(0,ground);ctx.scale(1,.15);ctx.translate(0,-ground);
   ctx.fillStyle=shadow;ctx.fillRect(0,0,width,height*2);ctx.restore();
+  const screen=([px,py])=>[x+px*zoom,y-py*zoom];
+  const mapped=new Map([...artworkTargets].map(([key,value])=>[value.face,key]));
+  function texture(points,art,surfaceRatio){
+    if(!art)return;
+    const [origin,right,,upper]=points.map(screen);
+    const dx=[right[0]-origin[0],right[1]-origin[1]];
+    const dy=[origin[0]-upper[0],origin[1]-upper[1]];
+    const imageRatio=art.image.naturalWidth/art.image.naturalHeight;
+    const w=art.size*Math.min(1,imageRatio/surfaceRatio);
+    const h=art.size*Math.min(1,surfaceRatio/imageRatio);
+    ctx.save();
+    ctx.setTransform(dx[0],dx[1],dy[0],dy[1],upper[0],upper[1]);
+    ctx.beginPath();ctx.rect(0,0,1,1);ctx.clip();
+    ctx.drawImage(art.image,(1-w)/2+art.x,(1-h)/2+art.y,w,h);
+    ctx.restore();
+  }
   for(const face of polygons){
     ctx.beginPath();
     face.points.forEach(([px,py],i)=>ctx[i?"lineTo":"moveTo"](x+px*zoom,y-py*zoom));
@@ -255,16 +328,27 @@ function draw(canvas,parts,angle){
     const finish=ctx.createLinearGradient(x+minX*zoom,y-maxY*zoom,x+maxX*zoom,y-minY*zoom);
     finish.addColorStop(0,tone(1.08));
     finish.addColorStop(.47,tone(1.015));
+    if(film){
+      finish.addColorStop(.65,tone(.88));
+      finish.addColorStop(.72,tone(1.12));
+    }
     finish.addColorStop(1,tone(.86));
     ctx.fillStyle=finish;ctx.fill();
+    if(mapped.has(face))texture(face.points,artwork?.face(mapped.get(face)),face.ratio);
     ctx.strokeStyle="#151a252d";ctx.lineWidth=.7;ctx.stroke();
+  }
+  for(const [key,[[cx,cy,cz],[w,h]]] of Object.entries(decals||{})){
+    const side=key==="back"?-1:1;
+    if(side*Math.cos(yaw)<=.10)continue;
+    texture([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([u,v])=>project([cx+u*side,cy+v,cz])),artwork?.face(key),w/h);
   }
 }
 
 const paperNames={swedish:"Swedish board",duplex:"Duplex",kraft:"Brown kraft",rigid:"24 oz rigid board"};
 const finishNames={liner:"Inner liner",foil:"Foil print",uv:"Spot UV"};
 
-export function mountPackagingPreview(form,viewer,variants){
+export function mountPackagingPreview(form,viewer,variants,rules,t){
+  let artwork;
   const open=viewer.querySelector("[data-box-open]"),sheet=viewer.querySelector("[data-box-sheet]");
   const variantField=form.elements.variant,paperField=form.elements.modelPaper;
   const boxType=form.elements.boxType;
@@ -273,10 +357,11 @@ export function mountPackagingPreview(form,viewer,variants){
   const colors=form.elements.modelColors,lamination=form.elements.modelLamination;
   const finishPanel=form.querySelector("[data-model-finishes]");
   function selected(){return variants.find(item=>item.id===variantField.value)||variants[0];}
-  const refresh=previewControls(viewer,(canvas,angle)=>{
-    const variant=selected(),input=dims.map(item=>item.valueAsNumber);
+  const camera=previewControls(viewer,(canvas,angle,zoom,pitch)=>{
+    const variant=selected(),input=dims.map(previewInches);
     const dimensions=input.every(n=>n>=.1&&n<=100)?input:variant.dimensions;
-    draw(canvas,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked),angle);
+    const glossy=lamination.value==="glossy";
+    draw(canvas,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked,artwork?.color),angle,zoom,pitch,artwork,undefined,glossy);
     const [l,w,h]=dimensions;
     const cut=variant.cutSheet;
     const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
@@ -296,9 +381,10 @@ export function mountPackagingPreview(form,viewer,variants){
     const paper=saved.modelPaper??paperField.value;
     paperField.replaceChildren(...variant.papers.map(key=>new Option(paperNames[key],key)));
     paperField.value=variant.papers.includes(paper)?paper:variant.papers[0];
+    const ratio=form.elements.measurement?.value==="cm"?2.54:1;
     dims.forEach((item,i)=>{
-      const value=saved[item.name];
-      item.value=(!variant.priced||variant.production)&&Number(value)>=.1&&Number(value)<=100?value:variant.dimensions[i];
+      const value=Number(saved[item.name]);
+      item.value=(!variant.priced||variant.production)&&value>=.1*ratio&&value<=100*ratio?value:Number((variant.dimensions[i]*ratio).toFixed(6));
       item.readOnly=variant.priced&&!variant.production;
     });
     const finishRules=variant.production||!variant.priced?{foil:null,uv:null}:variant.finishes||{};
@@ -312,15 +398,17 @@ export function mountPackagingPreview(form,viewer,variants){
     setMaterial(saved);
     open.disabled=variant.style==="handled"||variant.style==="window"||variant.style==="carton";
     open.closest("label").hidden=open.disabled;
-    refresh();
+    camera.refresh();
   }
   function setMaterial(saved={}){
     const variant=selected();
+    const kraft=paperField.value==="kraft";
     const material=variant.production?.materials.find(item=>item.paper===paperField.value)||
-      (!variant.priced?{maxColors:paperField.value==="kraft"?1:32,lamination:paperField.value==="kraft"?[]:["glossy","matte"]}:null);
-    productionFields.hidden=!material;
-    colors.disabled=lamination.disabled=!material;
-    if(!material)return;
+      {maxColors:kraft?1:32,lamination:kraft||variant.priced?[]:["glossy","matte"]};
+    productionFields.hidden=false;
+    colors.disabled=false;
+    lamination.disabled=!material.lamination.length;
+    lamination.closest("label").hidden=lamination.disabled;
     colors.max=material.maxColors;
     const ink=Number(saved.modelColors??colors.value);
     colors.value=Math.min(material.maxColors,Math.max(0,Number.isFinite(ink)?ink:0));
@@ -331,8 +419,8 @@ export function mountPackagingPreview(form,viewer,variants){
   }
   paperField.addEventListener("input",()=>setMaterial());
   variantField.addEventListener("input",()=>setVariant());
-  form.addEventListener("input",refresh);
-  open.onchange=refresh;
+  artwork=bindPreviewArtwork(form,camera,rules,t);
+  open.onchange=camera.refresh;
   for(const button of form.querySelectorAll("[data-model-family]")){
     button.onclick=()=>{
       const magnetic=button.dataset.modelFamily==="magnetic";
@@ -344,18 +432,20 @@ export function mountPackagingPreview(form,viewer,variants){
   }
   setVariant();
   return {
-    restore:setVariant,
+    restore:setVariant,refresh:camera.refresh,
     variant:selected,
     details:()=>[
       `Construction: ${selected().name}${!boxType.disabled&&boxType.value==="drawer"?" (drawer)":""}`,
-      `Preview dimensions (L × W × H): ${dims.map(item=>item.value).join(" × ")} in`,
+      `Preview dimensions (L × W × H): ${dims.map(item=>item.value).join(" × ")} ${form.elements.measurement?.value||"in"}`,
       `Paper: ${paperField.selectedOptions[0]?.text||""}`,
+      ...artwork.notes(),
       ...(selected().cutSheet?[sheet.textContent]:[]),
-      ...(!colors.disabled?[`Print colors: ${colors.value}`,`Lamination: ${lamination.value}`]:[]),
+      `Print colors: ${colors.value}`,
+      ...(!lamination.disabled?[`Lamination: ${lamination.value}`]:[]),
       ...(!selected().priced?Object.keys(finishNames).filter(name=>form.elements["model-"+name]?.checked).map(name=>finishNames[name]):[])
     ],
     production:()=>selected().production?{
-      dimensions:dims.map(item=>item.valueAsNumber),paper:paperField.value,colors:colors.valueAsNumber,lamination:lamination.value
+      dimensions:dims.map(previewInches),paper:paperField.value,colors:colors.valueAsNumber,lamination:lamination.value
     }:{},
     boxType:()=>boxType.disabled?undefined:boxType.value,
     finishes:()=>Object.keys(finishNames).filter(name=>form.elements["model-"+name]?.checked)
