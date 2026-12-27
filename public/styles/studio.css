@@ -209,3 +209,18 @@
 .studio-reference-thumbs button{flex:0 0 54px;height:54px}
 .studio-reference-thumbs button img{width:100%;height:100%;object-fit:cover}
 [data-studio-view][aria-pressed=true]{background:#171717;color:#fff;border-color:#171717}
+
+.studio-sample-option{display:flex;align-items:center;gap:8px;margin-top:10px}
+.bag-photo-surface{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  border-radius:1px;filter:brightness(.96);
+}
+.design-studio .bag .handle{z-index:2}
+@media(max-width:760px){
+  .viewer-views{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .viewer-views button{min-width:0;font-size:.74rem}
+}
+.design-studio .bag.has-photo-surface .face.front::after{visibility:hidden}
+.design-studio .bag.has-photo-surface .face .handle{
+  background:repeating-linear-gradient(132deg,#171717 0 1px,#474747 1px 2px,#303030 2px 4px,#1d1d1d 4px 5px);
+}

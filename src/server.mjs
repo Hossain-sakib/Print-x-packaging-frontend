@@ -1,3 +1,4 @@
+import { studioSamples } from "./studio-samples.mjs";
 import { uploadedAlbums, uploadedProducts, photoPreviewColors } from "./uploaded-catalog.mjs";
 import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
@@ -406,6 +407,24 @@ transaction(()=>{
   data.uploadedCatalogPhotosV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.studioSamplesV1)return;
+  const readMedia=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  data.studioSamples={};
+  for(const [product,{folder,photo}] of Object.entries(studioSamples)){
+    const asset=new URL(`./catalog-photos/uploads/${folder}/${String(photo).padStart(2,"0")}.webp`,import.meta.url);
+    const expected=readFileSync(asset);
+    const photos=data.portfolio.filter(post=>post.product===product).flatMap(post=>post.images);
+    const match=photos.find(id=>{
+      const media=readMedia.get(id)?.body;
+      return media&&expected.equals(media);
+    });
+    if(match)data.studioSamples[product]=match;
+  }
+  data.studioSamplesV1=true;
+  write(data);
+});
 function productEstimate(product, design, config) {
   if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
@@ -464,8 +483,17 @@ function storefrontSettings(data) {
   return {...site,logo:assets.logo||"",heroImage,hasCustomHero:!!assets.hero,bannerPhotos:studioBannerPhotos};
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
+function storefrontSamples(data){
+  const published=(data.portfolio||[]).filter(post=>post.published);
+  const entries=Object.entries(data.studioSamples||{});
+  return Object.fromEntries(entries.flatMap(([product,id])=>{
+    if(!Object.hasOwn(studioSamples,product)||!published.some(post=>post.product===product&&post.images.includes(id)))return [];
+    const {face,quad,variants,color,insideColor,upright}=studioSamples[product];
+    return [[product,{face,quad,variants,color,insideColor,upright,source:`/api/portfolio-media/${id}`}]];
+  }));
+}
 function catalogPayload(data) {
-  return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
+  return {studioSamples:storefrontSamples(data),products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
     ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
@@ -498,7 +526,7 @@ const server = createServer(async (req,res) => {
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|sample-texture)\.js$/);
       if(path==="/categories"){
         const lang=url.searchParams.get("lang");
         const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";

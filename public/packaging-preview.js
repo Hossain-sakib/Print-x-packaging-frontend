@@ -1,3 +1,4 @@
+import { loadSampleTexture } from "./sample-texture.js?v=1";
 import { bindPreviewArtwork, previewFaces } from "./preview-artwork.js?v=1";
 const materials={
   swedish:["#eee5d4","#fff5e7","#c9b799"],
@@ -28,7 +29,7 @@ export function packagingPreview(variants,escape){
 }
 
 function previewMarkup(openView){
-  return `<div class="studio-preview-top"><h2 class="studio-preview-heading">3D preview</h2>
+  return `<div class="studio-preview-top"><h2 class="studio-preview-heading">360° preview</h2>
       <div class="studio-scenes" role="group" aria-label="Preview background">
         <button type="button" data-model-scene="light" aria-pressed="true">Light</button>
         <button type="button" data-model-scene="dark" aria-pressed="false">Dark</button>
@@ -37,10 +38,11 @@ function previewMarkup(openView){
       <div class="viewer-toolbar mt-2"><div class="viewer-views" aria-label="Preview angles">
         <button type="button" class="secondary" data-model-angle="337">Angled</button>
         <button type="button" class="secondary" data-model-angle="0">Front</button>
-        <button type="button" class="secondary" data-model-angle="90">Side</button>
+        <button type="button" class="secondary" data-model-angle="90">Left</button>
+        <button type="button" class="secondary" data-model-angle="270">Right</button>
         <button type="button" class="secondary" data-model-angle="180">Back</button>
       </div><button type="button" class="secondary" data-model-spin aria-pressed="false">Play 360°</button></div>
-      <div class="fields mt-3"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label>Rotation<input type="range" min="0" max="359" value="337" data-box-angle></label>
+      <div class="fields mt-3"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label><span>Rotation <output data-model-degrees>337°</output></span><input type="range" min="0" max="360" value="337" data-box-angle></label>
       ${openView?'<label class="align-self-center"><input type="checkbox" data-box-open checked> Open view</label>':""}
       <button type="button" class="secondary align-self-center" data-model-reset>Reset view</button></div>
       <p class="hint mt-2 mb-0" data-box-sheet></p>`;
@@ -53,10 +55,12 @@ export function polyPreview(){
 function previewControls(viewer,render){
   const canvas=viewer.querySelector("canvas"),angle=viewer.querySelector("[data-box-angle]"),zoom=viewer.querySelector("[data-box-zoom]");
   const angles=[...viewer.querySelectorAll("[data-model-angle]")];
-  const spin=viewer.querySelector("[data-model-spin]");
+  const spin=viewer.querySelector("[data-model-spin]"),degrees=viewer.querySelector("[data-model-degrees]");
   let frame,last,pitch=.55;
   const refresh=()=>{
-    for(const button of angles)button.setAttribute("aria-pressed",String(button.dataset.modelAngle===angle.value));
+    degrees.value=angle.value+"°";
+    angle.setAttribute("aria-valuetext",angle.value+" degrees");
+    for(const button of angles)button.setAttribute("aria-pressed",String(Number(button.dataset.modelAngle)===Number(angle.value)%360));
     render(canvas,Number(angle.value),Number(zoom.value)/100,pitch);
   };
   function stop(){
@@ -76,7 +80,7 @@ function previewControls(viewer,render){
     spin.setAttribute("aria-pressed","true");
     spin.textContent="Pause 360°";
     const tick=time=>{
-      if(!viewer.isConnected)return stop();
+      if(!viewer.isConnected||document.hidden)return stop();
       if(last===undefined)last=time;
       if(time-last>=32){rotate(2);last=time;}
       frame=requestAnimationFrame(tick);
@@ -170,16 +174,18 @@ export function mountPolyPreview(form,viewer,product,rules,t){
   return {notes:artwork.notes,refresh:camera.refresh};
 }
 
-function modelParts(variant,dimensions,paper,open,body){
-  const [length,width,height]=dimensions, scale=1/Math.max(...dimensions);
+function modelParts(variant,dimensions,paper,open,body,sample){
+  const [length,width,height]=sample?.upright?[dimensions[0],dimensions[2],dimensions[1]]:dimensions;
+  const scale=1/Math.max(...dimensions);
   const [l,w,h]=[length*scale,width*scale,height*scale];
   const thickness=Math.min(.035,h*.16,w*.1,l*.1);
-  const [base,baseTop,inner]=materials[paper]||materials.swedish;
-  const sample=body||variant.previewColor;
-  const outer=sample||base;
-  const top=sample||baseTop;
+  const [base,baseTop,stockInterior]=materials[paper]||materials.swedish;
+  const inner=sample?.insideColor||stockInterior;
+  const tint=body||variant.previewColor;
+  const outer=tint||base;
+  const top=tint||baseTop;
   const parts=[];
-  const add=(position,size,color=outer,transform)=>parts.push({position,size,color,transform});
+  const add=(position,size,color=outer,transform,reference)=>parts.push({position,size,color,transform,reference});
   const tray=(x,y,z,a,b,c,window=false)=>{
     add([x,y+thickness/2,z],[a,thickness,b],inner);
     const wallY=y+c/2;
@@ -195,7 +201,7 @@ function modelParts(variant,dimensions,paper,open,body){
     } else add([x,wallY,z+sideZ],[a-thickness*2,c,thickness]);
   };
   const lid=(x,y,z,a,b,c,transform)=>{
-    add([x,y+c-thickness/2,z],[a,thickness,b],top,transform);
+    add([x,y+c-thickness/2,z],[a,thickness,b],top,transform,"lid");
     add([x,y+c/2,z-(b-thickness)/2],[a,c,thickness],outer,transform);
     add([x,y+c/2,z+(b-thickness)/2],[a,c,thickness],outer,transform);
     for(const side of [-1,1])add([x+side*(a-thickness)/2,y+c/2,z],[thickness,c,b],outer,transform);
@@ -208,9 +214,9 @@ function modelParts(variant,dimensions,paper,open,body){
     }
   };
   if(variant.style==="carton"){
-    add([0,h/2,0],[l,h,w]);
+    add([0,h/2,0],[l,h,w],outer,undefined,"front");
     add([0,h-thickness/2,0],[l*.98,thickness,w*.98],top);
-    if(open)add([0,h+thickness*2,-w*.38],[l*.94,w*.16,thickness],top);
+    add([0,h*.95,-w*.493],[l*.96,thickness*.38,thickness*.2],top);
     return parts;
   }
   function insert(z,baseHeight){
@@ -235,7 +241,7 @@ function modelParts(variant,dimensions,paper,open,body){
     insert(shift,h*.81);
     const shellY=h/2;
     for(const side of [-1,1])add([side*(l-thickness)/2,shellY,0],[thickness,h,w]);
-    add([0,h-thickness/2,0],[l,thickness,w],top);
+    add([0,h-thickness/2,0],[l,thickness,w],top,undefined,"lid");
     add([0,thickness/2,0],[l,thickness,w],inner);
     add([0,h*.36,shift+w/2],[l*.23,thickness*1.4,thickness],"#bc9a62");
     return parts;
@@ -252,7 +258,7 @@ function modelParts(variant,dimensions,paper,open,body){
     const pivot=-w/2, opening=open&&["hinged","magnetic"].includes(variant.style)?1.68:0;
     const swing=([x,y,z])=>[x,baseH+(y-baseH)*Math.cos(opening)+(z-pivot)*Math.sin(opening),
       pivot+(z-pivot)*Math.cos(opening)-(y-baseH)*Math.sin(opening)];
-    add([0,baseH+thickness/2,0],[l,thickness,w],top,swing);
+    add([0,baseH+thickness/2,0],[l,thickness,w],top,swing,"lid");
     if(variant.style==="magnetic"){
       add([0,baseH-thickness,w*.5],[l*.9,thickness*2,thickness],outer,swing);
       if(open)for(const side of [-1,1])
@@ -267,64 +273,113 @@ const faces=[
   [[4,5,7,6],1],[[1,0,2,3],.65],[[5,1,3,7],.79],
   [[0,4,6,2],.88],[[6,7,3,2],1.13],[[0,1,5,4],.7]
 ];
-function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false){
+function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false,reference){
   const ctx=canvas.getContext("2d");
   if(!ctx)return;
   const {width,height}=canvas;
   const yaw=-angle*Math.PI/180;
-  function project([x,y,z]){
-    const horizontal=x*Math.cos(yaw)-z*Math.sin(yaw);
-    const depth=x*Math.sin(yaw)+z*Math.cos(yaw);
-    return [horizontal,y*Math.cos(pitch)-depth*Math.sin(pitch),y*Math.sin(pitch)+depth*Math.cos(pitch)];
+  const cosYaw=Math.cos(yaw),sinYaw=Math.sin(yaw),cosPitch=Math.cos(pitch),sinPitch=Math.sin(pitch);
+  const meshes=parts.map(part=>({
+    ...part,corners:Array.from({length:8},(_,i)=>{
+      const point=part.position.map((v,axis)=>v+part.size[axis]*((i&(1<<axis))?.5:-.5));
+      return part.transform?part.transform(point):point;
+    })
+  }));
+  const world=meshes.flatMap(part=>part.corners);
+  const center=[0,1,2].map(axis=>{
+    const values=world.map(point=>point[axis]);
+    return (Math.min(...values)+Math.max(...values))/2;
+  });
+  const radius=Math.max(...world.map(([x,,z])=>Math.hypot(x-center[0],z-center[2])));
+  const halfHeight=Math.max(...world.map(([,y])=>Math.abs(y-center[1])));
+  function project(point){
+    const [x,y,z]=point.map((value,axis)=>value-center[axis]);
+    const horizontal=x*cosYaw-z*sinYaw;
+    const depth=x*sinYaw+z*cosYaw;
+    const vertical=y*cosPitch-depth*sinPitch;
+    const distance=y*sinPitch+depth*cosPitch;
+    const perspective=3.2/(3.2-distance);
+    return [horizontal*perspective,vertical*perspective,distance];
   }
   const artworkTargets=new Map();
   const sideNames=["front","back","right","left"];
-  const polygons=parts.flatMap(({position,size,color,transform})=>{
-    const corners=Array.from({length:8},(_,i)=>{
-      const pt=position.map((v,axis)=>v+size[axis]*((i&(1<<axis))?.5:-.5));
-      return project(transform?transform(pt):pt);
-    });
+  const polygons=meshes.flatMap(({corners,size,color,transform,reference:surface})=>{
+    const projected=corners.map(project);
     return faces.flatMap(([indices,light],index)=>{
-      const points=indices.map(i=>corners[i]),[a,b,c]=points;
+      const points=indices.map(i=>projected[i]),[a,b,c]=points;
       const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
       if(area<=0)return [];
       const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]);
       const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
       const diffuse=Math.max(0,(-.36*nx+.69*ny+.62*area)/Math.hypot(nx,ny,area));
       const ratio=index<2?size[0]/size[1]:index<4?size[2]/size[1]:size[0]/size[2];
-      const face={points,ratio,depth:points.reduce((sum,pt)=>sum+pt[2],0)/4,color,light:light*(.86+.23*diffuse)};
+      const print=surface===reference?.face&&index===(surface==="lid"?4:0);
+      const face={points,ratio,print,depth:points.reduce((sum,pt)=>sum+pt[2],0)/4,color,light:light*(.86+.23*diffuse)};
       const key=!transform&&sideNames[index];
       const score=index<2?size[0]*size[1]:size[1]*size[2];
       if(!decals&&key&&score>(artworkTargets.get(key)?.score||0))artworkTargets.set(key,{face,score});
       return [face];
     });
   }).sort((a,b)=>a.depth-b.depth);
-  const points=polygons.flatMap(face=>face.points);
-  const minX=Math.min(...points.map(pt=>pt[0])),maxX=Math.max(...points.map(pt=>pt[0]));
-  const minY=Math.min(...points.map(pt=>pt[1])),maxY=Math.max(...points.map(pt=>pt[1]));
-  const zoom=Math.min(width*.78/(maxX-minX),height*.73/(maxY-minY))*magnification;
-  const x=width/2-(minX+maxX)*zoom/2,y=height/2+(minY+maxY)*zoom/2;
+  const maximumDepth=radius*cosPitch+halfHeight*sinPitch;
+  const perspectiveCover=1/(1-maximumDepth/3.2);
+  const zoom=Math.min(width*.46/radius,height*.43/(halfHeight*cosPitch+radius*sinPitch))
+    *magnification/perspectiveCover;
+  const x=width/2,y=height*.47;
   ctx.clearRect(0,0,width,height);
-  const ground=Math.min(height*.94,y-minY*zoom+height*.025);
-  const shadow=ctx.createRadialGradient(width/2,ground,4,width/2,ground,Math.max(30,(maxX-minX)*zoom*.69));
-  shadow.addColorStop(0,canvas.dataset.scene==="dark"?"#000b":"#25344550");shadow.addColorStop(1,"#26384000");
-  ctx.save();
-  ctx.translate(0,ground);ctx.scale(1,.15);ctx.translate(0,-ground);
-  ctx.fillStyle=shadow;ctx.fillRect(0,0,width,height*2);ctx.restore();
   const screen=([px,py])=>[x+px*zoom,y-py*zoom];
+  const ground=Math.min(...world.map(point=>point[1]));
+  const groups=new Map();
+  for(const part of meshes){
+    if(!part.corners.some(point=>point[1]<=ground+.04))continue;
+    const group=part.position[0]<center[0]?"left":"right";
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(...part.corners.filter(point=>point[1]<=ground+.04));
+  }
+  for(const points of groups.values()){
+    const projected=points.map(point=>screen(project([point[0],ground,point[2]])));
+    const xs=projected.map(point=>point[0]),ys=projected.map(point=>point[1]);
+    const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2+height*.012;
+    const size=Math.max(24,(Math.max(...xs)-Math.min(...xs))*.68);
+    const depth=Math.max(7,(Math.max(...ys)-Math.min(...ys))*.7);
+    ctx.save();
+    ctx.translate(cx,cy);ctx.scale(size,depth);
+    const shadow=ctx.createRadialGradient(0,0,.1,0,0,1);
+    shadow.addColorStop(0,canvas.dataset.scene==="dark"?"#0009":"#252b364b");
+    shadow.addColorStop(1,"#26384000");
+    ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
   const mapped=new Map([...artworkTargets].map(([key,value])=>[value.face,key]));
   function texture(points,art,surfaceRatio){
     if(!art)return;
-    const [origin,right,,upper]=points.map(screen);
-    const dx=[right[0]-origin[0],right[1]-origin[1]];
-    const dy=[origin[0]-upper[0],origin[1]-upper[1]];
+    const [bottomLeft,bottomRight,topRight,topLeft]=points.map(screen);
     const imageRatio=art.image.naturalWidth/art.image.naturalHeight;
-    const w=art.size*Math.min(1,imageRatio/surfaceRatio);
-    const h=art.size*Math.min(1,surfaceRatio/imageRatio);
+    const w=art.full?1:art.size*Math.min(1,imageRatio/surfaceRatio);
+    const h=art.full?1:art.size*Math.min(1,surfaceRatio/imageRatio);
+    const left=(1-w)/2+art.x,top=(1-h)/2+art.y;
+    if(!(w>0&&h>0))return;
+    const projectUV=(u,v)=>topLeft.map((value,i)=>
+      ((1-u)*value+u*topRight[i])*(1-v)+((1-u)*bottomLeft[i]+u*bottomRight[i])*v);
     ctx.save();
-    ctx.setTransform(dx[0],dx[1],dy[0],dy[1],upper[0],upper[1]);
-    ctx.beginPath();ctx.rect(0,0,1,1);ctx.clip();
-    ctx.drawImage(art.image,(1-w)/2+art.x,(1-h)/2+art.y,w,h);
+    ctx.beginPath();
+    for(const [i,[px,py]] of [topLeft,topRight,bottomRight,bottomLeft].entries())ctx[i?"lineTo":"moveTo"](px,py);
+    ctx.closePath();ctx.clip();
+    for(let row=0;row<4;row++){
+      const v0=row/4,v1=(row+1)/4;
+      const a=projectUV(left,top+v0*h),b=projectUV(left+w,top+v0*h);
+      const c=projectUV(left,top+v1*h),d=projectUV(left+w,top+v1*h);
+      for(const tri of [[a,b,c],[d,c,b]]){
+        const [origin,right,down]=tri,inverted=origin===d;
+        ctx.save();
+        ctx.beginPath();ctx.moveTo(...origin);ctx.lineTo(...right);ctx.lineTo(...down);ctx.closePath();ctx.clip();
+        ctx.setTransform(right[0]-origin[0],right[1]-origin[1],down[0]-origin[0],down[1]-origin[1],origin[0],origin[1]);
+        const height=art.image.naturalHeight||art.image.height;
+        const width=art.image.naturalWidth||art.image.width;
+        if(inverted){ctx.translate(1,1);ctx.scale(-1,-1);}
+        ctx.drawImage(art.image,0,v0*height,width,(v1-v0)*height,0,0,1,1);
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
   for(const face of polygons){
@@ -333,7 +388,7 @@ function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false){
     ctx.closePath();
     const rgb=face.color.slice(1).match(/../g).map(channel=>Math.min(255,Math.round(parseInt(channel,16)*face.light)));
     const tone=factor=>`rgb(${rgb.map(channel=>Math.min(255,Math.round(channel*factor))).join(",")})`;
-    const finish=ctx.createLinearGradient(x+minX*zoom,y-maxY*zoom,x+maxX*zoom,y-minY*zoom);
+    const finish=ctx.createLinearGradient(width*.18,height*.14,width*.83,height*.86);
     finish.addColorStop(0,tone(1.08));
     finish.addColorStop(.47,tone(1.015));
     if(film){
@@ -342,7 +397,9 @@ function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false){
     }
     finish.addColorStop(1,tone(.86));
     ctx.fillStyle=finish;ctx.fill();
-    if(mapped.has(face))texture(face.points,artwork?.face(mapped.get(face)),face.ratio);
+    const custom=mapped.has(face)?artwork?.face(mapped.get(face)):null;
+    if(custom)texture(face.points,custom,face.ratio);
+    else if(face.print&&reference?.image)texture(face.points,{image:reference.image,full:true,x:0,y:0},face.ratio);
     ctx.strokeStyle="#151a252d";ctx.lineWidth=.7;ctx.stroke();
   }
   for(const [key,[[cx,cy,cz],[w,h]]] of Object.entries(decals||{})){
@@ -355,8 +412,9 @@ function draw(canvas,parts,angle,magnification,pitch,artwork,decals,film=false){
 const paperNames={swedish:"Swedish board",duplex:"Duplex",kraft:"Brown kraft",rigid:"24 oz rigid board"};
 const finishNames={liner:"Inner liner",foil:"Foil print",uv:"Spot UV"};
 
-export function mountPackagingPreview(form,viewer,variants,rules,t){
-  let artwork;
+export function mountPackagingPreview(form,viewer,variants,rules,t,sample){
+  let artwork,sampleImage;
+  const sampleToggle=viewer.querySelector("[data-sample-design]");
   const open=viewer.querySelector("[data-box-open]"),sheet=viewer.querySelector("[data-box-sheet]");
   const variantField=form.elements.variant,paperField=form.elements.modelPaper;
   const boxType=form.elements.boxType;
@@ -365,11 +423,13 @@ export function mountPackagingPreview(form,viewer,variants,rules,t){
   const colors=form.elements.modelColors,lamination=form.elements.modelLamination;
   const finishPanel=form.querySelector("[data-model-finishes]");
   function selected(){return variants.find(item=>item.id===variantField.value)||variants[0];}
+  const sampleApplies=()=>!!sample&&(!sample.variants||sample.variants.includes(selected().id));
+  const showSample=()=>sampleApplies()&&sampleToggle?.checked&&!artwork?.color;
   const camera=previewControls(viewer,(canvas,angle,zoom,pitch)=>{
     const variant=selected(),input=dims.map(previewInches);
     const dimensions=input.every(n=>n>=.1&&n<=100)?input:variant.dimensions;
     const glossy=lamination.value==="glossy";
-    draw(canvas,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked,artwork?.color),angle,zoom,pitch,artwork,undefined,glossy);
+    draw(canvas,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked,artwork?.color||(showSample()?sample.color:undefined),sampleApplies()?sample:undefined),angle,zoom,pitch,artwork,undefined,glossy,showSample()?{face:sample.face,image:sampleImage}:undefined);
     const [l,w,h]=dimensions;
     const cut=variant.cutSheet;
     const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
@@ -379,6 +439,10 @@ export function mountPackagingPreview(form,viewer,variants,rules,t){
   });
   function setVariant(saved={}){
     const variant=selected();
+    if(sampleToggle){
+      sampleToggle.closest("label").hidden=!sampleApplies();
+      if(showSample()&&variant.style==="hinged"&&sample.face==="lid")open.checked=false;
+    }
     for(const button of form.querySelectorAll("[data-model-family]")){
       const family=variant.style==="magnetic"?"magnetic":"paper";
       button.setAttribute("aria-pressed",String(button.dataset.modelFamily===family));
@@ -439,6 +503,16 @@ export function mountPackagingPreview(form,viewer,variants,rules,t){
     };
   }
   setVariant();
+  if(sampleToggle){
+    sampleToggle.onchange=()=>{
+      if(showSample()&&selected().style==="hinged"&&sample.face==="lid")open.checked=false;
+      camera.refresh();
+    };
+    loadSampleTexture(sample).then(image=>{
+      sampleImage=image;
+      camera.refresh();
+    }).catch(()=>{sampleToggle.closest("label").hidden=true;});
+  }
   return {
     restore:setVariant,refresh:camera.refresh,
     variant:selected,
