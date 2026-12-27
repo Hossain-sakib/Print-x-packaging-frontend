@@ -5,7 +5,7 @@ export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
 
 const categories={
-  "Shopping Bags":"bags","Apparel Packaging":"hanger","Corrugated Packaging":"layers",
+  "Shopping Bags":"bags","Poly Packaging":"bags","Apparel Packaging":"hanger","Corrugated Packaging":"layers",
   "Food Packaging":"food","Perfume Packaging":"perfume","Magnetic Packaging":"magnet","Drawer Packaging":"drawer"
 };
 export const categoryIcon=category=>Object.hasOwn(categories,category)?categories[category]:"box";

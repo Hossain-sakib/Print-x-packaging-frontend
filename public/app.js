@@ -3,7 +3,7 @@ import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=38";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=40";
 import { icon } from "./icons.js?v=38";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=29";
 import { footerMarkup } from "./footer.js?v=38";
@@ -459,8 +459,9 @@ async function productPage(){
   };
 }
 async function mountProductConfig(form,product,channels,model){
-  const groups=product.customization?.groups||[];
-  const online=()=>model?.variant().priced || product.pricing?.enabled===true;
+  const poly=product.polyPricing;
+  const groups=poly?[]:product.customization?.groups||[];
+  const online=()=>poly || model?.variant().priced || product.pricing?.enabled===true;
   const quote=form.querySelector("[data-config-quote]"), primary=form.querySelector("[data-config-submit]");
   const status=form.querySelector(".draft-state");
   const autosave=await designDraft(product.id,text=>message(status,text));
@@ -475,12 +476,13 @@ async function mountProductConfig(form,product,channels,model){
     const fields=new FormData(form);
     const notes=[...(model?.details()||[]),fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
     return {quantity:Number(fields.get("quantity")),brief:notes,
+      ...(poly?Object.fromEntries(["width","length","thickness","colors"].map(key=>[key,Number(fields.get(key))])):{}),
       ...(model?.variant().priced?{variant:model.variant().id,finishes:model.finishes(),boxType:model.boxType(),...model.production()}:{}),
       selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
   function update(){
     clearTimeout(timer);
-    const minimum=model?.variant().production?.minimum??(product.pricing?.enabled?product.pricing.minimum:1);
+    const minimum=poly?.minimum??model?.variant().production?.minimum??(product.pricing?.enabled?product.pricing.minimum:1);
     form.elements.quantity.min=minimum;
     const revisionNow=++revision;
     estimate=undefined;
@@ -511,7 +513,8 @@ async function mountProductConfig(form,product,channels,model){
       const item=group.choices.find(choice=>choice.id===design.selections[group.id]);
       return item?[group.name+": "+item.name]:[];
     });
-    const details=[`Quantity: ${design.quantity}`,...options,design.brief].filter(Boolean).join("\n");
+    const polySpecs=poly?[`Dimensions: ${design.width} × ${design.length} in`,`Thickness: ${design.thickness} mm`,`Print colors: ${design.colors}`]:[];
+    const details=[`Quantity: ${design.quantity}`,...polySpecs,...options,design.brief].filter(Boolean).join("\n");
     if(!online())contact({name:product.name,details},channels);
     else if(estimate)showOrder(product,design,Math.round(estimate.total*100),channels,details+`\nEstimate: ${bdt(estimate.total)}`);
   };
@@ -560,13 +563,20 @@ async function studio(){
   }
   if(product.id!=="shopping-bag"||!product.studio){
     const photo=productImages(data,product)[0];
-    const groups=product.customization?.groups||[];
+    const poly=product.polyPricing;
+    const groups=poly?[]:product.customization?.groups||[];
     const model=product.packaging?.length?packagingPreview(product.packaging,esc):null;
-    const online=product.pricing?.enabled===true, minimum=online?product.pricing.minimum:1;
+    const online=!!poly||product.pricing?.enabled===true, minimum=poly?.minimum??(online?product.pricing.minimum:1);
     main.innerHTML=header()+`<section class="shell"><div class="studio-title"><h1>${esc(product.name)}</h1>${picker}</div><div class="studio studio-product-workbench">
-      <article class="panel" id="product-preview">${model?.viewer||catalogVisual(photo,product.name,"studio-product-photo")}<p class="mt-3 mb-0">${esc(product.description)}</p></article>
+      <article class="panel" id="product-preview">${model?.viewer||(photo||!poly?catalogVisual(photo,product.name,"studio-product-photo"):`<h2>${esc(product.name)}</h2><p class="mb-0">${t("Minimum order")} · ${minimum.toLocaleString()}</p>`)}<p class="mt-3 mb-0">${esc(product.description)}</p></article>
       <section class="panel studio-config"><h2>Configure your packaging</h2><form id="product-config">
         ${model?.fields||""}
+        ${poly?`<div class="fields">
+          <label>${t("Width")} (in)<input name="width" type="number" min=".01" max="100" step="any" required></label>
+          <label>${t("Length")} (in)<input name="length" type="number" min=".01" max="100" step="any" required></label>
+          <label>${t("Thickness")} (mm)<select name="thickness" class="form-select" required>${poly.thicknesses.map(value=>`<option value="${value}">${value} mm</option>`).join("")}</select></label>
+          <label>${t("Print colors")}<input name="colors" type="number" min="0" max="32" step="1" value="1" required></label>
+        </div>`:""}
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label>
         ${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
         <label>Additional requirements<textarea name="brief" maxlength="750" rows="4"></textarea></label>
@@ -978,7 +988,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=39");
+    const {openAdmin}=await import("./admin.js?v=40");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

@@ -83,6 +83,10 @@ async function admin(){
     element.innerHTML=`<summary>${title}</summary><form><div class="fields">${fields.map(f=>field(f,data,action==="contact"?data.contact:action==="site"?data.site:action==="products"?{visible:false}:action==="profile"?user:action==="cod"?{enabled:data.cod}:{})).join("")}</div><button>Save</button>${action==="banner"?'<button type="button" class="secondary" data-preview>Preview</button>':""}<p class="status" role="status"></p></form>`;
     const form=element.querySelector("form"),status=form.querySelector(".status"),button=form.querySelector("button");
     const existing=form.querySelector("select[name=id]");
+    if(action==="productPricing"&&existing){
+      const dedicated=new Set(data.products.filter(item=>item.polyPricing||item.id==="shopping-bag").map(item=>item.id));
+      for(const option of [...existing.options])if(dedicated.has(option.value))option.remove();
+    }
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
       const match=action==="productPricing"?selected?.pricing||{minimum:1,unitPrice:0,setup:0,enabled:false}:selected;
@@ -214,7 +218,7 @@ async function admin(){
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
       rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set production costs under Actions. Tiers replace the base cost at their minimum quantity. The shared markup is applied to the resulting total.</p>
-        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag").map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
+        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
           <h3>Customization options</h3><div data-groups></div><button type="button" class="secondary" data-add-group>Add option group</button>
@@ -277,7 +281,7 @@ async function admin(){
       const modelsPanel=document.createElement("section");
       modelsPanel.className="panel";
       modelsPanel.innerHTML=`<h2>3D models and production rules</h2>
-        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(item=>item.id!=="shopping-bag").map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
+        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(item=>item.id!=="shopping-bag"&&!item.polyPricing).map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
         <fieldset disabled>
           <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
           <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
@@ -324,6 +328,42 @@ async function admin(){
         finally{button.disabled=false;}
       };
       section.append(modelsPanel);
+      const polyItems=data.products.filter(item=>item.polyPricing);
+      if(polyItems.length&&data.polyRuleFields){
+        const polyPanel=document.createElement("section");
+        polyPanel.className="panel";
+        const fields=Object.entries(data.polyRuleFields);
+        polyPanel.innerHTML=`<h2>Poly Packaging pricing</h2>
+          <p class="hint">Width and length are entered in inches. Thickness uses the listed mm values. The calculator adds the selling price addition per piece.</p>
+          <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${polyItems.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
+          <fieldset disabled><div class="fields">${fields.map(([key,field])=>`<label>${esc(field.label)}<input name="${esc(key)}" type="number" min="${field.minimum}" max="1000000" step="${field.integer?"1":"any"}" required></label>`).join("")}
+          <label>Thickness options (mm)<input name="thicknesses" maxlength="150" placeholder="10, 12, 14, 16, 18" required></label></div>
+          <div class="actions"><button>Save poly pricing</button></div>
+          </fieldset><p class="status" role="status"></p></form>`;
+        const form=polyPanel.querySelector("form"),status=form.querySelector(".status");
+        const button=form.querySelector("button");
+        form.elements.product.onchange=()=>{
+          const settings=data.products.find(item=>item.id===form.elements.product.value)?.polyPricing;
+          form.querySelector("fieldset").disabled=!settings;
+          for(const [key] of fields)form.elements[key].value=settings?.[key]??"";
+          form.elements.thicknesses.value=settings?.thicknesses.join(", ")??"";
+          message(status,"");
+        };
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          button.disabled=true;
+          const thicknesses=form.elements.thicknesses.value.split(",").map(value=>Number(value.trim()));
+          const values=Object.fromEntries(fields.map(([key])=>[key,form.elements[key].valueAsNumber]));
+          try{
+            const id=form.elements.product.value;
+            await api("/api/admin",{action:"polyPricing",values:{...values,id,thicknesses}},crypto.randomUUID());
+            data=await api("/api/admin");
+            message(status,"Poly pricing saved.");
+          }catch(error){message(status,error.message,true);}
+          finally{button.disabled=false;}
+        };
+        section.append(polyPanel);
+      }
 
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';

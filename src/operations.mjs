@@ -1,3 +1,4 @@
+import { validatePolyPricing } from "./poly-pricing.mjs";
 import { validatePackaging } from "./packaging-models.mjs";
 import { validateProductRules } from "./product-rules.mjs";
 const need = (ok, message) => { if (!ok) throw Error(message); };
@@ -17,7 +18,7 @@ export const siteDefaults={
   heroProduct:"",showBuiltInSlides:true
 };
 export const permissions = {
-  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", polyPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -120,21 +121,27 @@ export function change(data, action, x, id, date) {
       data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
       return "storefront";
     }
+    case "polyPricing": {
+      const product=pick(data,"products",x.id);
+      need(!!product.polyPricing,"Choose a poly packaging product.");
+      product.polyPricing=validatePolyPricing(x);
+      return product.id;
+    }
     case "packaging": {
       const product=pick(data,"products",x.id);
-      need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
+      need(product.id!=="shopping-bag"&&!product.polyPricing,"Use the dedicated pricing editor for this product.");
       product.packaging=validatePackaging(x);
       return product.id;
     }
     case "productRules": {
       const product=pick(data,"products",x.id);
-      need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
+      need(product.id!=="shopping-bag"&&!product.polyPricing,"Use the dedicated pricing editor for this product.");
       product.customization=validateProductRules(x);
       return product.id;
     }
     case "productPricing": {
       const product=pick(data,"products",x.id);
-      need(product.id!=="shopping-bag","Use the Shopping Bag pricing editor.");
+      need(product.id!=="shopping-bag"&&!product.polyPricing,"Use the dedicated pricing editor for this product.");
       const minimum=n("minimum",1), unitPrice=n("unitPrice"), setup=n("setup");
       need(!x.enabled || unitPrice>0 || setup>0,"Enter a price before enabling estimates.");
       product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup};

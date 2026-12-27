@@ -1,3 +1,4 @@
+import { polyEstimate, polyProducts, polyRuleFields } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
@@ -328,7 +329,19 @@ transaction(()=>{
   data.packagingModelsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.polyProductsV1)return;
+  for(const preset of polyProducts){
+    const product=data.products.find(item=>item.id===preset.id);
+    if(product)product.polyPricing??=structuredClone(preset.polyPricing);
+    else data.products.push({...structuredClone(preset),category:"Poly Packaging",visible:true,studio:false});
+  }
+  data.polyProductsV1=true;
+  write(data);
+});
 function productEstimate(product, design, config) {
+  if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
   if(design.variant!==undefined && product.packaging?.variants.some(item=>item.rates||item.production))return packagingEstimate(product,design,config);
   return configuredEstimate(product,design,config.rates.markup);
@@ -371,8 +384,8 @@ function storefrontSettings(data) {
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
-  return {products:storefrontProducts(data).map(({pricing,customization,packaging,...product})=>({
-    ...product,packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
+  return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
+    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
@@ -682,7 +695,7 @@ const server = createServer(async (req,res) => {
         site:can("catalog") ? storefrontSettings(d) : undefined,
         portfolio:can("catalog") ? (d.portfolio||[]) : [],
         articles:can("marketing")?(d.articles||[]):[],customRequests:can("orders")?(d.customRequests||[]):[],
-        rules:can("catalog") ? d.rules : undefined, audit:can("admin") ? d.audit : [],
+        rules:can("catalog") ? d.rules : undefined, polyRuleFields:can("catalog")?polyRuleFields:undefined, audit:can("admin") ? d.audit : [],
         staff:can("admin") ? db.prepare("SELECT email,name,role FROM users").all() : [],
         integrations:can("admin") ? db.prepare("SELECT kind,provider,updated,0 AS verified FROM integrations").all() : []
       });
