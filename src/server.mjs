@@ -1,4 +1,4 @@
-import { polyEstimate, polyProducts, polyRuleFields } from "./poly-pricing.mjs";
+import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
@@ -340,6 +340,18 @@ transaction(()=>{
   data.polyProductsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.receiptPocketV1)return;
+  const product=data.products.find(item=>item.id==="mailer-poly");
+  if(product?.polyPricing){
+    product.polyPricing.receiptPocket??={...receiptPocketDefaults};
+    product.details||="An optional receipt pocket can be sized to fit the mailer.";
+    product.detailsBn||="মেইলারের মাপ অনুযায়ী ঐচ্ছিক রসিদের পকেট যোগ করা যায়।";
+  }
+  data.receiptPocketV1=true;
+  write(data);
+});
 function productEstimate(product, design, config) {
   if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
@@ -385,7 +397,7 @@ function storefrontSettings(data) {
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
-    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
+    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:storefrontProducts(data).some(product=>product.id===banner.imageProduct)?productPhoto(data,{id:banner.imageProduct}):""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),

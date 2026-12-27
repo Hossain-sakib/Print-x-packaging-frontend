@@ -1,4 +1,7 @@
 const bangla = {
+  "Add receipt pocket":"রসিদের পকেট যোগ করুন","Receipt pocket size":"রসিদের পকেটের মাপ",
+  "Pocket width":"পকেটের প্রস্থ","Pocket length":"পকেটের দৈর্ঘ্য",
+  "Length":"দৈর্ঘ্য","Thickness":"পুরুত্ব",
   "Cart":"কার্ট","Your cart":"আপনার কার্ট","Add to cart":"কার্টে রাখুন","Checkout":"অর্ডার চূড়ান্ত করুন","Remove":"সরান",
   "Track order":"অর্ডারের খবর নিন","Track your order":"আপনার অর্ডারের খবর দেখুন","Order confirmation":"অর্ডার নিশ্চিতকরণ",
   "Payment instructions":"পেমেন্টের নিয়ম","Account dashboard":"আমার অ্যাকাউন্ট","Profile":"প্রোফাইল",

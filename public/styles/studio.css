@@ -164,3 +164,37 @@
   cursor:grab;touch-action:pan-y;
 }
 .box-model-preview:active{cursor:grabbing}
+
+.box-model-preview{
+  background:radial-gradient(ellipse at 42% 32%,#fffcf5 0%,#ebebe6 55%,#d5d9d9 100%);
+}
+.box-model-preview[data-scene="dark"]{
+  background:radial-gradient(ellipse at 44% 32%,#5a626d 0%,#2d333a 55%,#172025 100%);
+}
+.design-studio .studio-bag-workbench .preview:not([data-scene="dark"]){
+  background:radial-gradient(ellipse at 42% 31%,#fffdf6 0%,#edede7 54%,#d7dddc 100%);
+}
+.design-studio .preview .bag-shadow{
+  background:radial-gradient(ellipse,#26313a70 0%,#26313a32 35%,#26313a10 62%,transparent 77%);
+  filter:blur(8px);
+}
+
+.design-studio .bag :is(.front,.back){
+  background:
+    linear-gradient(180deg,#fff4 0 1%,#211a1526 2% 3%,transparent 4% 90%,#211a1524 100%),
+    linear-gradient(111deg,#fff6,transparent 51%,#241a1629),
+    repeating-linear-gradient(27deg,#fff1 0 1px,transparent 1px 4px),var(--paper);
+  box-shadow:inset 2px 0 5px #33251c3b,inset -3px 0 6px #33251c35,inset 0 -6px 9px #1e151522;
+}
+.design-studio .bag .bag-interior{
+  background:linear-gradient(105deg,#17131abc,#382c2466 49%,#141015cc),var(--paper);
+  box-shadow:inset 0 0 5px #17121a77;
+}
+.studio-picks [data-model-family][aria-pressed=true]{
+  border-color:#b81632;background:#fce7ed;color:#91162b;
+}
+
+.studio-product-workbench .studio-group .fields+.fields,.studio-product-workbench .studio-group .fields+div{
+  margin-top:10px;
+}
+.studio-product-workbench .studio-purchase .quote{margin-top:0}

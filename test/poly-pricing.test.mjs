@@ -21,3 +21,17 @@ test("enforces editable thickness and minimum order rules",()=>{
   assert.throws(()=>polyEstimate(updated,{...design,thickness:14}),/quantity/);
   assert.equal(polyEstimate(updated,{...design,quantity:4000,thickness:14}).perUnit,6.33);
 });
+
+test("prices a mailer receipt pocket using its own dimensions and film rate",()=>{
+  const original={...polyProducts[0].polyPricing,receiptPocket:{thickness:4,poundPrice:140}};
+  const order={...design,receiptPocket:{width:4,length:6}};
+  const estimate=polyEstimate(original,order);
+  assert.equal(estimate.total,16977.6);
+  assert.equal(estimate.perUnit,5.66);
+  assert.deepEqual(estimate.selected.at(-1),{group:"Receipt pocket",option:"4 × 6 in (W × L), 4 mm"});
+  const updated=validatePolyPricing({...original,receiptPocket:{thickness:4,poundPrice:150}},original);
+  assert.equal(polyEstimate(updated,order).total,17016);
+  assert.throws(()=>polyEstimate(original,{...order,receiptPocket:{width:11,length:6}}),/fit the mailer/);
+  assert.throws(()=>polyEstimate(polyProducts[1].polyPricing,order),/does not support/);
+  assert.equal(polyEstimate(original,design).total,16440);
+});

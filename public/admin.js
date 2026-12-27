@@ -338,12 +338,20 @@ async function admin(){
           <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${polyItems.map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
           <fieldset disabled><div class="fields">${fields.map(([key,field])=>`<label>${esc(field.label)}<input name="${esc(key)}" type="number" min="${field.minimum}" max="1000000" step="${field.integer?"1":"any"}" required></label>`).join("")}
           <label>Thickness options (mm)<input name="thicknesses" maxlength="150" placeholder="10, 12, 14, 16, 18" required></label></div>
+          <fieldset data-pocket-rates hidden disabled><legend>Receipt pocket rates</legend><div class="fields">
+            <label>Pocket thickness (mm)<input name="pocketThickness" type="number" min=".01" max="1000" step="any" required></label>
+            <label>Pocket film price per pound (Tk)<input name="pocketPoundPrice" type="number" min="0" max="1000000" step="any" required></label>
+          </div></fieldset>
           <div class="actions"><button>Save poly pricing</button></div>
           </fieldset><p class="status" role="status"></p></form>`;
         const form=polyPanel.querySelector("form"),status=form.querySelector(".status");
         const button=form.querySelector("button");
         form.elements.product.onchange=()=>{
           const settings=data.products.find(item=>item.id===form.elements.product.value)?.polyPricing;
+          const pocketFields=form.querySelector("[data-pocket-rates]");
+          pocketFields.disabled=pocketFields.hidden=!settings?.receiptPocket;
+          form.elements.pocketThickness.value=settings?.receiptPocket?.thickness??"";
+          form.elements.pocketPoundPrice.value=settings?.receiptPocket?.poundPrice??"";
           form.querySelector("fieldset").disabled=!settings;
           for(const [key] of fields)form.elements[key].value=settings?.[key]??"";
           form.elements.thicknesses.value=settings?.thicknesses.join(", ")??"";
@@ -354,6 +362,10 @@ async function admin(){
           button.disabled=true;
           const thicknesses=form.elements.thicknesses.value.split(",").map(value=>Number(value.trim()));
           const values=Object.fromEntries(fields.map(([key])=>[key,form.elements[key].valueAsNumber]));
+          if(!form.querySelector("[data-pocket-rates]").disabled)values.receiptPocket={
+            thickness:form.elements.pocketThickness.valueAsNumber,
+            poundPrice:form.elements.pocketPoundPrice.valueAsNumber
+          };
           try{
             const id=form.elements.product.value;
             await api("/api/admin",{action:"polyPricing",values:{...values,id,thicknesses}},crypto.randomUUID());

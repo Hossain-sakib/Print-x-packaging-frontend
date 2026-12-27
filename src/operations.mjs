@@ -124,7 +124,7 @@ export function change(data, action, x, id, date) {
     case "polyPricing": {
       const product=pick(data,"products",x.id);
       need(!!product.polyPricing,"Choose a poly packaging product.");
-      product.polyPricing=validatePolyPricing(x);
+      product.polyPricing=validatePolyPricing(x,product.polyPricing);
       return product.id;
     }
     case "packaging": {
