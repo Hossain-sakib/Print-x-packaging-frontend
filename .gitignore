@@ -4,3 +4,7 @@ data/
 node_modules/
 
 /public/styles/bootstrap.min.css
+
+/public/three.module.min.js
+/public/three.core.min.js
+/public/three.LICENSE.txt

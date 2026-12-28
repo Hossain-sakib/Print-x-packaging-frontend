@@ -1,13 +1,12 @@
-import { loadSampleTexture } from "./sample-texture.js?v=1";
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=1";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=6";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=8";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=42";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=33";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=34";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -387,7 +386,7 @@ async function catalog(){
     <div class="product-grid">${data.products.map(product=>{
       const photo=productImages(data,product)[0];
       return `<article class="product-tile${photo?"":" product-tile-without-photo"}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
-      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a><button class="secondary card-contact" data-contact="${esc(product.id)}">${icon("message")} Contact us</button></div></div></article>`;
+      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize</a></div></div></article>`;
     }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
@@ -407,9 +406,6 @@ async function catalog(){
   };
   for(const field of main.querySelectorAll('.header form[action="/search"] [name=q]'))field.value=query.get("q")||"";
   search.oninput();
-  for(const button of main.querySelectorAll("[data-contact]")){
-    button.onclick=()=>contact(data.products.find(item=>item.id===button.dataset.contact),data.contact);
-  }
   main.querySelector("[data-general]").onclick=()=>contact({name:"Print X Packaging"},data.contact);
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
     const observer=new IntersectionObserver(entries=>{
@@ -460,10 +456,6 @@ async function productPage(){
     for(const other of thumbnails)other.setAttribute("aria-pressed",String(other===thumbnail));
   };
 }
-function studioSampleControl(sample){
-  return sample?`<label class="studio-sample-option"><input type="checkbox" data-sample-design checked>
-    ${t("Show photographed artwork")}</label>`:"";
-}
 function studioReferencePhotos(data,product){
   const images=productImages(data,product);
   if(!images.length)return {before:"",after:"",mount(){}};
@@ -496,13 +488,32 @@ function studioReferencePhotos(data,product){
 }
 function studioSteps(controls){
   const groups=[...controls.querySelectorAll(".studio-group")],steps=[...controls.querySelectorAll("[data-step]")];
-  function select(index){
+  const form=controls.querySelector("form");
+  const nav=document.createElement("div");
+  nav.className="studio-step-nav";
+  nav.innerHTML=`<button type="button" class="secondary" data-step-back>${t("Back")}</button><button type="button" data-step-next></button>`;
+  form.append(nav);
+  const back=nav.querySelector("[data-step-back]"),next=nav.querySelector("[data-step-next]");
+  let active=0;
+  function select(index,focus=false){
+    active=index;
     for(const [step,group] of groups.entries()){
       group.hidden=step!==index;
       steps[step].setAttribute("aria-pressed",String(step===index));
     }
+    back.hidden=index===0;
+    next.hidden=index===groups.length-1;
+    if(!next.hidden)next.textContent=t("Continue");
+    if(focus)steps[index].focus();
   }
   steps.forEach((button,index)=>button.onclick=()=>select(index));
+  back.onclick=()=>select(active-1,true);
+  next.onclick=()=>{
+    const invalid=[...groups[active].querySelectorAll("input,select,textarea")]
+      .find(field=>field.willValidate&&!field.validity.valid);
+    if(invalid){invalid.reportValidity();return;}
+    select(active+1,true);
+  };
   controls.addEventListener("invalid",event=>{
     const group=event.target.closest(".studio-group");
     if(group&&group.hidden)select(groups.indexOf(group));
@@ -514,10 +525,23 @@ function studioDrawer(controls,arrangePurchase){
   const sheet=main.querySelector("#studio-sheet"),home=controls.parentElement;
   const trigger=main.querySelector("#open-studio-controls");
   const phone=matchMedia("(max-width: 760px)");
+  const preview=main.querySelector(".studio-canvas .model-stage,.studio-canvas .preview");
+  const peek=sheet.querySelector(".studio-live-peek");
+  const placeholder=document.createElement("div");
+  placeholder.hidden=true;
+  placeholder.setAttribute("aria-hidden","true");
+  preview?.before(placeholder);
+  function restorePreview(){
+    if(!preview||peek.hidden)return;
+    placeholder.after(preview);
+    placeholder.hidden=true;
+    peek.hidden=true;
+  }
   function arrange(){
     if(phone.matches)sheet.querySelector(".studio-sheet-content").append(controls);
     else{
       if(sheet.open)sheet.close();
+      restorePreview();
       home.prepend(controls);
     }
     arrangePurchase?.(phone.matches);
@@ -525,9 +549,18 @@ function studioDrawer(controls,arrangePurchase){
   phone.addEventListener("change",arrange);
   arrange();
   trigger.onclick=()=>{
-    if(!sheet.open){sheet.showModal();trigger.setAttribute("aria-expanded","true");}
+    if(sheet.open)return;
+    if(preview){
+      placeholder.style.height=preview.getBoundingClientRect().height+"px";
+      placeholder.hidden=false;
+      peek.hidden=false;
+      peek.append(preview);
+    }
+    sheet.showModal();
+    trigger.setAttribute("aria-expanded","true");
   };
   sheet.addEventListener("close",()=>{
+    restorePreview();
     trigger.setAttribute("aria-expanded","false");
     if(phone.matches)trigger.focus();
   });
@@ -541,7 +574,7 @@ function studioDrawerMarkup(title,initial){
     <button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} ${t("Customize")}</button></div>
     <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">${title}</h2>
     <button type="button" id="close-studio-controls" class="secondary" aria-label="${t("Close customization")}">✕</button></div>
-    <div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>${t("Estimated total")}</span><strong id="sheet-quote">${t(initial)}</strong></div>
+    <div class="studio-live-peek" hidden></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>${t("Estimated total")}</span><strong id="sheet-quote">${t(initial)}</strong></div>
     <button type="button" id="done-studio-controls">${t("Back to preview")}</button></div></dialog>`;
 }
 
@@ -602,7 +635,8 @@ async function mountProductConfig(form,product,channels,model,polyScene){
     const priced=online();
     const valid=[...form.elements].every(field=>!field.willValidate||field.validity.valid);
     primary.disabled=priced||!valid;
-    primary.textContent=t(priced?"Place order":"Contact us for pricing");
+    primary.textContent=t(priced?"Place order":"Request a quote");
+    main.querySelector("#product-contact").hidden=!priced;
     for(const button of form.querySelectorAll("[data-config-quantity]")){
       const quantity=Number(button.dataset.configQuantity);
       button.hidden=quantity<minimum;
@@ -701,7 +735,6 @@ async function studio(){
     main.innerHTML=header()+'<section class="shell"><h1>Design Studio</h1><p>No product types are available yet.</p></section>';
     return;
   }
-  const sample=data.studioSamples?.[product.id];
   if(product.id!=="shopping-bag"||!product.studio){
     const photo=productImages(data,product)[0];
     const poly=product.polyPricing;
@@ -710,7 +743,7 @@ async function studio(){
     const references=model||poly?studioReferencePhotos(data,product):null;
     const online=!!poly||product.pricing?.enabled===true, minimum=poly?.minimum??(online?product.pricing.minimum:1);
     main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header><div class="studio studio-product-workbench">
-      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${model?studioSampleControl(sample):""}${references?.after||""}
+      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}
         <div class="studio-purchase"><div class="quote" data-config-quote role="status">${online?"Choose options to see your price.":"Tell us what you need for a quote."}</div>
           <div class="actions"><button data-config-submit form="product-config" type="submit" disabled>${online?"Place order":"Contact us for pricing"}</button><button class="secondary" type="button" id="product-contact">Contact us</button></div></div>
       </article>
@@ -725,8 +758,8 @@ async function studio(){
         ${poly||model?`<div class="fields"><label>${t("Measurement unit")}<select class="form-select" name="measurement"><option value="in">${t("Inches")}</option><option value="cm">${t("Centimeters")}</option></select></label></div>`:""}
         ${model?.sizeFields||""}
         ${poly?`<div class="fields">
-          <label>${t("Width")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="width" type="number" min=".01" max="100" step="any" required></label>
-          <label>${t("Length")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="length" type="number" min=".01" max="100" step="any" required></label>
+          <label><span>${t("Width")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="width" type="number" min=".01" max="100" step="any" required></label>
+          <label><span>${t("Length")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="length" type="number" min=".01" max="100" step="any" required></label>
         </div>`:""}
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" required></label></div>
         <div class="studio-picks mt-2" role="group" aria-label="${t("Quick quantities")}">${[...new Set((poly?[3000,5000,10000,minimum]:[250,500,1000,2000,minimum]))].sort((a,b)=>a-b).map(count=>`<button type="button" class="secondary" data-config-quantity="${count}">${count.toLocaleString()}</button>`).join("")}</div>
@@ -740,8 +773,8 @@ async function studio(){
         ${poly?.receiptPocket?`<div class="my-3">
           <label class="finish-option"><input name="hasReceiptPocket" type="checkbox"> ${t("Add receipt pocket")} · ${poly.receiptPocket.thickness} mm</label>
           <fieldset class="mt-2" data-receipt-pocket hidden disabled><legend class="fs-6">${t("Receipt pocket size")}</legend>
-            <div class="fields"><label>${t("Pocket width")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="pocketWidth" type="number" min=".01" max="100" step="any" required></label>
-              <label>${t("Pocket length")} (<span data-preview-unit>in</span>)<input data-preview-dimension=".01" name="pocketLength" type="number" min=".01" max="100" step="any" required></label></div>
+            <div class="fields"><label><span>${t("Pocket width")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="pocketWidth" type="number" min=".01" max="100" step="any" required></label>
+              <label><span>${t("Pocket length")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="pocketLength" type="number" min=".01" max="100" step="any" required></label></div>
           </fieldset>
         </div>`:""}
         <div class="fields">${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
@@ -758,7 +791,7 @@ async function studio(){
     const purchase=main.querySelector(".studio-purchase"),preview=document.querySelector("#product-preview"),controlsHome=controls.parentElement;
     studioSteps(controls);
     studioDrawer(controls,phone=>{(phone?preview:controlsHome).append(purchase);});
-    const controller=model?mountPackagingPreview(form,preview,product.packaging,options.artwork,t,sample):null;
+    const controller=model?mountPackagingPreview(form,preview,product.packaging,options.artwork,t,product.id):null;
     const polyScene=poly?mountPolyPreview(form,preview,product,options.artwork,t):null;
     references?.mount(preview);
     await mountProductConfig(form,product,channels,controller,polyScene);
@@ -772,20 +805,18 @@ async function studio(){
   const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header><div class="studio studio-bag-workbench">
-  <div class="panel studio-canvas">${references.before}<div class="studio-preview-top">
-    <h2 class="studio-preview-heading">${icon("orbit")} ${t("360° preview")}</h2>
-    <div class="studio-scenes" role="group" aria-label="Preview background">
+  <div class="panel studio-canvas">${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
+  <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
+  <details class="viewer-settings"><summary>${t("View controls")}</summary><div class="viewer-settings-body">
+    <div class="studio-scenes" role="group" aria-label="${t("Preview background")}">
       <button type="button" class="secondary" data-scene="light" aria-pressed="true">Light</button>
       <button type="button" class="secondary" data-scene="dark" aria-pressed="false">Dark</button>
     </div>
-  </div><div class="preview" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
-  <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
-  <details class="viewer-settings"><summary>Rotation and zoom</summary><div class="viewer-settings-body">
     <label class="viewer-slider" for="bag-rotation">Rotation<input form="studio" id="bag-rotation" type="range" name="rotation" min="0" max="360" value="337"></label>
     <div class="studio-camera"><label>Zoom<input type="range" id="studio-zoom" min="75" max="140" value="100"></label><button type="button" class="secondary" id="reset-view">Reset view</button></div>
     <p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   </div></details>
-  ${studioSampleControl(sample)}${references.after}<div class="studio-purchase"><div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact us</button></div></div></div>
+  ${references.after}<div class="studio-purchase"><div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact us</button></div></div></div>
   <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><p class="draft-state" id="draft-state" role="status"></p><form id="studio">
   <div class="studio-steps" role="group" aria-label="Customize your bag">
     <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("ruler")} Size</button>
@@ -834,23 +865,7 @@ async function studio(){
 
   let timer, sequence=0, details, orderDesign, orderTotal, currentQuoteKey;
   const artwork=new Map(),artworkRequests=new Map(),pendingArtwork=new Set();
-  const sampleToggle=main.querySelector("[data-sample-design]");
-  let sampleCanvas;
-  function updateSample(){
-    const visible=!!(sampleCanvas&&sampleToggle.checked&&!artwork.has("front"));
-    if(sampleCanvas)sampleCanvas.hidden=!visible;
-    bag.classList.toggle("has-photo-surface",visible);
-    bag.style.setProperty("--paper",visible?sample.color:form.elements.color.value);
-  }
-  if(sampleToggle){
-    sampleToggle.onchange=updateSample;
-    loadSampleTexture(sample).then(canvas=>{
-      sampleCanvas=canvas;
-      sampleCanvas.className="bag-photo-surface";
-      bag.querySelector(".face.front").prepend(sampleCanvas);
-      updateSample();
-    }).catch(()=>{sampleToggle.closest("label").hidden=true;});
-  }
+  let refreshBagRender;
   const artworkColorStatus=form.querySelector("#artwork-color-status");
   let manualColors=form.elements.colors.value;
   const dimensionBadge=main.querySelector(".preview-dimensions");
@@ -862,7 +877,6 @@ async function studio(){
   const swatches=[...form.querySelectorAll("[data-color]")];
   for(const button of swatches)button.onclick=()=>{
     form.elements.color.value=button.dataset.color;
-    if(sampleToggle)sampleToggle.checked=false;
     update();saveOptions();
   };
   const quantities=[...form.querySelectorAll("[data-quantity]")];
@@ -899,7 +913,7 @@ async function studio(){
     for(const button of quantities)button.setAttribute("aria-pressed",String(Number(button.dataset.quantity)===price.quantity));
     const scale=190/Math.max(1,price.h,price.w);
     for(const [variable,target] of [["h","h"],["w","w"],["f","f"]])bag.style.setProperty("--"+variable,Math.max(12,Math.min(260,price[target]*scale))+"px");
-    updateSample();
+    bag.style.setProperty("--paper",value.color);
     bag.dataset.handle=String(price.handle);
     for(const button of swatches)button.setAttribute("aria-pressed",String(button.dataset.color===value.color));
     for(const [key] of artworkFaces){
@@ -912,6 +926,7 @@ async function studio(){
     if(form.elements.lamination.disabled)form.elements.lamination.value="none";
     laminationHelp.hidden=!form.elements.lamination.disabled;
     bag.dataset.finish=form.elements.lamination.value;
+    refreshBagRender?.();
     Object.assign(price,{lamination:form.elements.lamination.value,foil:f.has("foil"),uv:f.has("uv"),autolock:f.has("autolock"),extras:[...f.keys()].filter(k=>k.startsWith("extra:")).map(k=>Number(k.slice(6)))});
     const quoteKey=JSON.stringify(price);
     const dimensions=()=>dimensionNames.map(name=>form.elements[name].value).join(" × ")+" "+unit;
@@ -966,7 +981,6 @@ async function studio(){
   form.addEventListener("input",event=>{
     const {name,valueAsNumber}=event.target;
     if(name==="rotation"||name==="measurement"||event.target.type==="file")return;
-    if(name==="color"&&sampleToggle)sampleToggle.checked=false;
     if(name==="colors"){
       manualColors=form.elements.colors.value;
       if(artwork.size)message(artworkColorStatus,"Using your print color count.");
@@ -1026,7 +1040,7 @@ async function studio(){
         if(artworkRequests.get(key)!==request){URL.revokeObjectURL(url);return;}
         const histogram=options.artwork?.automaticColors?sampleArtwork(decoded):new Map();
         if(artwork.has(key))URL.revokeObjectURL(artwork.get(key).url);
-        artwork.set(key,{url,histogram});
+        artwork.set(key,{url,histogram,image:decoded});
         image.src=url;
         image.hidden=false;
         remove.hidden=false;
@@ -1050,11 +1064,12 @@ async function studio(){
   const sceneButtons=main.querySelectorAll("[data-scene]");
   for(const button of sceneButtons)button.onclick=()=>{
     preview.dataset.scene=button.dataset.scene;
+    refreshBagRender?.();
     for(const scene of sceneButtons)scene.setAttribute("aria-pressed",String(scene===button));
   };
   const views=[...document.querySelectorAll("[data-view]")];
   const normalize=degrees=>((degrees%360)+360)%360;
-  let drag,angle=-23,frame,lastTime;
+  let drag,angle=-23,frame,lastTime,pitch=.43;
   function rotate(next,immediate=false){
     angle=next;
     const degrees=Math.round(normalize(angle))%360;
@@ -1063,6 +1078,7 @@ async function studio(){
     rotation.value=degrees;
     rotation.setAttribute("aria-valuetext",degrees+" degrees");
     angleDisplay.textContent=degrees+"°";
+    refreshBagRender?.();
     for(const view of views)view.setAttribute("aria-pressed",String(Number(view.dataset.view)===degrees));
   }
   const face=next=>rotate(angle+normalize(next-angle+180)-180);
@@ -1074,7 +1090,7 @@ async function studio(){
     preview.classList.remove("camera-moving");
   }
   function animate(time){
-    if(lastTime!==undefined)rotate(angle+Math.min(40,time-lastTime)*.072,true);
+    if(lastTime!==undefined)rotate(angle+Math.min(150,time-lastTime)*.06,true);
     lastTime=time;
     frame=requestAnimationFrame(animate);
   }
@@ -1098,21 +1114,50 @@ async function studio(){
   preview.addEventListener("pointerdown",event=>{
     if(event.button!==0)return;
     stopSpin();
-    drag={x:event.clientX,start:angle};
+    drag={x:event.clientX,y:event.clientY,start:angle,pitch};
     preview.setPointerCapture(event.pointerId);
     preview.classList.add("dragging");
   });
   preview.addEventListener("pointermove",event=>{
-    if(drag)rotate(drag.start+(event.clientX-drag.x)*.75,true);
+    if(!drag)return;
+    if(event.pointerType==="mouse")pitch=Math.max(.15,Math.min(.9,drag.pitch+(event.clientY-drag.y)*.008));
+    rotate(drag.start+(event.clientX-drag.x)*.75,true);
   });
   for(const name of ["lostpointercapture","pointercancel"])preview.addEventListener(name,()=>{
     drag=undefined;preview.classList.remove("dragging","camera-moving");
   });
   for(const button of views)button.onclick=()=>{stopSpin();face(Number(button.dataset.view));};
   const zoom=document.querySelector("#studio-zoom");
-  zoom.oninput=()=>{bag.style.scale=String(Number(zoom.value)/100);};
+  zoom.oninput=()=>{
+    bag.style.scale=String(Number(zoom.value)/100);
+    refreshBagRender?.();
+  };
+  import("./studio-renderer.js?v=1").then(({createProductRenderer,shoppingBagParts})=>{
+    if(!preview.isConnected)return;
+    const render=createProductRenderer(preview,()=>{refreshBagRender=undefined;});
+    if(!render)return;
+    refreshBagRender=()=>{
+      const color=bag.style.getPropertyValue("--paper")||"#d9aa80";
+      const dimensions=Object.fromEntries(dimensionNames.map(name=>[name,
+        Number.isFinite(inches[name])&&inches[name]>0?inches[name]:({h:10,w:8,f:3}[name])
+      ]));
+      const viewArtwork={face(key){
+        const image=artwork.get(key)?.image;
+        if(!image)return null;
+        return {image,size:Number(form.elements["art-"+key].value)/100,
+          x:Number(form.elements["artX-"+key].value)/100,y:Number(form.elements["artY-"+key].value)/100};
+      }};
+      render({
+        parts:shoppingBagParts(dimensions,color,Number(form.elements.handle.value)),
+        angle,zoom:Number(zoom.value)/100,pitch,artwork:viewArtwork,film:form.elements.lamination.value==="glossy",
+        dark:preview.dataset.scene==="dark"
+      });
+    };
+    if("ResizeObserver" in window)new ResizeObserver(()=>refreshBagRender?.()).observe(preview);
+    refreshBagRender();
+  }).catch(()=>{});
   document.querySelector("#reset-view").onclick=()=>{
-    stopSpin();face(337);zoom.value="100";zoom.oninput();
+    stopSpin();pitch=.43;face(337);zoom.value="100";zoom.oninput();
   };
   const draftStatus=document.querySelector("#draft-state");
   let autosave;

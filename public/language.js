@@ -1,5 +1,6 @@
 const bangla = {
-  "Show photographed artwork":"ছবির আসল আর্টওয়ার্ক দেখুন","360° preview":"৩৬০° প্রিভিউ",
+  "Continue":"এগিয়ে যান","Drag to rotate the model":"মডেল ঘোরাতে টেনে নিন","View controls":"ভিউ নিয়ন্ত্রণ",
+  "360° preview":"৩৬০° প্রিভিউ",
   "Add receipt pocket":"রসিদের পকেট যোগ করুন","Receipt pocket size":"রসিদের পকেটের মাপ",
   "Pocket width":"পকেটের প্রস্থ","Pocket length":"পকেটের দৈর্ঘ্য",
   "Length":"দৈর্ঘ্য","Thickness":"পুরুত্ব",
