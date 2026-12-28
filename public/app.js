@@ -1,5 +1,5 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=1";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=9";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=10";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
@@ -1132,7 +1132,7 @@ async function studio(){
     bag.style.scale=String(Number(zoom.value)/100);
     refreshBagRender?.();
   };
-  import("./studio-renderer.js?v=2").then(({createProductRenderer,shoppingBagParts})=>{
+  import("./studio-renderer.js?v=3").then(({createProductRenderer,shoppingBagParts})=>{
     if(!preview.isConnected)return;
     const render=createProductRenderer(preview,()=>{refreshBagRender=undefined;});
     if(!render)return;

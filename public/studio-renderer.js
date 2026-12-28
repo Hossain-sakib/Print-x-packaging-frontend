@@ -202,12 +202,27 @@ export function createProductRenderer(host,onFallback){
     host.dataset.modelRenderer="webgl";
     return true;
   }
-  canvas.addEventListener("webglcontextlost",()=>{
+  function dispose(lost=false){
+    if(!active)return;
     active=false;
+    window.removeEventListener("pagehide",releaseOnNavigation);
     delete host.dataset.modelRenderer;
+    clear();
+    paperRelief.dispose();
+    cordRelief.dispose();
+    ground.geometry.dispose();
+    ground.material.dispose();
+    key.shadow.dispose();
+    renderer.dispose();
+    if(!lost)renderer.forceContextLoss();
     canvas.remove();
-    onFallback?.();
-  },{once:true});
+    if(lost)onFallback?.();
+  }
+  function releaseOnNavigation(event){
+    if(!event.persisted)dispose();
+  }
+  window.addEventListener("pagehide",releaseOnNavigation);
+  canvas.addEventListener("webglcontextlost",()=>dispose(true),{once:true});
   return update;
 }
 
