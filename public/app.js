@@ -1,5 +1,5 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=1";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=8";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=9";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
@@ -524,7 +524,7 @@ function studioSteps(controls){
 function studioDrawer(controls,arrangePurchase){
   const sheet=main.querySelector("#studio-sheet"),home=controls.parentElement;
   const trigger=main.querySelector("#open-studio-controls");
-  const phone=matchMedia("(max-width: 760px)");
+  const phone=matchMedia("(max-width: 760px), (max-width: 950px) and (max-height: 520px) and (pointer: coarse)");
   const preview=main.querySelector(".studio-canvas .model-stage,.studio-canvas .preview");
   const peek=sheet.querySelector(".studio-live-peek");
   const placeholder=document.createElement("div");
@@ -1132,7 +1132,7 @@ async function studio(){
     bag.style.scale=String(Number(zoom.value)/100);
     refreshBagRender?.();
   };
-  import("./studio-renderer.js?v=1").then(({createProductRenderer,shoppingBagParts})=>{
+  import("./studio-renderer.js?v=2").then(({createProductRenderer,shoppingBagParts})=>{
     if(!preview.isConnected)return;
     const render=createProductRenderer(preview,()=>{refreshBagRender=undefined;});
     if(!render)return;

@@ -114,7 +114,7 @@ function previewControls(viewer,render){
     };
   }
   const stage=canvas.closest(".model-stage");
-  import("./studio-renderer.js?v=1").then(({createProductRenderer})=>{
+  import("./studio-renderer.js?v=2").then(({createProductRenderer})=>{
     if(!stage.isConnected)return;
     renderModel=createProductRenderer(stage,()=>{
       renderModel=undefined;

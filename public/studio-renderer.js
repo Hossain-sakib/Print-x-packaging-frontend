@@ -4,6 +4,34 @@ const faceIndex={right:0,left:1,lid:2,front:4,back:5};
 const faceSize=(size,which)=>which==="lid"?[size[0],size[2]]:
   ["right","left"].includes(which)?[size[2],size[1]]:[size[0],size[1]];
 
+// Repeatable relief maps give the stock and cord small-scale surface detail
+// without baking lighting or texture into customer artwork.
+function reliefTexture(rope){
+  const size=128;
+  const pixels=new Uint8Array(size*size*4);
+  let seed=78;
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const grain=(seed/2**32-.5)*38;
+      const weave=rope
+        ? Math.cos(2*Math.PI*(3*y+5*x)/size)*62
+        : Math.sin(2*Math.PI*(7*x+13*y)/size)*6;
+      const offset=(y*size+x)*4;
+      pixels.fill(Math.round(128+grain+weave),offset,offset+3);
+      pixels[offset+3]=255;
+    }
+  }
+  const texture=new THREE.DataTexture(pixels,size,size);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.generateMipmaps=true;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  texture.repeat.set(rope?3:2,rope?1:2);
+  texture.needsUpdate=true;
+  return texture;
+}
+
 export function createProductRenderer(host,onFallback){
   const canvas=document.createElement("canvas");
   const gl=canvas.getContext("webgl2",{alpha:true,antialias:true});
@@ -13,7 +41,7 @@ export function createProductRenderer(host,onFallback){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.type=THREE.PCFShadowMap;
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65));
+  const paperRelief=reliefTexture(false),cordRelief=reliefTexture(true);
   canvas.className="studio-gl-surface";
   canvas.setAttribute("aria-hidden","true");
   host.prepend(canvas);
@@ -55,8 +83,11 @@ export function createProductRenderer(host,onFallback){
       objects.remove(mesh);
     }
   }
-  function finish(color,film,art,panel){
-    const material=new THREE.MeshStandardMaterial({color,roughness:film ? .38 : .78,metalness:film ? .035 : 0});
+  function finish(color,film,art,panel,rope=false){
+    const material=new THREE.MeshStandardMaterial({
+      color,roughness:rope ? .92 : film ? .34 : .8,
+      bumpMap:rope?cordRelief:paperRelief,bumpScale:rope ? .006 : film ? .0007 : .0028
+    });
     if(!art)return material;
     const surface=document.createElement("canvas");
     surface.width=512;
@@ -86,7 +117,7 @@ export function createProductRenderer(host,onFallback){
     let mesh;
     if(part.rope){
       const curve=new THREE.CatmullRomCurve3(part.rope.points.map(point=>new THREE.Vector3(...point)));
-      mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,40,part.rope.radius,8,false),finish(part.color,false));
+      mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,40,part.rope.radius,12,false),finish(part.color,false,undefined,undefined,true));
     }else{
       mesh=new THREE.Mesh(new THREE.BoxGeometry(...part.size),assigned.size?material():finish(part.color,film));
       const position=part.transform?part.transform(part.position):part.position;
@@ -119,11 +150,13 @@ export function createProductRenderer(host,onFallback){
     objects.add(mesh);
   }
   function update({parts,angle,zoom,pitch,artwork,decals,film=false,dark=false}){
-    if(!active)return false;
+    if(!active||!host.isConnected)return false;
     const size=host.getBoundingClientRect();
     if(!size.width||!size.height)return true;
     if(w!==size.width||h!==size.height){
       w=size.width;h=size.height;
+      // Cap backing pixels on Retina and wide desktop displays.
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.65,Math.sqrt(1250000/(w*h))));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       camera.updateProjectionMatrix();
@@ -192,11 +225,11 @@ export function shoppingBagParts(dimensions,color,handle){
     {position:[0,h-t*2,frontZ-t],size:[w*.98,t*2.5,t],color,surfaces:[]},
     {position:[0,h-t*2,-frontZ+t],size:[w*.98,t*2.5,t],color,surfaces:[]}
   ];
-  const radius=Math.min(.014,.008+handle*.0016);
+  const radius=Math.min(.014,.008+handle*.0016,w*.045);
   for(const side of [-1,1]){
     const z=frontZ*side;
-    const points=[[-w*.23,h*.94,z],[-w*.22,h*1.1,z+side*radius],[-w*.14,h*1.25,z],
-      [0,h*1.28,z],[w*.14,h*1.25,z],[w*.22,h*1.1,z+side*radius],[w*.23,h*.94,z]];
+    const points=[[-w*.23,h*.94,z+side*radius*.5],[-w*.22,h*1.1,z+side*radius],[-w*.14,h*1.25,z],
+      [0,h*1.28,z],[w*.14,h*1.25,z],[w*.22,h*1.1,z+side*radius],[w*.23,h*.94,z+side*radius*.5]];
     parts.push({rope:{points,radius},color:color==="#252626"?"#262524":"#675745"});
   }
   return parts;
