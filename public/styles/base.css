@@ -55,8 +55,6 @@ html{scroll-behavior:smooth}
 .product-copy .actions{margin-top:auto}
 .catalog-footer{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem;padding:2rem clamp(14px,5vw,96px);color:white;background:#191619}
 .catalog-footer .brand{margin-right:auto}
-.reveal-pending{opacity:.06;translate:0 16px;transition:opacity .5s ease,translate .5s ease,transform .25s ease,box-shadow .25s ease}
-.reveal-pending.revealed,.reveal-pending:focus-within{opacity:1;translate:0 0}
 .preview{min-height:clamp(345px,39vw,580px);touch-action:pan-y;cursor:grab;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#fff 10%,#f5efeb 57%,#e0d1cb 100%)}
 .preview.dragging{cursor:grabbing;user-select:none}
 .bag{transition:transform .36s cubic-bezier(.2,.7,.2,1);--rx:-9deg}

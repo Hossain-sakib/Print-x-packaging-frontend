@@ -56,7 +56,7 @@ export function createProductRenderer(host,onFallback){
   key.shadow.camera.left=key.shadow.camera.bottom=-1.55;
   key.shadow.camera.right=key.shadow.camera.top=1.55;
   key.shadow.camera.far=12;
-  key.shadow.normalBias=.007;
+  key.shadow.normalBias=.0018;
   key.shadow.radius=3;
   key.shadow.bias=-.0002;
   scene.add(key);
@@ -86,7 +86,7 @@ export function createProductRenderer(host,onFallback){
   function finish(color,film,art,panel,rope=false){
     const material=new THREE.MeshStandardMaterial({
       color,roughness:rope ? .92 : film ? .34 : .8,
-      bumpMap:rope?cordRelief:paperRelief,bumpScale:rope ? .006 : film ? .0007 : .0028
+      bumpMap:rope?cordRelief:paperRelief,bumpScale:rope ? .006 : film ? .00035 : .0012
     });
     if(!art)return material;
     const surface=document.createElement("canvas");
@@ -119,7 +119,18 @@ export function createProductRenderer(host,onFallback){
       const curve=new THREE.CatmullRomCurve3(part.rope.points.map(point=>new THREE.Vector3(...point)));
       mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,40,part.rope.radius,12,false),finish(part.color,false,undefined,undefined,true));
     }else{
-      mesh=new THREE.Mesh(new THREE.BoxGeometry(...part.size),assigned.size?material():finish(part.color,film));
+      const geometry=new THREE.BoxGeometry(...part.size,1,part.gusset?2:1,part.gusset?2:1);
+      if(part.gusset){
+        const xyz=geometry.attributes.position;
+        const [,height,depth]=part.size;
+        for(let i=0;i<xyz.count;i++){
+          const towardCenter=1-Math.abs(xyz.getZ(i))/(depth/2);
+          const rise=Math.max(0,Math.min(1,(xyz.getY(i)/height+.5)*2.8));
+          xyz.setX(i,xyz.getX(i)-part.gusset*towardCenter*rise);
+        }
+        geometry.computeVertexNormals();
+      }
+      mesh=new THREE.Mesh(geometry,assigned.size?material():finish(part.color,film));
       const position=part.transform?part.transform(part.position):part.position;
       mesh.position.set(...position);
       if(part.transform){
@@ -162,8 +173,8 @@ export function createProductRenderer(host,onFallback){
       camera.updateProjectionMatrix();
     }
     const art=Object.fromEntries(Object.keys(faceIndex).map(key=>[key,artwork?.face(key)]));
-    const signature=JSON.stringify([parts.map(({position,size,color,transform,surfaces,rope})=>
-      [position,size,color,transform?.([0,0,1]),surfaces,rope]),decals,film,
+    const signature=JSON.stringify([parts.map(({position,size,color,transform,surfaces,rope,gusset})=>
+      [position,size,color,transform?.([0,0,1]),surfaces,rope,gusset]),decals,film,
       Object.values(art).map(item=>item&&[id(item.image),item.x,item.y,item.size])]);
     if(signature!==previous){
       previous=signature;
@@ -229,17 +240,24 @@ export function createProductRenderer(host,onFallback){
 export function shoppingBagParts(dimensions,color,handle){
   const max=Math.max(dimensions.h,dimensions.w,dimensions.f);
   const [h,w,f]=[dimensions.h/max,dimensions.w/max,dimensions.f/max];
-  const t=Math.min(.009,f*.06,h*.03);
+  const t=Math.min(.42/25.4/max,f*.023,h*.018);
   const frontZ=(f-t)/2;
   const parts=[
     {position:[0,h/2,frontZ],size:[w,h,t],color,surfaces:["front"]},
     {position:[0,h/2,-frontZ],size:[w,h,t],color,surfaces:["back"]},
-    {position:[(w-t)/2,h/2,0],size:[t,h,f],color,surfaces:["right"]},
-    {position:[-(w-t)/2,h/2,0],size:[t,h,f],color,surfaces:["left"]},
+    {position:[(w-t)/2,h/2,0],size:[t,h,f],color,surfaces:["right"],gusset:f*.21},
+    {position:[-(w-t)/2,h/2,0],size:[t,h,f],color,surfaces:["left"],gusset:-f*.21},
     {position:[0,t/2,0],size:[w,t,f],color,surfaces:[]},
     {position:[0,h-t*2,frontZ-t],size:[w*.98,t*2.5,t],color,surfaces:[]},
     {position:[0,h-t*2,-frontZ+t],size:[w*.98,t*2.5,t],color,surfaces:[]}
   ];
+  for(const side of [-1,1]){
+    const x=side*(w-t)/2;
+    parts.push({
+      position:[x-side*f*.17,t*1.36,0],size:[f*.33,t*.65,f*.93],
+      color,surfaces:[]
+    });
+  }
   const radius=Math.min(.014,.008+handle*.0016,w*.045);
   for(const side of [-1,1]){
     const z=frontZ*side;

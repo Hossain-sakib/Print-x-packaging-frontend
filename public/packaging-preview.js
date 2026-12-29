@@ -1,11 +1,6 @@
 import { baseInkCount, totalInkCount, whiteBase } from "./artwork-colors.js?v=3";
-import { bindPreviewArtwork, previewFaces } from "./preview-artwork.js?v=3";
-const materials={
-  swedish:["#eee5d4","#fff5e7","#c9b799"],
-  duplex:["#ddd4c8","#f8f4ed","#9e9488"],
-  kraft:["#af8052","#d8a976","#94704d"],
-  rigid:["#193b44","#336272","#b9a388"]
-};
+import { bindPreviewArtwork, previewFaces } from "./preview-artwork.js?v=4";
+const linerColors={swedish:"#f4f2ed",duplex:"#e0ddd4",kraft:"#c9aa81",rigid:"#f2efe9"};
 
 export const previewInches=input=>input.valueAsNumber/(input.form.elements.measurement?.value==="cm"?2.54:1);
 
@@ -13,18 +8,16 @@ export function packagingPreview(variants,escape){
   const first=variants[0];
   return {
     viewer:previewMarkup(true),
-    sizeFields:`${variants.some(item=>item.style==="magnetic")&&variants.some(item=>item.style!=="magnetic")?
-      '<div class="studio-picks mb-3" role="group" aria-label="Box material"><button type="button" class="secondary" data-model-family="paper">Paper box</button><button type="button" class="secondary" data-model-family="magnetic">Rigid magnetic box</button></div>':""}<div class="fields">
+    sizeFields:`<div class="fields">
       <label>Construction<select class="form-select" name="variant">${variants.map(item=>`<option value="${escape(item.id)}">${escape(item.name)}</option>`).join("")}</select></label>
       <label data-box-type hidden>Box type<select class="form-select" name="boxType"><option value="magnetic">Magnetic</option><option value="drawer">Drawer</option></select></label></div><div class="fields studio-dimensions">
       ${["Length","Width","Height"].map((name,index)=>`<label><span>${name} (<span data-preview-unit>in</span>)</span><input type="number" data-preview-dimension=".1" name="model${name}" min=".1" max="100" step="any" value="${first.dimensions[index]}" required></label>`).join("")}</div>`,
-    materialFields:`<div class="fields"><label>Paper<select class="form-select" name="modelPaper"></select></label></div>
-      <div class="fields mt-3" data-production-choices hidden>
-        <label>Additional artwork colors<input type="number" name="modelColors" min="0" max="32" value="0" required></label>
+    materialFields:`<div class="fields">
+        <label>Paper<select class="form-select" name="modelPaper"></select></label>
         <label>Lamination<select class="form-select" name="modelLamination"></select></label>
       </div>
-      <div class="studio-picks my-3" data-model-finishes></div>
-      <p class="hint">Dimensions are in inches. Fixed-price fragrance variants use sample dimensions. Confirm final measurements with staff.</p>`
+      <div class="studio-picks studio-finishes mt-2" data-model-finishes></div>`,
+    inkField:'<label>Artwork ink colors<input type="number" name="modelColors" min="0" max="32" value="0" required></label>'
   };
 }
 
@@ -38,7 +31,7 @@ function previewMarkup(openView){
         <button type="button" class="secondary" data-model-angle="270">Right</button>
         <button type="button" class="secondary" data-model-angle="180">Back</button>
       </div><button type="button" class="secondary" data-model-spin aria-pressed="false">Play 360°</button></div>
-      ${openView?'<label class="studio-open-control"><input type="checkbox" data-box-open> Show inside</label>':""}
+      ${openView?'<label class="studio-open-control"><input type="checkbox" data-box-open> <span data-inside-label>Show inside</span></label>':""}
       <details class="viewer-settings"><summary>View controls</summary><div class="viewer-settings-body">
       <div class="studio-scenes" role="group" aria-label="Preview background"><button type="button" data-model-scene="light" aria-pressed="true">Light</button>
       <button type="button" data-model-scene="dark" aria-pressed="false">Dark</button></div><div class="fields mt-2"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label><span>Rotation <output data-model-degrees>337°</output></span><input type="range" min="0" max="360" value="337" data-box-angle></label>
@@ -122,7 +115,7 @@ function previewControls(viewer,render){
     };
   }
   const stage=canvas.closest(".model-stage");
-  import("./studio-renderer.js?v=3").then(({createProductRenderer})=>{
+  import("./studio-renderer.js?v=4").then(({createProductRenderer})=>{
     if(!stage.isConnected)return;
     renderModel=createProductRenderer(stage,()=>{
       renderModel=undefined;
@@ -152,10 +145,10 @@ export function mountPolyPreview(form,viewer,product,rules,t){
   const camera=previewControls(viewer,(canvas,angle,zoom,pitch,renderModel)=>{
     const width=input("width")||10,length=input("length")||13,scale=1/Math.max(width,length);
     const w=width*scale,h=length*scale;
-    const film=Math.max(.012,Number(form.elements.thickness.value)*.0014);
+    const film=Math.min(.005,Math.max(.0015,Number(form.elements.thickness.value)*.00023));
     const mailer=product.id==="mailer-poly",dieCut=product.id==="die-cut-poly-bag";
     const body=artwork?.color||whiteBase;
-    const seam=mailer?"#b8c2c9":dieCut?"#9f2d50":"#28656d";
+    const seam=shade(body,.91);
     const parts=[];
     const add=(position,size,color)=>parts.push({position,size,color});
     const gap=dieCut?h*.09:0,base=h-gap;
@@ -168,8 +161,8 @@ export function mountPolyPreview(form,viewer,product,rules,t){
     add([0,h*.021,film*.16],[w*.995,h*.027,film*1.13],seam);
     for(const side of [-1,1])add([side*w*.49,base/2,0],[w*.018,base,film*1.1],seam);
     if(mailer){
-      add([0,h*.935,film*.54],[w*.99,h*.125,film*.32],"#b9c6cd");
-      add([0,h*.892,film*.72],[w*.94,h*.021,film*.11],"#ebeff1");
+      add([0,h*.935,film*.54],[w*.99,h*.125,film*.32],shade(body,.95));
+      add([0,h*.892,film*.72],[w*.94,h*.021,film*.11],shade(body,.99));
       if(pocket){
         const pw=Math.min(w*.96,(input("pocketWidth")||width*.6)*scale);
         const ph=Math.min(h*.87,(input("pocketLength")||length*.44)*scale);
@@ -209,16 +202,19 @@ export function mountPolyPreview(form,viewer,product,rules,t){
 function shade(color,intensity){
   return "#"+color.slice(1).match(/../g).map(value=>Math.round(parseInt(value,16)*intensity).toString(16).padStart(2,"0")).join("");
 }
-function modelParts(variant,dimensions,paper,open,body,upright){
+function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle){
   const [length,width,height]=upright?[dimensions[0],dimensions[2],dimensions[1]]:dimensions;
   const scale=1/Math.max(...dimensions);
   const [l,w,h]=[length*scale,width*scale,height*scale];
-  const thickness=Math.min(.035,h*.16,w*.1,l*.1);
-  const [base,baseTop,stockInterior]=materials[paper]||materials.swedish;
-  const inner=variant.style==="two-part"?"#f8f5ef":stockInterior;
-  const tint=body||whiteBase;
-  const outer=tint||base;
-  const top=tint||baseTop;
+  const corrugated=variant.id.includes("corrugated")||variant.style==="hinged";
+  const rigid=paper==="rigid"||variant.style==="magnetic"||variant.style==="drawer";
+  // Stock is expressed in millimetres and scaled with the entered dimensions.
+  const stockMm=corrugated?2.1:rigid?1.8:paper==="duplex"?.58:.46;
+  const thickness=Math.min(stockMm/25.4*scale,h*.075,w*.045,l*.045);
+  const inner=rigid?"#f1eee8":linerColors[paper]||linerColors.swedish;
+  const outer=body||whiteBase;
+  const top=outer;
+  const fold=shade(inner,.94);
   const parts=[];
   const add=(position,size,color=outer,transform)=>parts.push({position,size,color,transform});
   const tray=(x,y,z,a,b,c,window=false)=>{
@@ -234,6 +230,19 @@ function modelParts(variant,dimensions,paper,open,body,upright){
       for(const side of [-1,1])add([x+side*a*.4,wallY,z+sideZ],[a*.2,c*.56,thickness]);
       add([x,wallY,z+sideZ-thickness],[a*.6,c*.56,thickness/5],"#737f7d");
     } else add([x,wallY,z+sideZ],[a-thickness*2,c,thickness]);
+    // The inward returns and locking corners are visible on the open mailer.
+    if(corrugated&&!window){
+      const returnHeight=c-thickness*2;
+      for(const side of [-1,1]){
+        add([x+side*(sideX-thickness),y+thickness+returnHeight/2,z],[thickness*.72,returnHeight,b-thickness*2],inner);
+        add([x+side*(sideX-thickness*1.25),y+thickness+returnHeight/2,z+sideZ-thickness*2],
+          [thickness*.4,returnHeight*.9,thickness*3],fold);
+      }
+      add([x,wallY,z+sideZ-thickness],[a-thickness*4,c-thickness*2,thickness*.65],inner);
+      for(const side of [-1,1]){
+        add([x+side*(sideX-thickness*2),y+thickness*1.18,z],[thickness*1.45,thickness*.27,b*.94],fold);
+      }
+    }
     // Folded return edges expose the inner liner along the rim.
     const seam=Math.min(thickness*.25,c*.05);
     for(const side of [-1,1]){
@@ -245,19 +254,22 @@ function modelParts(variant,dimensions,paper,open,body,upright){
   };
   const lid=(x,y,z,a,b,c,transform)=>{
     add([x,y+c-thickness/2,z],[a,thickness,b],top,transform);
+    add([x,y+c-thickness*1.09,z],[a-thickness*2,thickness*.18,b-thickness*2],inner,transform);
     add([x,y+c/2,z-(b-thickness)/2],[a,c,thickness],outer,transform);
     add([x,y+c/2,z+(b-thickness)/2],[a,c,thickness],outer,transform);
     for(const side of [-1,1])add([x+side*(a-thickness)/2,y+c/2,z],[thickness,c,b],outer,transform);
   };
   const handle=(y,z)=>{
-    const radius=Math.min(l*.23,h*.48), rope=Math.min(thickness*.75,.026);
-    for(let i=0;i<=20;i++){
-      const a=i*Math.PI/20;
-      add([Math.cos(a)*radius,y+Math.sin(a)*radius,z],[rope,rope,rope],"#a0794d");
-    }
+    const radius=Math.min(l*.23,h*.48), cord=Math.min(.009,l*.022,h*.05);
+    const points=Array.from({length:21},(_,index)=>{
+      const angle=index*Math.PI/20;
+      return [Math.cos(angle)*radius,y+Math.sin(angle)*radius,z];
+    });
+    if(curvedHandle)parts.push({rope:{points,radius:cord},color:"#d0c2a3"});
+    else for(const point of points)add(point,[cord*2,cord*2,cord*2],"#d0c2a3");
   };
   if(variant.style==="carton"){
-    const stock=thickness*.34;
+    const stock=thickness;
     const crease=shade(outer,.82);
     add([0,stock/2,0],[l,stock,w],outer);
     for(const side of [-1,1]){
@@ -269,7 +281,14 @@ function modelParts(variant,dimensions,paper,open,body,upright){
     const hinge=([x,y,z])=>[x,h+(y-h)*Math.cos(tilt)+(z+w/2)*Math.sin(tilt),
       -w/2+(z+w/2)*Math.cos(tilt)-(y-h)*Math.sin(tilt)];
     add([0,h-stock/2,0],[l*.98,stock,w*.985],top,hinge);
-    add([0,h-stock*1.5,w*.473],[l*.94,stock*2,stock],top,hinge);
+    const tuckDepth=Math.min(w*.24,h*.18);
+    add([0,h-tuckDepth/2,w*.483],[l*.91,tuckDepth,stock],top,hinge);
+    if(open){
+      for(const side of [-1,1]){
+        const flapWidth=Math.min(l*.18,w*.35);
+        add([side*(l/2-flapWidth/2),h-stock,0],[flapWidth,stock,w*.81],inner);
+      }
+    }
     return parts;
   }
   function insert(z,baseHeight){
@@ -277,11 +296,13 @@ function modelParts(variant,dimensions,paper,open,body,upright){
     const length=l-thickness*2,width=w-thickness*2;
     const columns=variant.insertColumns||variant.cavities,rows=Math.ceil(variant.cavities/columns);
     const cell=length/columns,depth=width/rows,insertY=baseHeight*.79;
-    const foam=variant.insertColumns?"#e5dccf":"#81716e";
+    const foam=variant.insertColumns?"#ede8df":"#37383b";
+    const well=variant.insertColumns?"#c9beb0":"#252629";
+    add([0,insertY-thickness*1.65,z],[length,thickness*.76,width],well);
     for(let i=0;i<variant.cavities;i++){
       const x=-length/2+(i%columns+.5)*cell;
       const y=z-width/2+(Math.floor(i/columns)+.5)*depth;
-      add([x,insertY-thickness,y],[cell*.72,thickness*.4,depth*.72],variant.insertColumns?"#bdb1a2":"#3a3031");
+      add([x,insertY-thickness,y],[cell*.72,thickness*.4,depth*.72],well);
       for(const side of [-1,1]){
         add([x+side*cell*.43,insertY,y],[cell*.14,thickness,depth],foam);
         add([x,insertY,y+side*depth*.43],[cell*.72,thickness,depth*.14],foam);
@@ -299,28 +320,38 @@ function modelParts(variant,dimensions,paper,open,body,upright){
     add([0,h*.36,shift+w/2],[l*.23,thickness*1.4,thickness],"#bc9a62");
     return parts;
   }
-  const baseH=h*(variant.style==="two-part"?.76:1);
+  const baseH=h*(variant.style==="two-part"?.91:1);
   tray(0,0,0,l,w,baseH,variant.style==="window");
   insert(0,baseH);
   if(variant.style==="two-part"){
     if(open){
       for(const part of parts)part.position[0]+=l*.55;
-      lid(-l*.55,0,-w*.09,l*1.025,w*1.025,h*.28);
-    }else lid(0,baseH-h*.09,0,l*1.025,w*1.025,h*.28);
+      lid(-l*.55,0,-w*.065,l+thickness*2.8,w+thickness*2.8,h*.34);
+    }else lid(0,h-h*.34,0,l+thickness*2.8,w+thickness*2.8,h*.34);
   }else{
     const pivot=-w/2, opening=open&&["hinged","magnetic"].includes(variant.style)?1.68:0;
     const swing=([x,y,z])=>[x,baseH+(y-baseH)*Math.cos(opening)+(z-pivot)*Math.sin(opening),
       pivot+(z-pivot)*Math.cos(opening)-(y-baseH)*Math.sin(opening)];
     add([0,baseH+thickness/2,0],[l,thickness,w],top,swing);
-    if(variant.style==="hinged"&&open){
-      const depth=Math.min(h*.24,thickness*2.4);
+    if(variant.style==="hinged"){
+      // A crease hinges the lid. The dust wings fold inward when closed.
+      const wing=Math.min(h*.42,w*.19);
+      add([0,baseH-thickness*.13,0],[l-thickness*2,thickness*.25,w-thickness*2],inner,swing);
+      add([0,baseH-thickness*.13,-w*.49],[l*.98,thickness*.3,thickness*.8],fold,swing);
       for(const side of [-1,1]){
-        add([side*(l-thickness)/2,baseH-depth/2,-w*.03],[thickness*.64,depth,w*.83],outer,swing);
+        const wingDepth=w*.84;
+        add([side*(l/2-thickness),baseH-wing*.5,-w*.025],[thickness,wing,wingDepth],outer,swing);
+        if(open)add([side*(l/2-thickness*1.65),baseH-wing*.56,-w*.025],
+          [thickness*.3,wing*.88,wingDepth*.94],inner,swing);
       }
-      add([0,baseH-depth*.44,w*.473],[l*.94,depth*.88,thickness*.68],outer,swing);
+      const tuck=Math.min(h*.46,w*.2);
+      add([0,baseH-tuck/2,w*.489],[l*.9,tuck,thickness],outer,swing);
+      for(const side of [-1,1])add([side*l*.452,baseH-tuck*.39,w*.489],[l*.065,tuck*.77,thickness],outer,swing);
     }
     if(variant.style==="magnetic"){
-      add([0,baseH-thickness,w*.5],[l*.9,thickness*2,thickness],outer,swing);
+      const lip=Math.min(h*.43,w*.18);
+      add([0,baseH-lip/2,w*.498],[l*.97,lip,thickness],outer,swing);
+      if(open)add([0,baseH-thickness*.18,0],[l*.96,thickness*.34,w*.96],inner,swing);
       if(open)for(const side of [-1,1])
         add([side*l*.28,baseH-thickness*.16,w*.42],[thickness*.85,thickness*.2,thickness*.85],"#b9a388",swing);
     }
@@ -476,7 +507,6 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
   const variantField=form.elements.variant,paperField=form.elements.modelPaper;
   const boxType=form.elements.boxType;
   const dims=["modelLength","modelWidth","modelHeight"].map(name=>form.elements[name]);
-  const productionFields=form.querySelector("[data-production-choices]");
   const colors=form.elements.modelColors,lamination=form.elements.modelLamination;
   const finishPanel=form.querySelector("[data-model-finishes]");
   function selected(){return variants.find(item=>item.id===variantField.value)||variants[0];}
@@ -484,7 +514,7 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     const variant=selected(),input=dims.map(previewInches);
     const dimensions=input.every(n=>n>=.1&&n<=100)?input:variant.dimensions;
     const glossy=lamination.value==="glossy";
-    renderPreview(canvas,renderModel,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked,artwork?.color,productId==="soap-box"),angle,zoom,pitch,artwork,undefined,glossy);
+    renderPreview(canvas,renderModel,modelParts(!boxType.disabled&&boxType.value==="drawer"?{...variant,style:"drawer"}:variant,dimensions,paperField.value,open.checked,artwork?.color,productId==="soap-box",Boolean(renderModel)),angle,zoom,pitch,artwork,undefined,glossy);
     const [l,w,h]=dimensions;
     const cut=variant.cutSheet;
     const format=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
@@ -495,10 +525,6 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
   });
   function setVariant(saved={}){
     const variant=selected();
-    for(const button of form.querySelectorAll("[data-model-family]")){
-      const family=variant.style==="magnetic"?"magnetic":"paper";
-      button.setAttribute("aria-pressed",String(button.dataset.modelFamily===family));
-    }
     boxType.disabled=!variant.drawer;
     boxType.closest("label").hidden=boxType.disabled;
     boxType.value=saved.boxType==="drawer"?"drawer":"magnetic";
@@ -521,6 +547,7 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     }));
     setMaterial(saved);
     open.disabled=variant.style==="handled"||variant.style==="window";
+    syncInsideLabel();
     open.closest("label").hidden=open.disabled;
     camera.refresh();
   }
@@ -529,7 +556,6 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     const kraft=paperField.value==="kraft";
     const material=variant.production?.materials.find(item=>item.paper===paperField.value)||
       {maxColors:kraft?1:32,lamination:kraft||variant.priced?[]:["glossy","matte"]};
-    productionFields.hidden=false;
     colors.disabled=false;
     lamination.disabled=!material.lamination.length;
     lamination.closest("label").hidden=lamination.disabled;
@@ -546,16 +572,14 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
   variantField.addEventListener("input",()=>setVariant());
   form.elements.color.addEventListener("input",()=>{colors.max=Number(colors.dataset.inkLimit)-baseInkCount(form.elements.color.value);});
   artwork=bindPreviewArtwork(form,camera,rules,t);
-  open.onchange=camera.refresh;
-  for(const button of form.querySelectorAll("[data-model-family]")){
-    button.onclick=()=>{
-      const magnetic=button.dataset.modelFamily==="magnetic";
-      if((selected().style==="magnetic")===magnetic)return;
-      variantField.value=variants.find(item=>(item.style==="magnetic")===magnetic).id;
-      variantField.dispatchEvent(new Event("input",{bubbles:true}));
-      variantField.dispatchEvent(new Event("change",{bubbles:true}));
-    };
+  function syncInsideLabel(){
+    const style=!boxType.disabled&&boxType.value==="drawer"?"drawer":selected().style;
+    viewer.querySelector("[data-inside-label]").textContent=t({
+      drawer:"Slide tray out","two-part":"Separate lid and tray"
+    }[style]||"Open lid");
   }
+  boxType.addEventListener("input",syncInsideLabel);
+  open.onchange=camera.refresh;
   open.checked=selected().style!=="carton";
   setVariant();
   return {

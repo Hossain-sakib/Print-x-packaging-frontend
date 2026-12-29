@@ -3,7 +3,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections } from "../public/catalog-content.js";
 import { configuredEstimate } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -540,12 +540,19 @@ function publicCatalogMarkup(path,data,product,language) {
   if(path.startsWith("/products/")){
     if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button btn btn-primary" href="/shop">${t("Browse products")}</a></section>`;
     product=localProduct(product);
-    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>${productInformation(product,language)}</div></div></section>`;
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}${productInformation(product,language)}</div></div></section>`;
   }
-  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${product.pricing?.fixed&&product.pricing.enabled?`/products/${encodeURIComponent(product.id)}`:`/studio?product=${encodeURIComponent(product.id)}`}">${t(product.pricing?.fixed&&product.pricing.enabled?"Ready to order":"Customize")}</a></div></div></article>`).join("");
+  const products=storefrontProducts(data).map(localProduct).map(item=>({
+    ...item,fixedPurchase:item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice}:undefined
+  }));
+  const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
+  const sections=catalogPurchaseSections(products,{
+    photoFor:item=>productPhoto(data,item),translate:t,currency:value=>currency.format(value),
+    productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
+  });
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
-    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {

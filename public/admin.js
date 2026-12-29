@@ -228,17 +228,17 @@ async function admin(){
       const tierList=ruleForm.querySelector("[data-tiers]"),groupList=ruleForm.querySelector("[data-groups]");
       const removeButton='<button class="secondary" type="button" data-remove>Remove</button>';
       function addTier(tier={minimum:1,unitPrice:0}){
-        const row=document.createElement("div");row.className="fields rule-row";
+        const row=document.createElement("div");row.className="fields rule-row rule-tier";
         row.innerHTML=`<label>From quantity<input name="minimum" type="number" min="1" max="1000000" required value="${tier.minimum}"></label><label>Unit rate (BDT)<input name="unitPrice" type="number" min="0" step=".01" required value="${tier.unitPrice/100}"></label>${removeButton}`;
         row.querySelector("[data-remove]").onclick=()=>row.remove();
         tierList.append(row);
       }
       function addGroup(group={id:crypto.randomUUID(),name:"",required:false,choices:[]}){
         const row=document.createElement("section");row.className="rule-group";row.dataset.id=group.id;
-        row.innerHTML=`<div class="fields"><label>Option name<input name="groupName" maxlength="100" required value="${esc(group.name)}"></label><label><input type="checkbox" name="required" ${group.required?"checked":""}> Required</label>${removeButton}</div><div class="rule-choices"></div><button type="button" class="secondary" data-add-choice>Add choice</button>`;
+        row.innerHTML=`<div class="fields rule-row rule-group-heading"><label>Option name<input name="groupName" maxlength="100" required value="${esc(group.name)}"></label><label><input type="checkbox" name="required" ${group.required?"checked":""}> Required</label>${removeButton}</div><div class="rule-choices"></div><button type="button" class="secondary" data-add-choice>Add choice</button>`;
         const choiceList=row.querySelector(".rule-choices");
         function addChoice(choice={id:crypto.randomUUID(),name:"",extra:0,basis:"unit"}){
-          const item=document.createElement("div");item.className="fields rule-row";item.dataset.id=choice.id;
+          const item=document.createElement("div");item.className="fields rule-row rule-choice";item.dataset.id=choice.id;
           item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option></select></label>${removeButton}`;
           item.querySelector("[name=basis]").value=choice.basis;
           item.querySelector("[data-remove]").onclick=()=>item.remove();
@@ -286,7 +286,7 @@ async function admin(){
           <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
           <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
           <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label>
-          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots, or previewColor to a hex color such as #d79bb5 for the product sample.</p>
+          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots.</p>
             <p>For each sheet axis enter coefficients in H, L, W, allowance order. Set perBox to the sheets per box and provisional to true for unconfirmed formulas. Use null for cutSheet when unknown.</p>
             <p>Rates are internal BDT per unit. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
             <p>For confirmed sheet-based estimates, add a production object with minimum, extraSheets, materials and charges. Each material has paper, rate, basis, maxColors and a lamination array. Each charge has name, rate and basis, with optional paper, after and through fields for quantity bands. Bases: order, unit, sheet, sheet-area, area-per-100-sheets, area-per-250-sheets, per-100-sheets, per-1000-sheets, per-1000-units. Add separate charges for production steps. The shared press, lamination, foil, UV and markup rates are in the Shopping Bag pricing editor.</p></details>

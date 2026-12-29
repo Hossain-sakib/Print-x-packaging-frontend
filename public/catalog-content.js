@@ -15,6 +15,37 @@ export function catalogVisual(photo,name,classes="",attributes="",placeholder="b
   return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon(placeholder)}</div>`;
 }
 
+export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref}){
+  const ready=products.filter(product=>product.fixedPurchase);
+  const custom=products.filter(product=>!product.fixedPurchase);
+  const card=(product,direct)=>{
+    const photo=photoFor(product),href=escapeMarkup(productHref(product.id));
+    const name=escapeMarkup(product.name);
+    const action=direct?href:escapeMarkup(studioHref(product.id));
+    return `<article class="product-tile${photo?"":" product-tile-without-photo"}">
+      <a class="product-image-link" href="${href}" aria-label="${t("View product")} · ${name}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
+      <div class="product-copy"><h3><a href="${href}">${name}</a></h3><p>${escapeMarkup(product.description)}</p>
+      ${direct?`<strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>`:""}
+      <div class="actions"><a class="button btn btn-primary" href="${action}">${t(direct?"See purchase options":"Customize")}</a></div></div></article>`;
+  };
+  const scrollControl=(direction,label,symbol)=>`<button type="button" class="secondary catalog-scroll-button"
+    data-catalog-direction="${direction}" aria-controls="custom-products-track" aria-label="${t(label)}" title="${t(label)}">${icon(symbol)}</button>`;
+  return `<section class="catalog-purchase-group" data-purchase-group aria-labelledby="direct-products-title">
+    <div class="catalog-purchase-heading"><div><h2 id="direct-products-title">${t("Ready to order")}</h2>
+      <p>${t("Fixed prices with optional finishes on selected products.")}</p></div></div>
+    ${ready.length?`<div class="product-grid">${ready.map(product=>card(product,true)).join("")}</div>`:
+      `<p class="catalog-unavailable">${t("Ready-to-order products will appear here when available.")}</p>`}
+  </section><section class="catalog-purchase-group" data-purchase-group aria-labelledby="custom-products-title">
+    <div class="catalog-purchase-heading"><div><h2 id="custom-products-title">${t("Customizable packaging")}</h2>
+      <p>${t("Choose your size, material and print options in the Design Studio.")}</p></div>
+      ${custom.length>1?`<div class="catalog-scroll-buttons" data-catalog-scroll hidden>
+        ${scrollControl(-1,"Scroll products left","left")}${scrollControl(1,"Scroll products right","arrow")}</div>`:""}
+    </div>
+    ${custom.length?`<div class="catalog-custom-track" id="custom-products-track" tabindex="0" aria-labelledby="custom-products-title">${custom.map(product=>card(product,false)).join("")}</div>`:
+      `<p class="catalog-unavailable">${t("Customizable products will appear here when available.")}</p>`}
+  </section>`;
+}
+
 export function bannerVisual(photo){
   return photo?`<figure class="banner-media"><img class="banner-image-main" src="${escapeMarkup(photo)}" alt="" fetchpriority="high"></figure>`:"";
 }

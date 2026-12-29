@@ -1,12 +1,12 @@
-import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=3";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=11";
+import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=4";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=12";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon } from "./catalog-content.js?v=42";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections } from "./catalog-content.js?v=43";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=35";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=36";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -383,39 +383,55 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div></div>
-    <div class="product-grid">${data.products.map(product=>{
-      const photo=productImages(data,product)[0];
-      return `<article class="product-tile${photo?"":" product-tile-without-photo"}" data-reveal><a class="product-image-link" href="${productLink(product.id)}" aria-label="View ${esc(product.name)}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
-      <div class="product-copy"><h3><a href="${productLink(product.id)}">${esc(product.name)}</a></h3><p>${esc(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${product.fixedPurchase?productLink(product.id):studioLink(product.id)}">${t(product.fixedPurchase?"Ready to order":"Customize")}</a></div></div></article>`;
-    }).join("")}</div><p id="catalog-empty" role="status" hidden>No products match your search.</p>
+    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink})}
+    <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
   <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button btn btn-primary" data-general>Talk to us</button></section>
   `;
   if(home)mountSlider(slides);
   const search=main.querySelector("#header-search [name=q]");
-  const tiles=[...main.querySelectorAll(".product-tile")];
+  const groups=[...main.querySelectorAll("[data-purchase-group]")];
+  const track=main.querySelector("#custom-products-track"),controls=main.querySelector("[data-catalog-scroll]");
+  function updateCarousel(){
+    if(!track||!controls)return;
+    const overflow=track.scrollWidth-track.clientWidth;
+    controls.hidden=overflow<=2;
+    const position=track.scrollLeft;
+    [...controls.children].forEach((button,index)=>button.setAttribute("aria-disabled",String(index?position>=overflow-2:position<=2)));
+  }
+  if(track&&controls){
+    const scrollByProduct=direction=>{
+      const visible=[...track.children].filter(card=>!card.hidden);
+      if(!visible.length)return;
+      const gap=parseFloat(getComputedStyle(track).columnGap)||0;
+      track.scrollBy({left:direction*(visible[0].getBoundingClientRect().width+gap),
+        behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    };
+    for(const button of controls.querySelectorAll("button"))button.onclick=()=>{
+      if(button.getAttribute("aria-disabled")!=="true")scrollByProduct(Number(button.dataset.catalogDirection));
+    };
+    track.addEventListener("scroll",updateCarousel,{passive:true});
+    if("ResizeObserver" in window)new ResizeObserver(updateCarousel).observe(track);
+  }
   search.oninput=()=>{
     const keyword=search.value.trim().toLocaleLowerCase(language);
     let visible=0;
-    tiles.forEach(tile=>{
-      tile.hidden=!tile.textContent.toLocaleLowerCase(language).includes(keyword);
-      if(!tile.hidden)visible++;
-    });
-    main.querySelector("#catalog-empty").hidden=visible!==0;
+    for(const group of groups){
+      const cards=[...group.querySelectorAll(".product-tile")];
+      for(const card of cards)card.hidden=!card.textContent.toLocaleLowerCase(language).includes(keyword);
+      const matching=cards.filter(card=>!card.hidden).length;
+      group.hidden=!!keyword&&!matching;
+      visible+=matching;
+    }
+    if(track)track.scrollLeft=0;
+    updateCarousel();
+    main.querySelector("#catalog-empty").hidden=visible!==0||!keyword;
   };
   for(const field of main.querySelectorAll('.header form[action="/search"] [name=q]'))field.value=query.get("q")||"";
   search.oninput();
   main.querySelector("[data-general]").onclick=()=>contact({name:"Print X Packaging"},data.contact);
-  if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
-    const observer=new IntersectionObserver(entries=>{
-      for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("revealed");observer.unobserve(entry.target);}
-    },{threshold:.1});
-    for(const tile of main.querySelectorAll("[data-reveal]")){
-      if(tile.getBoundingClientRect().top<innerHeight)continue;
-      tile.classList.add("reveal-pending");observer.observe(tile);
-    }
-  }
+
 }
 function fixedPurchaseMarkup(purchase){
   if(!purchase)return "";
@@ -482,9 +498,10 @@ async function productPage(){
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        <div class="actions"><a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a><button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
-        <p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>
-      ${fixedPurchaseMarkup(product.fixedPurchase)}${productInformation(product,language)}</div>
+        ${fixedPurchaseMarkup(product.fixedPurchase)}
+        <div class="actions">${product.fixedPurchase?"":`<a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a>`}<button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
+        ${product.fixedPurchase?"":`<p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>`}
+      ${productInformation(product,language)}</div>
     </div>
   </section>`;
   if(product.fixedPurchase)bindFixedPurchase(product);
@@ -771,8 +788,14 @@ function showOrder(product,design,expectedSubtotal,channels,details){
 async function studio(){
   main.classList.add("design-studio");
   const data=await loadCatalog();
-  const {options,products,contact:channels}=data;
+  const {options,contact:channels}=data;
+  const products=data.products.filter(item=>!item.fixedPurchase);
   const requested=new URLSearchParams(location.search).get("product");
+  const ready=data.products.find(item=>item.id===requested&&item.fixedPurchase);
+  if(ready){
+    location.replace(productLink(ready.id));
+    return;
+  }
   const product=products.find(item=>item.id===requested)||products.find(item=>item.id==="shopping-bag"&&item.studio)||products[0];
   const picker=`<label class="studio-product-picker">Product type<select class="form-select" id="studio-product">${products.map(item=>`<option value="${esc(item.id)}"${item.id===product?.id?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
   function bindPicker(){
@@ -817,7 +840,6 @@ async function studio(){
         ${model?.materialFields||""}
         ${poly?`<div class="fields">
           <label>${t("Thickness")} (mm)<select name="thickness" class="form-select" required>${poly.thicknesses.map(value=>`<option value="${value}">${value} mm</option>`).join("")}</select></label>
-          <label>${t("Additional artwork colors")}<input name="colors" type="number" min="0" max="32" step="1" value="0" required></label>
         </div>`:""}
         ${poly?.receiptPocket?`<div class="my-3">
           <label class="finish-option"><input name="hasReceiptPocket" type="checkbox"> ${t("Add receipt pocket")} · ${poly.receiptPocket.thickness} mm</label>
@@ -829,7 +851,7 @@ async function studio(){
         <div class="fields">${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
         </section>
         <section class="studio-group" hidden><h3>${t(model||poly?"Artwork and preview":"Details")}</h3>
-          ${model||poly?previewArtworkMarkup(t,poly?previewFaces.slice(0,2):previewFaces):""}
+          ${model||poly?previewArtworkMarkup(t,poly?previewFaces.slice(0,2):previewFaces,model?.inkField||`<label>${t("Artwork ink colors")}<input name="colors" type="number" min="0" max="32" step="1" value="0" required></label>`):""}
           <label>${t("Additional requirements")}<textarea name="brief" maxlength="750" rows="4"></textarea></label>
         </section>
       </form></section></div></div></section>
@@ -877,7 +899,6 @@ async function studio(){
   <div class="fields">
   ${[["h","Height",10],["w","Width",8],["f","Fold",3]].map(([key,label,value])=>`<label><span>${label} (<span data-unit>in</span>)</span><input type="number" name="${key}" required min=".01" max="100" step="any" value="${value}"></label>`).join("")}
   <label>Bag quantity<input type="number" name="quantity" required min="1" max="1000000" step="1" value="1000"></label>
-  <label>Additional artwork colors<input type="number" name="colors" required min="0" max="32" step="1" value="0" aria-describedby="artwork-color-status"></label>
   </div><div class="studio-picks" role="group" aria-label="Quick quantities">${[250,500,1000,2000].map(count=>`<button type="button" class="secondary" data-quantity="${count}" aria-pressed="${count===1000}">${count.toLocaleString("en-BD")}</button>`).join("")}</div></section>
   <section class="studio-group"><h3>Paper and finish</h3><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Rope handle",options.handles)}
   <label>Lamination<select class="form-select" name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
@@ -885,16 +906,17 @@ async function studio(){
   </div></section><section class="studio-group"><h3>Artwork and preview</h3><div class="fields">  <label>Base color<input type="color" name="color" value="#ffffff"></label>
   <div class="paper-swatches" role="group" aria-label="Base color">${[["#ffffff","White"],["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]].map(([color,name])=>`<button type="button" data-color="${color}" aria-pressed="${color==="#ffffff"}"><span aria-hidden="true" style="--swatch:${color}"></span>${name}</button>`).join("")}</div>
   </div>
+  <div class="fields"><label>Artwork ink colors<input type="number" name="colors" required min="0" max="32" step="1" value="0" aria-describedby="artwork-color-status"></label></div>
   <div class="artwork-faces" role="group" aria-label="Artwork face">
     ${artworkFaces.map(([key,label])=>`<button type="button" class="secondary" data-art-face="${key}" aria-pressed="${key==="front"}">${label}</button>`).join("")}
   </div>
   ${artworkFaces.map(([key,label])=>`<section class="artwork-face" data-art-panel="${key}" ${key==="front"?"":"hidden"}>
     <label class="studio-art-upload">${label} artwork<input type="file" data-art-file accept="image/jpeg,image/png,image/webp"></label>
-    <div class="fields">
+    <details class="studio-art-placement" hidden><summary>Position and scale</summary><div class="fields">
       <label>Artwork size<input name="art-${key}" type="range" min="15" max="95" value="60"></label>
       <label>Horizontal position<input name="artX-${key}" type="range" min="-20" max="20" value="0"></label>
       <label>Vertical position<input name="artY-${key}" type="range" min="-20" max="20" value="0"></label>
-    </div>
+    </div></details>
     <button type="button" class="secondary" data-remove-art hidden>Remove artwork</button>
     <p class="status" role="status" data-art-status></p>
   </section>`).join("")}
@@ -1070,6 +1092,7 @@ async function studio(){
       image.hidden=true;
       image.removeAttribute("src");
       remove.hidden=true;
+      panel.querySelector(".studio-art-placement").hidden=true;
       message(status,"Artwork removed.");
       updateArtworkColors();
     };
@@ -1097,6 +1120,7 @@ async function studio(){
         image.src=url;
         image.hidden=false;
         remove.hidden=false;
+        panel.querySelector(".studio-art-placement").hidden=false;
         message(status,file.name);
       }catch{
         URL.revokeObjectURL(url);
@@ -1193,7 +1217,7 @@ async function studio(){
     bag.style.scale=String(Number(zoom.value)/100);
     refreshBagRender?.();
   };
-  import("./studio-renderer.js?v=3").then(({createProductRenderer,shoppingBagParts})=>{
+  import("./studio-renderer.js?v=4").then(({createProductRenderer,shoppingBagParts})=>{
     if(!preview.isConnected)return;
     const render=createProductRenderer(preview,()=>{refreshBagRender=undefined;});
     if(!render)return;
@@ -1261,7 +1285,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=44");
+    const {openAdmin}=await import("./admin.js?v=45");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

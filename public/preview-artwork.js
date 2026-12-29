@@ -5,19 +5,20 @@ export const previewFaces=[
 ];
 const swatches=[[whiteBase,"White"],["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]];
 
-export function previewArtworkMarkup(t, faces=previewFaces){
+export function previewArtworkMarkup(t, faces=previewFaces, inkField=""){
   return `<div class="fields"><label>${t("Base color")}<input type="color" name="color" value="${whiteBase}"></label>
     <div class="paper-swatches" role="group" aria-label="${t("Base color")}">${swatches.map(([color,label])=>
       `<button type="button" data-color="${color}" aria-pressed="${color===whiteBase}"><span aria-hidden="true" style="--swatch:${color}"></span>${t(label)}</button>`).join("")}</div></div>
+    <div class="fields">${inkField}</div>
     <div class="artwork-faces" role="group" aria-label="${t("Artwork face")}">${faces.map(([key,label])=>
       `<button type="button" class="secondary" data-art-face="${key}" aria-pressed="${key==="front"}">${t(label)}</button>`).join("")}</div>
     ${faces.map(([key,label])=>`<section class="artwork-face" data-art-panel="${key}" ${key==="front"?"":"hidden"}>
       <label class="studio-art-upload">${t(label)} · ${t("Artwork")}<input type="file" data-art-file accept="image/jpeg,image/png,image/webp"></label>
-      <div class="fields">
+      <details class="studio-art-placement" hidden><summary>${t("Position and scale")}</summary><div class="fields">
         <label>${t("Artwork size")}<input name="art-${key}" type="range" min="15" max="95" value="60"></label>
         <label>${t("Horizontal position")}<input name="artX-${key}" type="range" min="-20" max="20" value="0"></label>
         <label>${t("Vertical position")}<input name="artY-${key}" type="range" min="-20" max="20" value="0"></label>
-      </div>
+      </div></details>
       <button type="button" class="secondary" data-remove-art hidden>${t("Remove artwork")}</button>
       <p class="status" role="status" data-art-status></p>
     </section>`).join("")}
@@ -73,6 +74,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
       files.delete(key);
       input.value="";
       remove.hidden=true;
+      panel.querySelector(".studio-art-placement").hidden=true;
       status.textContent=t("Artwork removed.");
       updateInk();
     };
@@ -95,6 +97,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
         if(!files.size)manualInk=ink.value;
         files.set(key,{image,histogram:rules?.automaticColors?sampleArtwork(image):new Map()});
         remove.hidden=false;
+        panel.querySelector(".studio-art-placement").hidden=false;
         status.textContent=file.name;
         updateInk();
       }catch{

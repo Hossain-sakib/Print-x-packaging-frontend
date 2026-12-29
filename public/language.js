@@ -1,4 +1,13 @@
 const bangla = {
+  "Customizable packaging":"কাস্টমাইজযোগ্য প্যাকেজিং","See purchase options":"কেনার অপশন দেখুন",
+  "Fixed prices with optional finishes on selected products.":"নির্দিষ্ট দাম। কিছু পণ্যে বাড়তি ফিনিশ বেছে নেওয়া যায়।",
+  "Ready-to-order products will appear here when available.":"সরাসরি কেনার পণ্য পাওয়া গেলে এখানে দেখানো হবে।",
+  "Customizable products will appear here when available.":"কাস্টমাইজযোগ্য পণ্য পাওয়া গেলে এখানে দেখানো হবে।",
+  "Choose your size, material and print options in the Design Studio.":"ডিজাইন স্টুডিওতে মাপ, উপকরণ ও প্রিন্টের অপশন বেছে নিন।",
+  "Scroll products left":"বাঁয়ের পণ্য দেখুন","Scroll products right":"ডানের পণ্য দেখুন",
+
+  "Open lid":"ঢাকনা খুলুন","Slide tray out":"ট্রে বের করুন","Separate lid and tray":"ঢাকনা ও ট্রে আলাদা করে দেখুন",
+  "Position and scale":"অবস্থান ও আকার","Artwork ink colors":"ডিজাইনের কালির রং",
   "Base color":"বেসের রং","White":"সাদা","Base ink":"বেসের কালি","Artwork inks":"ডিজাইনের কালি",
   "Additional artwork colors":"ডিজাইনের অতিরিক্ত রং","Elevation":"ওপর–নিচের দেখার কোণ",
   "White uses no ink. Choose a base color, then upload artwork or enter its color count.":"সাদার জন্য কালি লাগে না। বেসের রং বেছে নিন, তারপর ডিজাইন আপলোড করুন বা তার রঙের সংখ্যা লিখুন।",
