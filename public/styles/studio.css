@@ -291,3 +291,23 @@
   .studio-live-peek:not([hidden]){padding:3px;border-inline-end:0}
   .studio-live-peek :is(.model-stage,.preview){height:clamp(56px,19dvh,95px)}
 }
+
+:is(.studio-config,.studio-sheet) .fields > label {
+  min-width:0;
+  align-content:start;
+  grid-template-rows:auto auto;
+}
+:is(.studio-config,.studio-sheet) .fields > label > span {
+  display:block;
+  min-width:0;
+}
+:is(.studio-config,.studio-sheet) .studio-dimensions {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+:is(.studio-config,.studio-sheet) .studio-dimensions label > span {
+  white-space:nowrap;
+}
+@media (max-width:360px){
+  :is(.studio-config,.studio-sheet) .studio-dimensions{gap:5px}
+  :is(.studio-config,.studio-sheet) .studio-dimensions label > span{font-size:.76rem}
+}

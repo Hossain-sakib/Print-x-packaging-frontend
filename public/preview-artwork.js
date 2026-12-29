@@ -1,14 +1,14 @@
-import { estimateInkColors, sampleArtwork } from "./artwork-colors.js?v=1";
+import { baseInkCount, estimateInkColors, sampleArtwork, whiteBase } from "./artwork-colors.js?v=3";
 
 export const previewFaces=[
   ["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]
 ];
-const swatches=[["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]];
+const swatches=[[whiteBase,"White"],["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]];
 
-export function previewArtworkMarkup(t, defaultColor, faces=previewFaces){
-  return `<div class="fields"><label>${t("Preview color")}<input type="color" name="color" value="${defaultColor}"></label>
-    <input type="hidden" name="previewTint"><div class="paper-swatches" role="group" aria-label="${t("Preview color")}">${swatches.map(([color,label])=>
-      `<button type="button" data-color="${color}" aria-pressed="${color===defaultColor}"><span aria-hidden="true" style="--swatch:${color}"></span>${t(label)}</button>`).join("")}<button type="button" data-clear-color>${t("Material color")}</button></div></div>
+export function previewArtworkMarkup(t, faces=previewFaces){
+  return `<div class="fields"><label>${t("Base color")}<input type="color" name="color" value="${whiteBase}"></label>
+    <div class="paper-swatches" role="group" aria-label="${t("Base color")}">${swatches.map(([color,label])=>
+      `<button type="button" data-color="${color}" aria-pressed="${color===whiteBase}"><span aria-hidden="true" style="--swatch:${color}"></span>${t(label)}</button>`).join("")}</div></div>
     <div class="artwork-faces" role="group" aria-label="${t("Artwork face")}">${faces.map(([key,label])=>
       `<button type="button" class="secondary" data-art-face="${key}" aria-pressed="${key==="front"}">${t(label)}</button>`).join("")}</div>
     ${faces.map(([key,label])=>`<section class="artwork-face" data-art-panel="${key}" ${key==="front"?"":"hidden"}>
@@ -21,18 +21,18 @@ export function previewArtworkMarkup(t, defaultColor, faces=previewFaces){
       <button type="button" class="secondary" data-remove-art hidden>${t("Remove artwork")}</button>
       <p class="status" role="status" data-art-status></p>
     </section>`).join("")}
-    <p class="hint">${t("Artwork stays in this browser preview.")}</p>
+    <p class="hint">${t("White uses no ink. Choose a base color, then upload artwork or enter its color count.")} ${t("Artwork stays in this browser preview.")}</p>
     <p class="status" role="status" data-preview-ink></p>`;
 }
 
 export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFaces){
   const files=new Map(),tokens=new Map();
-  const palette=form.elements.color,tint=form.elements.previewTint;
+  const palette=form.elements.color;
   const colorButtons=[...form.querySelectorAll("[data-color]")];
   const ink=form.elements.colors||form.elements.modelColors;
   const inkStatus=form.querySelector("[data-preview-ink]");
   let manualInk=ink?.value;
-  const syncColor=()=>colorButtons.forEach(button=>button.setAttribute("aria-pressed",String(tint.value==="custom"&&button.dataset.color===palette.value)));
+  const syncColor=()=>colorButtons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.color===palette.value)));
   syncColor();
   for(const button of colorButtons){
     button.onclick=()=>{
@@ -41,25 +41,20 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
     };
   }
   form.addEventListener("input",event=>{
-    if(event.target===palette){tint.value="custom";syncColor();}
+    if(event.target===palette){syncColor();updateInk(false);}
     if(event.target===ink&&event.isTrusted){
       manualInk=ink.value;
-      if(files.size)inkStatus.textContent=t("Using your print color count.");
+      inkStatus.textContent=`${t("Base ink")}: ${baseInkCount(palette.value)} · ${t("Artwork inks")}: ${ink.value || 0}`;
     }
   });
-  form.querySelector("[data-clear-color]").onclick=()=>{
-    tint.value="";
-    syncColor();
-    tint.dispatchEvent(new Event("input",{bubbles:true}));
-  };
-  function updateInk(){
-    if(rules?.automaticColors&&ink&&!ink.disabled){
-      const count=estimateInkColors([...files.values()].map(item=>item.histogram),rules);
-      const limit=ink.max===""?32:Number(ink.max);
-      ink.value=files.size?Math.min(count,limit):manualInk;
-      inkStatus.textContent=files.size?
-        `${t("Estimated print colors")}: ${count}${count>limit?` · ${t("Selected material limit")}: ${limit}`:""}`:"";
-      ink.dispatchEvent(new Event("input",{bubbles:true}));
+  function updateInk(notify=true){
+    if(ink&&!ink.disabled){
+      if(!ink.dataset.inkLimit)ink.max=32-baseInkCount(palette.value);
+      if(rules?.automaticColors&&files.size){
+        ink.value=estimateInkColors([...files.values()].map(item=>item.histogram),rules,palette.value);
+      }else if(notify)ink.value=manualInk;
+      inkStatus.textContent=`${t("Base ink")}: ${baseInkCount(palette.value)} · ${t("Artwork inks")}: ${ink.value || 0}`;
+      if(notify)ink.dispatchEvent(new Event("input",{bubbles:true}));
     }
     refresh();
   }
@@ -97,6 +92,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
         await image.decode();
         if(image.naturalWidth>4096||image.naturalHeight>4096)throw Error("Image dimensions");
         if(tokens.get(key)!==token)return;
+        if(!files.size)manualInk=ink.value;
         files.set(key,{image,histogram:rules?.automaticColors?sampleArtwork(image):new Map()});
         remove.hidden=false;
         status.textContent=file.name;
@@ -109,7 +105,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
     };
   }
   return {
-    get color(){syncColor();return tint.value==="custom"?palette.value:undefined;},
+    get color(){syncColor();return palette.value;},
     face(key){
       const file=files.get(key);
       if(!file)return null;
@@ -117,7 +113,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
         x:Number(form.elements["artX-"+key].value)/100,y:Number(form.elements["artY-"+key].value)/100};
     },
     notes(){
-      return [...(tint.value==="custom"?[`Preview color: ${palette.value}`]:[]),...(files.size?[`Artwork sides: ${[...files.keys()].join(", ")}`]:[])];
+      return [`Base color: ${palette.value}`,...(files.size?[`Artwork sides: ${[...files.keys()].join(", ")}`]:[])];
     }
   };
 }

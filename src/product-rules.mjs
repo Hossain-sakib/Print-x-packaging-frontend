@@ -32,14 +32,16 @@ export function validateProductRules(input){
 
 export function configuredEstimate(product,design,markup=30){
   const rule=product.pricing;
-  if(!rule?.enabled)throw Error("Online pricing is unavailable for this product.");
+  const fixed=design.purchase==="fixed";
+  if(!rule?.enabled||fixed!==(rule.fixed===true)|| (fixed&&rule.unitPrice<=0))
+    throw Error("Online pricing is unavailable for this product.");
   const {quantity}=design;
   if(!integer(quantity,rule.minimum,1000000))throw Error("Choose a quantity between "+rule.minimum+" and 1,000,000.");
   const inputs=design.selections??{},groups=product.customization?.groups||[];
   if(!inputs||typeof inputs!=="object"||Array.isArray(inputs)||Object.keys(inputs).some(id=>!groups.some(group=>group.id===id)))
     throw Error("Choose available customization options.");
   const tier=product.customization?.tiers?.filter(candidate=>candidate.minimum<=quantity).at(-1);
-  let subtotal=(tier?.unitPrice??rule.unitPrice)*quantity+rule.setup;
+  let subtotal=(fixed?rule.unitPrice:(tier?.unitPrice??rule.unitPrice))*quantity+(fixed?0:rule.setup);
   const selected=[];
   for(const group of groups){
     if(!Object.hasOwn(inputs,group.id)&&!group.required)continue;
@@ -48,7 +50,7 @@ export function configuredEstimate(product,design,markup=30){
     subtotal+=choice.extra*(choice.basis==="unit"?quantity:1);
     selected.push({group:group.name,option:choice.name});
   }
-  subtotal=Math.round(subtotal*(1+markup/100));
+  if(!fixed)subtotal=Math.round(subtotal*(1+markup/100));
   if(!integer(subtotal))throw Error("Contact us for high-value orders.");
   return {total:subtotal/100,perUnit:Math.round(subtotal/quantity)/100,selected};
 }

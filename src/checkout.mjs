@@ -16,7 +16,8 @@ export function checkoutRoutes({db,read,write,body,send,hash,transaction,estimat
       const design=item.design;
       const specifications=product.id==="shopping-bag"?[
         `${design.h} × ${design.w} × ${design.f} in`,data.rules.papers[design.paper].name,
-        data.rules.handles[design.handle].name,`${design.colors} colors`,`Lamination: ${design.lamination}`,
+        data.rules.handles[design.handle].name,`${design.colors} colors`,
+        /^#[a-f0-9]{6}$/i.test(design.baseColor||"")?`Base color: ${design.baseColor}`:"",`Lamination: ${design.lamination}`,
         ...[[design.foil,"Foil"],[design.uv,"Spot UV"],[design.autolock,"Autolock"]].flatMap(([selected,name])=>selected?[name]:[]),
         ...(extras||[]).map(index=>data.rules.extras[index].name)
       ]:[...(result.selected||[]).map(choice=>`${choice.group}: ${choice.option}`),

@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=38";
-import { workflows, columns } from "./definitions.js?v=25";
+import { workflows, columns } from "./definitions.js?v=26";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -89,7 +89,7 @@ async function admin(){
     }
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
-      const match=action==="productPricing"?selected?.pricing||{minimum:1,unitPrice:0,setup:0,enabled:false}:selected;
+      const match=action==="productPricing"?{minimum:1,unitPrice:0,setup:0,enabled:false,fixed:false,...selected?.pricing}:selected;
       if(!match){form.reset();return;}
       for(const [key,,type] of fields){
         if(key==="id")continue;
@@ -217,7 +217,7 @@ async function admin(){
       }});
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Set production costs under Actions. Tiers replace the base cost at their minimum quantity. The shared markup is applied to the resulting total.</p>
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below using their selling prices. Quantity tiers, setup fees and markup apply only to production estimates.</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>

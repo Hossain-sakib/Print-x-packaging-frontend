@@ -406,7 +406,65 @@ transaction(()=>{
   data.uploadedCatalogPhotosV1=true;
   write(data);
 });
+// Reassign the supplied catalog photos by file content so existing deployments
+// keep their media IDs and any unrelated photos added from the dashboard.
+transaction(()=>{
+  const data=read();
+  if(data.catalogPhotoAssignmentsV2)return;
+  const corrections=[
+    ["soap-box","soap",2,"food-box"],
+    ["soap-box","soap",4,"attor-perfume-combo"],
+    ["soap-box","soap",5,"corrugated-box"],
+    ["soap-box","soap",6,null],
+    ["soap-box","soap",7,null],
+    ["corrugated-box","pbox",1,"sharee-combo-box"],
+    ["corrugated-box","pbox",2,null],
+    ["corrugated-box","pbox",4,"sharee-combo-box"],
+    ["corrugated-box","pbox",5,null],
+    ["corrugated-box","pbox",6,"sharee-combo-box"],
+    ["sharee-combo-box","saree",2,"corrugated-box"]
+  ];
+  const fingerprint=bytes=>createHash("sha256").update(bytes).digest("hex");
+  const assignments=new Map(corrections.map(([source,folder,number,target])=>[
+    source+":"+fingerprint(readFileSync(new URL(`./catalog-photos/uploads/${folder}/${String(number).padStart(2,"0")}.webp`,import.meta.url))),target
+  ]));
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  const moved=[], emptied=new Set();
+  for(const gallery of data.portfolio||[]){
+    const originalCount=gallery.images.length;
+    if(!corrections.some(([source])=>source===gallery.product))continue;
+    gallery.images=gallery.images.filter(id=>{
+      const photo=getPhoto.get(id);
+      if(!photo)return true;
+      const key=gallery.product+":"+fingerprint(photo.body);
+      if(!assignments.has(key))return true;
+      const product=assignments.get(key);
+      const name=data.products.find(item=>item.id===product)?.name;
+      moved.push({id:randomUUID(),name:name?`${name} photo`:"Packaging photo",description:"",product:product||"",published:gallery.published,images:[id]});
+      return false;
+    });
+    if(originalCount&&!gallery.images.length)emptied.add(gallery.id);
+  }
+  data.portfolio=[...(data.portfolio||[]).filter(gallery=>!emptied.has(gallery.id)),...moved];
+  data.catalogPhotoAssignmentsV2=true;
+  write(data);
+});
+function withPrintInks(design){
+  if(design.artworkColors===undefined)return design;
+  const {baseColor,artworkColors}=design;
+  if(typeof baseColor!=="string"||!/^#[a-f0-9]{6}$/i.test(baseColor)||
+    !Number.isSafeInteger(artworkColors)||artworkColors<0||artworkColors>32){
+    throw Error("Choose a base color and enter a valid artwork color count.");
+  }
+  const colors=artworkColors+(baseColor.toLowerCase()==="#ffffff"?0:1);
+  return {...design,colors};
+}
 function productEstimate(product, design, config) {
+  if(design.purchase==="fixed"){
+    if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");
+    return configuredEstimate(product,design);
+  }
+  design=withPrintInks(design);
   if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
   if(design.variant!==undefined && product.packaging?.variants.some(item=>item.rates||item.production))return packagingEstimate(product,design,config);
@@ -466,7 +524,8 @@ function storefrontSettings(data) {
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
-    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum},
+    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
+    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,groups:customization?.groups||[]}}:{}),
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
@@ -483,7 +542,7 @@ function publicCatalogMarkup(path,data,product,language) {
     product=localProduct(product);
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p><a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>${productInformation(product,language)}</div></div></section>`;
   }
-  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a></div></div></article>`).join("");
+  const cards=storefrontProducts(data).map(localProduct).map(product=>`<article class="product-tile"><a class="product-image-link" href="/products/${encodeURIComponent(product.id)}" aria-label="View ${htmlText(product.name)}">${catalogVisual(productPhoto(data,product),"","catalog-photo",'loading="lazy" decoding="async"')}</a><div class="product-copy"><h3><a href="/products/${encodeURIComponent(product.id)}">${htmlText(product.name)}</a></h3><p>${htmlText(product.description)}</p><div class="actions"><a class="button btn btn-primary" href="${product.pricing?.fixed&&product.pricing.enabled?`/products/${encodeURIComponent(product.id)}`:`/studio?product=${encodeURIComponent(product.id)}`}">${t(product.pricing?.fixed&&product.pricing.enabled?"Ready to order":"Customize")}</a></div></div></article>`).join("");
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
     <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div><div class="product-grid">${cards}</div></section>`;
@@ -635,7 +694,7 @@ const server = createServer(async (req,res) => {
     if(path.startsWith("/api/customer/"))return await handleCustomer(req,res,path);
     if (path === "/api/health") return send(res,{status:"ok"});
     if (path === "/api/catalog" && method === "GET") return send(res,catalogPayload(read()));
-    if (path === "/api/estimate" && method === "POST") return send(res,publicEstimate(calc(await body(req),read().rules)));
+    if (path === "/api/estimate" && method === "POST") return send(res,publicEstimate(calc(withPrintInks(await body(req)),read().rules)));
     if (path === "/api/product-estimate" && method === "POST") {
       const input=await body(req), data=read();
       const product=data.products.find(item=>item.visible!==false && item.id===input.product);
@@ -661,7 +720,8 @@ const server = createServer(async (req,res) => {
         if(!product)throw Error("This design is currently unavailable.");
         if(input.design?.extras!==undefined && (!Array.isArray(input.design.extras) || input.design.extras.length>60 ||
           !input.design.extras.every(Number.isSafeInteger))) throw Error("Check the additional options.");
-        const estimate=productEstimate(product,input.design||{},data.rules);
+        const design=withPrintInks(input.design||{});
+        const estimate=productEstimate(product,design,data.rules);
         const subtotal=Math.round(estimate.total*100);
         if(subtotal!==input.expectedSubtotal)throw Error("Pricing changed. Refresh your estimate before placing the order.");
         const date=new Date().toISOString();
@@ -671,7 +731,7 @@ const server = createServer(async (req,res) => {
         order.source="Design Studio";
         order.customerAccount=customerSession(req)?.id;
         if(product.id==="shopping-bag")order.design={
-          h:input.design.h,w:input.design.w,f:input.design.f,colors:input.design.colors,
+          h:input.design.h,w:input.design.w,f:input.design.f,colors:design.colors,baseColor:/^#[a-f0-9]{6}$/i.test(input.design.baseColor||"")?input.design.baseColor:undefined,
           paper:data.rules.papers[input.design.paper].name,handle:data.rules.handles[input.design.handle].name,
           lamination:input.design.lamination,foil:input.design.foil===true,uv:input.design.uv===true,autolock:input.design.autolock===true,
           extras:(input.design.extras||[]).map(index=>data.rules.extras[index].name),estimate

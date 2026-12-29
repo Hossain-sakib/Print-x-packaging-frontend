@@ -1,4 +1,9 @@
 const bangla = {
+  "Base color":"বেসের রং","White":"সাদা","Base ink":"বেসের কালি","Artwork inks":"ডিজাইনের কালি",
+  "Additional artwork colors":"ডিজাইনের অতিরিক্ত রং","Elevation":"ওপর–নিচের দেখার কোণ",
+  "White uses no ink. Choose a base color, then upload artwork or enter its color count.":"সাদার জন্য কালি লাগে না। বেসের রং বেছে নিন, তারপর ডিজাইন আপলোড করুন বা তার রঙের সংখ্যা লিখুন।",
+  "Ready to order":"সরাসরি কিনুন",
+
   "Continue":"এগিয়ে যান","Drag to rotate the model":"মডেল ঘোরাতে টেনে নিন","View controls":"ভিউ নিয়ন্ত্রণ",
   "360° preview":"৩৬০° প্রিভিউ",
   "Add receipt pocket":"রসিদের পকেট যোগ করুন","Receipt pocket size":"রসিদের পকেটের মাপ",

@@ -143,8 +143,9 @@ export function change(data, action, x, id, date) {
       const product=pick(data,"products",x.id);
       need(product.id!=="shopping-bag"&&!product.polyPricing,"Use the dedicated pricing editor for this product.");
       const minimum=n("minimum",1), unitPrice=n("unitPrice"), setup=n("setup");
-      need(!x.enabled || unitPrice>0 || setup>0,"Enter a price before enabling estimates.");
-      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup};
+      const fixed=x.fixed===true;
+      need(!x.enabled || (fixed?unitPrice>0:unitPrice>0||setup>0),"Enter a price before enabling purchases or estimates.");
+      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup:fixed?0:setup,fixed};
       return product.id;
     }
     case "contact": data.contact = { whatsapp:str("whatsapp",true), phone:str("phone",true), facebook:str("facebook",true), instagram:x.instagram===undefined?data.contact.instagram||"":str("instagram",true), email:str("email",true), address:x.address===undefined?data.contact.address||"":str("address",true), message:str("message",true) }; return "contact";
