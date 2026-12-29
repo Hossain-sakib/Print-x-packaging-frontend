@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections } from "./catalog-content.js?v=43";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, groupPolyBags } from "./catalog-content.js?v=44";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=36";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=37";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -123,9 +123,11 @@ function installSearchSuggestions(){
         request??=loadCatalog().catch(error=>{request=undefined;throw error;});
         const data=await request;
         if(current!==revision||document.activeElement!==input)return;
-        const entries=data.products
-          .filter(product=>product.name.toLocaleLowerCase(language).includes(keyword))
-          .map(product=>({label:product.name,link:productLink(product.id)})).slice(0,6);
+        const entries=groupPolyBags(data.products.filter(product=>!product.catalogHidden),t).flatMap(product=>{
+          const variant=product.polyVariants?.find(item=>item.name.toLocaleLowerCase(language).includes(keyword));
+          if(!variant&&!product.name.toLocaleLowerCase(language).includes(keyword))return [];
+          return [{label:product.name,link:product.polyVariants?studioLink(variant?.id||product.id):productLink(product.id)}];
+        }).slice(0,6);
         if(!entries.length){hide();return;}
         list.innerHTML=entries.map(({label,link},slot)=>`<a id="${list.id}-${slot}" role="option" aria-selected="false" tabindex="-1" href="${esc(link)}"><strong>${esc(label)}</strong></a>`).join("");
         active=-1;
@@ -364,10 +366,9 @@ async function catalog(){
   const home=location.pathname==="/";
   const query=new URLSearchParams(location.search);
   main.classList.add("storefront");
-  const pageTitle={
-    "/catalog":"Custom packaging catalog",
-    "/search":"Search results"
-  }[location.pathname]||data.site.catalogTitle;
+  const mode=location.pathname==="/search"?"search":location.pathname==="/catalog"?"custom":
+    location.pathname==="/ready-to-order"?"ready":"preview";
+  const pageTitle={custom:t("Custom packaging catalog"),ready:t("Ready to order"),search:t("Search results")}[mode]||data.site.catalogTitle;
   const photos=data.site.bannerPhotos||{};
   const additionalSlides=[
     {title:"Design your shopping bag.",message:"Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.",image:photos["shopping-bag"],href:"/studio",action:"Open Design Studio"},
@@ -382,8 +383,8 @@ async function catalog(){
   main.innerHTML=header()+`
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}><p>${esc(data.site.catalogIntro)}</p></div></div>
-    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink})}
+    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div></div>
+    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink,mode})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
@@ -392,40 +393,17 @@ async function catalog(){
   if(home)mountSlider(slides);
   const search=main.querySelector("#header-search [name=q]");
   const groups=[...main.querySelectorAll("[data-purchase-group]")];
-  const track=main.querySelector("#custom-products-track"),controls=main.querySelector("[data-catalog-scroll]");
-  function updateCarousel(){
-    if(!track||!controls)return;
-    const overflow=track.scrollWidth-track.clientWidth;
-    controls.hidden=overflow<=2;
-    const position=track.scrollLeft;
-    [...controls.children].forEach((button,index)=>button.setAttribute("aria-disabled",String(index?position>=overflow-2:position<=2)));
-  }
-  if(track&&controls){
-    const scrollByProduct=direction=>{
-      const visible=[...track.children].filter(card=>!card.hidden);
-      if(!visible.length)return;
-      const gap=parseFloat(getComputedStyle(track).columnGap)||0;
-      track.scrollBy({left:direction*(visible[0].getBoundingClientRect().width+gap),
-        behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
-    };
-    for(const button of controls.querySelectorAll("button"))button.onclick=()=>{
-      if(button.getAttribute("aria-disabled")!=="true")scrollByProduct(Number(button.dataset.catalogDirection));
-    };
-    track.addEventListener("scroll",updateCarousel,{passive:true});
-    if("ResizeObserver" in window)new ResizeObserver(updateCarousel).observe(track);
-  }
   search.oninput=()=>{
     const keyword=search.value.trim().toLocaleLowerCase(language);
     let visible=0;
     for(const group of groups){
       const cards=[...group.querySelectorAll(".product-tile")];
-      for(const card of cards)card.hidden=!card.textContent.toLocaleLowerCase(language).includes(keyword);
+      for(const card of cards)card.hidden=!(card.textContent+" "+(card.dataset.productSearch||"")).toLocaleLowerCase(language).includes(keyword);
       const matching=cards.filter(card=>!card.hidden).length;
       group.hidden=!!keyword&&!matching;
+      group.classList.toggle("catalog-filtering",Boolean(keyword));
       visible+=matching;
     }
-    if(track)track.scrollLeft=0;
-    updateCarousel();
     main.querySelector("#catalog-empty").hidden=visible!==0||!keyword;
   };
   for(const field of main.querySelectorAll('.header form[action="/search"] [name=q]'))field.value=query.get("q")||"";
@@ -789,19 +767,23 @@ async function studio(){
   main.classList.add("design-studio");
   const data=await loadCatalog();
   const {options,contact:channels}=data;
-  const products=data.products.filter(item=>!item.fixedPurchase);
   const requested=new URLSearchParams(location.search).get("product");
+  const products=data.products.filter(item=>!item.fixedPurchase&&(!item.catalogHidden||item.id===requested));
   const ready=data.products.find(item=>item.id===requested&&item.fixedPurchase);
   if(ready){
     location.replace(productLink(ready.id));
     return;
   }
   const product=products.find(item=>item.id===requested)||products.find(item=>item.id==="shopping-bag"&&item.studio)||products[0];
-  const picker=`<label class="studio-product-picker">Product type<select class="form-select" id="studio-product">${products.map(item=>`<option value="${esc(item.id)}"${item.id===product?.id?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
+  const choices=groupPolyBags(products,t);
+  const selected=choices.find(item=>item.id===product?.id||item.polyVariants?.includes(product));
+  const picker=`<label class="studio-product-picker">${t("Product type")}<select class="form-select" id="studio-product">${choices.map(item=>`<option value="${esc(item.id)}"${item===selected?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
+  const polyPicker=selected?.polyVariants?.length>1?`<div class="fields"><label>${t("Poly bag style")}
+    <select class="form-select" id="studio-poly-style">${selected.polyVariants.map(item=>`<option value="${esc(item.id)}"${item===product?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label></div>`:"";
   function bindPicker(){
-    document.querySelector("#studio-product").onchange=event=>{
-      location.href=preserveLanguage("/studio?product="+encodeURIComponent(event.currentTarget.value));
-    };
+    for(const field of main.querySelectorAll("#studio-product,#studio-poly-style")){
+      field.onchange=()=>{location.href=preserveLanguage(studioLink(field.value));};
+    }
   }
   if(!product){
     main.innerHTML=header()+'<section class="shell"><h1>Design Studio</h1><p>No product types are available yet.</p></section>';
@@ -827,6 +809,7 @@ async function studio(){
           <button type="button" class="secondary" data-step="2">${icon("image")} ${t(model||poly?"Artwork":"Details")}</button>
         </div>
         <section class="studio-group"><h3>${t("Size and quantity")}</h3>
+        ${polyPicker}
         ${poly||model?`<div class="fields"><label>${t("Measurement unit")}<select class="form-select" name="measurement"><option value="in">${t("Inches")}</option><option value="cm">${t("Centimeters")}</option></select></label></div>`:""}
         ${model?.sizeFields||""}
         ${poly?`<div class="fields">
@@ -1285,7 +1268,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=45");
+    const {openAdmin}=await import("./admin.js?v=46");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

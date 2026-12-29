@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=38";
-import { workflows, columns } from "./definitions.js?v=26";
+import { workflows, columns } from "./definitions.js?v=27";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -94,6 +94,7 @@ async function admin(){
       for(const [key,,type] of fields){
         if(key==="id")continue;
         if(action==="products"&&key==="visible"){form.elements[key].checked=match.visible!==false;continue;}
+        if(action==="products"&&key==="catalogHidden"){form.elements[key].checked=match.catalogHidden===true;continue;}
         if(!(key in match))continue;
         if(type==="checkbox")form.elements[key].checked=Boolean(match[key]);
         else form.elements[key].value=type==="money"?match[key]/100:match[key];

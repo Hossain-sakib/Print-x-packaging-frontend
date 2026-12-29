@@ -15,35 +15,51 @@ export function catalogVisual(photo,name,classes="",attributes="",placeholder="b
   return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon(placeholder)}</div>`;
 }
 
-export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref}){
-  const ready=products.filter(product=>product.fixedPurchase);
-  const custom=products.filter(product=>!product.fixedPurchase);
+export function groupPolyBags(products,t){
+  const variants=products.filter(product=>product.polyPricing&&!product.fixedPurchase);
+  if(!variants.length)return products;
+  const first=variants[0];
+  const remaining=products.filter(product=>!variants.includes(product));
+  const paperBag=remaining.findIndex(product=>product.id==="shopping-bag");
+  const slot=paperBag>=0?paperBag+1:products.indexOf(first);
+  remaining.splice(slot,0,{...first,name:t("Poly Bag"),
+    description:t("Choose a poly bag style in the Design Studio."),polyVariants:variants});
+  return remaining;
+}
+
+export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref,mode="preview"}){
+  const listed=products.filter(product=>!product.catalogHidden);
+  const ready=listed.filter(product=>product.fixedPurchase);
+  const custom=groupPolyBags(listed.filter(product=>!product.fixedPurchase),t);
   const card=(product,direct)=>{
-    const photo=photoFor(product),href=escapeMarkup(productHref(product.id));
+    const variants=product.polyVariants;
+    const photo=variants?variants.map(photoFor).find(Boolean):photoFor(product);
+    const href=escapeMarkup(variants?studioHref(product.id):productHref(product.id));
     const name=escapeMarkup(product.name);
     const action=direct?href:escapeMarkup(studioHref(product.id));
-    return `<article class="product-tile${photo?"":" product-tile-without-photo"}">
+    return `<article class="product-tile${photo?"":" product-tile-without-photo"}"${variants?` data-product-search="${escapeMarkup(variants.map(item=>item.name).join(" "))}"`:""}>
       <a class="product-image-link" href="${href}" aria-label="${t("View product")} · ${name}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
       <div class="product-copy"><h3><a href="${href}">${name}</a></h3><p>${escapeMarkup(product.description)}</p>
       ${direct?`<strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>`:""}
       <div class="actions"><a class="button btn btn-primary" href="${action}">${t(direct?"See purchase options":"Customize")}</a></div></div></article>`;
   };
-  const scrollControl=(direction,label,symbol)=>`<button type="button" class="secondary catalog-scroll-button"
-    data-catalog-direction="${direction}" aria-controls="custom-products-track" aria-label="${t(label)}" title="${t(label)}">${icon(symbol)}</button>`;
-  return `<section class="catalog-purchase-group" data-purchase-group aria-labelledby="direct-products-title">
-    <div class="catalog-purchase-heading"><div><h2 id="direct-products-title">${t("Ready to order")}</h2>
-      <p>${t("Fixed prices with optional finishes on selected products.")}</p></div></div>
-    ${ready.length?`<div class="product-grid">${ready.map(product=>card(product,true)).join("")}</div>`:
-      `<p class="catalog-unavailable">${t("Ready-to-order products will appear here when available.")}</p>`}
-  </section><section class="catalog-purchase-group" data-purchase-group aria-labelledby="custom-products-title">
-    <div class="catalog-purchase-heading"><div><h2 id="custom-products-title">${t("Customizable packaging")}</h2>
-      <p>${t("Choose your size, material and print options in the Design Studio.")}</p></div>
-      ${custom.length>1?`<div class="catalog-scroll-buttons" data-catalog-scroll hidden>
-        ${scrollControl(-1,"Scroll products left","left")}${scrollControl(1,"Scroll products right","arrow")}</div>`:""}
-    </div>
-    ${custom.length?`<div class="catalog-custom-track" id="custom-products-track" tabindex="0" aria-labelledby="custom-products-title">${custom.map(product=>card(product,false)).join("")}</div>`:
-      `<p class="catalog-unavailable">${t("Customizable products will appear here when available.")}</p>`}
-  </section>`;
+  function section(items,{direct,title,description,empty,more}){
+    const id=direct?"direct-products-title":"custom-products-title";
+    return `<section class="catalog-purchase-group${mode==="preview"?" catalog-limited":""}" data-purchase-group aria-labelledby="${id}">
+      <div class="catalog-purchase-heading"><div><h2 id="${id}"${mode==="custom"||mode==="ready"?' class="visually-hidden"':""}>${t(title)}</h2><p>${t(description)}</p></div></div>
+      ${items.length?`<div class="product-grid catalog-purchase-grid">${items.map(product=>card(product,direct)).join("")}</div>`:
+        `<p class="catalog-unavailable">${t(empty)}</p>`}
+      ${mode==="preview"&&items.length?`<div class="actions catalog-see-more"><a class="button btn btn-outline-secondary" href="${more}" aria-label="${t("See more")} · ${t(title)}">${t("See more")}</a></div>`:""}
+    </section>`;
+  }
+  return [
+    mode!=="custom"?section(ready,{direct:true,title:"Ready to order",
+      description:"Fixed prices with optional finishes on selected products.",
+      empty:"Ready-to-order products will appear here when available.",more:"/ready-to-order"}):"",
+    mode!=="ready"?section(custom,{direct:false,title:"Customizable packaging",
+      description:"Choose your size, material and print options in the Design Studio.",
+      empty:"Customizable products will appear here when available.",more:"/catalog"}):""
+  ].join("");
 }
 
 export function bannerVisual(photo){

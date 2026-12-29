@@ -99,7 +99,7 @@ export function change(data, action, x, id, date) {
       const extended=Object.fromEntries(fields.flatMap(field=>[field,field+"Bn"]).map(field=>[field,
         x[field]===undefined?current[field]||"":str(field,true)]));
       return save("products",{name:str("name"),description:str("description"),nameBn:str("nameBn",true),descriptionBn:str("descriptionBn",true),
-        category:x.category===undefined?current.category||"":str("category",true),visible:x.visible!==false,studio:x.id==="shopping-bag"&&x.studio===true,...extended});
+        category:x.category===undefined?current.category||"":str("category",true),visible:x.visible!==false,catalogHidden:x.catalogHidden===undefined?current.catalogHidden===true:x.catalogHidden===true,studio:x.id==="shopping-bag"&&x.studio===true,...extended});
     }
     case "article": {
       const slug=str("slug").toLowerCase();

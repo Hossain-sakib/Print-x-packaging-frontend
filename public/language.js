@@ -1,10 +1,12 @@
 const bangla = {
+  "Poly Bag":"পলি ব্যাগ","Poly bag style":"পলি ব্যাগের ধরন",
+  "Choose a poly bag style in the Design Studio.":"ডিজাইন স্টুডিওতে পলি ব্যাগের ধরন বেছে নিন।","See more":"আরও দেখুন",
+
   "Customizable packaging":"কাস্টমাইজযোগ্য প্যাকেজিং","See purchase options":"কেনার অপশন দেখুন",
   "Fixed prices with optional finishes on selected products.":"নির্দিষ্ট দাম। কিছু পণ্যে বাড়তি ফিনিশ বেছে নেওয়া যায়।",
   "Ready-to-order products will appear here when available.":"সরাসরি কেনার পণ্য পাওয়া গেলে এখানে দেখানো হবে।",
   "Customizable products will appear here when available.":"কাস্টমাইজযোগ্য পণ্য পাওয়া গেলে এখানে দেখানো হবে।",
   "Choose your size, material and print options in the Design Studio.":"ডিজাইন স্টুডিওতে মাপ, উপকরণ ও প্রিন্টের অপশন বেছে নিন।",
-  "Scroll products left":"বাঁয়ের পণ্য দেখুন","Scroll products right":"ডানের পণ্য দেখুন",
 
   "Open lid":"ঢাকনা খুলুন","Slide tray out":"ট্রে বের করুন","Separate lid and tray":"ঢাকনা ও ট্রে আলাদা করে দেখুন",
   "Position and scale":"অবস্থান ও আকার","Artwork ink colors":"ডিজাইনের কালির রং",

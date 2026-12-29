@@ -449,6 +449,34 @@ transaction(()=>{
   data.catalogPhotoAssignmentsV2=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.jewelleryCatalogV1)return;
+  for(const product of data.products){
+    if(["corrugated-box","rigid-board-box"].includes(product.id))product.catalogHidden=true;
+  }
+  const id="jewellery-box";
+  if(!data.products.some(product=>product.id===id)){
+    const apparelIndex=data.products.findIndex(product=>product.id==="sharee-combo-box");
+    data.products.splice(apparelIndex>=0?apparelIndex+1:data.products.length,0,{
+      id,name:"Jewellery Box",nameBn:"জুয়েলারি বক্স",category:"Jewellery Packaging",visible:true,
+      description:"Custom presentation boxes with an insert for rings, pendants or small jewellery sets.",
+      descriptionBn:"আংটি, পেনডেন্ট বা ছোট গয়নার সেটের জন্য ইনসার্টসহ কাস্টম বক্স।",
+      dimensions:"Made to your requested size.",dimensionsBn:"আপনার দেওয়া মাপ অনুযায়ী তৈরি।",
+      packaging:{notes:"Confirm insert shape, dimensions and production costs with staff.",variants:[
+        {id:"drawer",name:"Sliding drawer",style:"drawer",dimensions:[3.5,3.5,1.2],papers:["rigid"],cavities:1,cutSheet:null,rates:null},
+        {id:"two-part",name:"Separate lid and tray",style:"two-part",dimensions:[3.5,3.5,1.2],papers:["rigid"],cavities:1,cutSheet:null,rates:null}
+      ]}
+    });
+    const media=randomUUID();
+    const photo=readFileSync(new URL("./catalog-photos/uploads/rigid/01.webp",import.meta.url));
+    db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)").run(media,"image/webp",photo);
+    data.portfolio??=[];
+    data.portfolio.push({id:randomUUID(),name:"Jewellery box",description:"",product:id,published:true,images:[media]});
+  }
+  data.jewelleryCatalogV1=true;
+  write(data);
+});
 function withPrintInks(design){
   if(design.artworkColors===undefined)return design;
   const {baseColor,artworkColors}=design;
@@ -543,16 +571,19 @@ function publicCatalogMarkup(path,data,product,language) {
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}${productInformation(product,language)}</div></div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
-    ...item,fixedPurchase:item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice}:undefined
+    ...item,fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice}:undefined
   }));
   const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
-  const sections=catalogPurchaseSections(products,{
+  const mode=path==="/search"?"search":path==="/catalog"?"custom":
+    path==="/ready-to-order"?"ready":"preview";
+  const title={custom:"Custom packaging catalog",ready:"Ready to order",search:"Search results"}[mode];
+  const sections=catalogPurchaseSections(products,{mode,
     photoFor:item=>productPhoto(data,item),translate:t,currency:value=>currency.format(value),
     productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
   });
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
-    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(site.catalogTitle)}</h2><p>${htmlText(site.catalogIntro)}</p></div></div>${sections}</section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(title?t(title):site.catalogTitle)}</h2>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div></div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {
@@ -571,7 +602,7 @@ const server = createServer(async (req,res) => {
         res.writeHead(302,{Location:location});res.end();return;
       }
       const productRoute=path.match(/^\/products\/([a-z0-9-]+)$/i);
-      const catalogRoute=path==="/"||path==="/shop"||path==="/catalog"||path==="/search"||productRoute;
+      const catalogRoute=path==="/"||path==="/shop"||path==="/catalog"||path==="/ready-to-order"||path==="/search"||productRoute;
       const appRoute=["/admin","/studio","/account","/cart","/checkout","/order-confirmation","/payment-result","/order-tracking","/login","/register","/verify-email","/forgot-password","/reset-password"].includes(path)||/^\/account\/(profile|addresses|orders|designs|wishlist|quotations|invoices|requests)(\/[a-f0-9-]{36})?$/.test(path);
       const informationRoute=Object.hasOwn(publicPageTitles,path)||path==="/404"||(!catalogRoute&&!appRoute&&!script&&!path.includes("."));
       const name = script ? "/"+script[1]+".js" : catalogRoute||appRoute||informationRoute ? "/index.html" : path;
