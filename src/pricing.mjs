@@ -14,7 +14,7 @@ export const rules = {
   handles: [{ name: "Normal", rate: 0 }, { name: "Premium 1", rate: 1.2 }, { name: "Premium 2", rate: 2 }, { name: "Premium 3", rate: 5 }],
   artwork: { automaticColors: true, colorTolerance: 45, minimumCoverage: 2 },
   extras: [], rates: { foil: 2, uv: 2, autolock: 0, glossy: .0045, matte: .0065, die: 800, cutting: 700, labour: 1200, markup: 30 },
-  policy: { rotation: true, machine: "smallest", roundPaper: false, roundRuns: false, printPerColor: false, die: true, platesPerColor: 1, handlesPerBag: 1, printBatch: 1000, cuttingBatch: 1000, labourBatch: 1000 }
+  policy: { minimumOrder:600, rotation: true, machine: "smallest", roundPaper: false, roundRuns: false, printPerColor: false, die: true, platesPerColor: 1, handlesPerBag: 1, printBatch: 1000, cuttingBatch: 1000, labourBatch: 1000 }
 };
 export const batch=(count,size,round)=>round?Math.ceil(count/size):count/size;
 
@@ -37,7 +37,8 @@ export function selectPress({length,width,sheets,quantity,colors},config,include
 export function calc(input, config) {
   const { h, w, f, quantity, colors } = input;
   if (![h,w,f].every(value => Number.isFinite(value) && value > 0 && value <= 100)) throw Error("Enter height, width, and fold greater than zero and at most 100 inches.");
-  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1e6) throw Error("Enter a whole bag quantity from 1 to 1,000,000.");
+  const minimum=config.policy.minimumOrder??600;
+  if (!Number.isSafeInteger(quantity) || quantity < minimum || quantity > 1e6) throw Error(`Enter a whole bag quantity from ${minimum} to 1,000,000.`);
   if (!Number.isSafeInteger(colors) || colors < 0 || colors > 32) throw Error("Enter a whole number of print colors from 0 to 32.");
   const { sheet, papers, handles, rates, policy, extras } = config;
   const paper = papers[input.paper], handle = handles[input.handle];

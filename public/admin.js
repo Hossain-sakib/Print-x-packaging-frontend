@@ -218,7 +218,7 @@ async function admin(){
       }});
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below using their selling prices. Quantity tiers, setup fees and markup apply only to production estimates.</p>
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below. Choose a shared finish rate or enter a product-specific selling price. Quantity tiers, setup fees and markup apply only to production estimates.</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
@@ -240,8 +240,14 @@ async function admin(){
         const choiceList=row.querySelector(".rule-choices");
         function addChoice(choice={id:crypto.randomUUID(),name:"",extra:0,basis:"unit"}){
           const item=document.createElement("div");item.className="fields rule-row rule-choice";item.dataset.id=choice.id;
-          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option></select></label>${removeButton}`;
-          item.querySelector("[name=basis]").value=choice.basis;
+          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option><option value="foil">Shared foil per unit</option><option value="uv">Shared spot UV per unit</option></select></label>${removeButton}`;
+          const source=item.querySelector("[name=basis]");
+          source.value=choice.sharedFinish||choice.basis;
+          function syncRate(){
+            item.querySelector("[name=extra]").disabled=["foil","uv"].includes(source.value);
+          }
+          source.oninput=syncRate;
+          syncRate();
           item.querySelector("[data-remove]").onclick=()=>item.remove();
           choiceList.append(item);
         }
@@ -267,7 +273,9 @@ async function admin(){
         const tiers=[...tierList.children].map(row=>({minimum:number(row,"minimum"),unitPrice:Math.round(number(row,"unitPrice")*100)}));
         const groups=[...groupList.children].map(row=>({id:row.dataset.id,name:row.querySelector("[name=groupName]").value,
           required:row.querySelector("[name=required]").checked,choices:[...row.querySelector(".rule-choices").children].map(item=>({
-            id:item.dataset.id,name:item.querySelector("[name=choiceName]").value,extra:Math.round(number(item,"extra")*100),basis:item.querySelector("[name=basis]").value
+            id:item.dataset.id,name:item.querySelector("[name=choiceName]").value,extra:Math.round(number(item,"extra")*100),
+            basis:item.querySelector("[name=basis]").value==="order"?"order":"unit",
+            sharedFinish:["foil","uv"].includes(item.querySelector("[name=basis]").value)?item.querySelector("[name=basis]").value:undefined
           }))}));
         button.disabled=true;
         try{
@@ -286,8 +294,14 @@ async function admin(){
         <fieldset disabled>
           <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
           <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
-          <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label>
-          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots.</p>
+          <div class="fields" data-variant-quick-edit>
+            <label>Construction<select class="form-select" name="quickVariant"></select></label>
+            <label>Minimum order<input name="quickMinimum" type="number" min="1" max="1000000" step="1"></label>
+            <label>Base cost (BDT per box)<input name="quickBaseRate" type="number" min=".01" max="100000" step=".01" placeholder="Quote required"></label>
+            <label>Inside print cost (BDT per box)<input name="quickInsideRate" type="number" min="0" max="100000" step=".01" placeholder="Quote required"></label>
+          </div>
+          <details><summary>Construction details and pricing rules</summary>          <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label></details>
+          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots. Set insidePrintRate to the internal BDT cost per box for optional inside printing. Leave it blank or null to request a quote for inside printing. Set sleeveBack to open or closed for the drawer sleeve. Set minimum to the minimum order quantity for the construction. Finish-specific minimums apply when that finish is selected.</p>
             <p>For each sheet axis enter coefficients in H, L, W, allowance order. Set perBox to the sheets per box and provisional to true for unconfirmed formulas. Use null for cutSheet when unknown.</p>
             <p>Rates are internal BDT per unit. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
             <p>For confirmed sheet-based estimates, add a production object with minimum, extraSheets, materials and charges. Each material has paper, rate, basis, maxColors and a lamination array. Each charge has name, rate and basis, with optional paper, after and through fields for quantity bands. Bases: order, unit, sheet, sheet-area, area-per-100-sheets, area-per-250-sheets, per-100-sheets, per-1000-sheets, per-1000-units. Add separate charges for production steps. The shared press, lamination, foil, UV and markup rates are in the Shopping Bag pricing editor.</p></details>
@@ -296,12 +310,45 @@ async function admin(){
       const modelForm=modelsPanel.querySelector("form");
       const modelStatus=modelForm.querySelector(".status");
       const modelFields=modelForm.elements;
+      function syncQuickVariant(){
+        const id=modelFields.quickVariant.value;
+        let variants;
+        try{variants=JSON.parse(modelFields.variants.value);}catch{variants=[];}
+        if(!Array.isArray(variants))variants=[];
+        modelFields.quickVariant.replaceChildren(...variants.filter(item=>item?.id).map(item=>new Option(item.name||item.id,item.id)));
+        if(variants.some(item=>item?.id===id))modelFields.quickVariant.value=id;
+        const variant=variants.find(item=>item?.id===modelFields.quickVariant.value);
+        modelFields.quickMinimum.value=variant?.minimum??variant?.production?.minimum??"";
+        modelFields.quickInsideRate.value=variant?.insidePrintRate??"";
+        modelFields.quickBaseRate.value=variant?.rates?.base??"";
+        modelFields.quickBaseRate.disabled=!variant||!!variant.production;
+        modelFields.quickMinimum.disabled=modelFields.quickInsideRate.disabled=!variant;
+      }
+      function updateQuickVariant(){
+        const variants=JSON.parse(modelFields.variants.value);
+        const variant=variants.find(item=>item.id===modelFields.quickVariant.value);
+        if(!variant)return;
+        variant.minimum=modelFields.quickMinimum.valueAsNumber||null;
+        variant.insidePrintRate=modelFields.quickInsideRate.value===""?null:modelFields.quickInsideRate.valueAsNumber;
+        if(!variant.production){
+          variant.rates=modelFields.quickBaseRate.value===""?null:{
+            liner:null,foil:null,uv:null,...variant.rates,base:modelFields.quickBaseRate.valueAsNumber
+          };
+        }
+        modelFields.variants.value=JSON.stringify(variants,null,2);
+      }
+      modelFields.quickVariant.oninput=syncQuickVariant;
+      modelFields.quickMinimum.oninput=updateQuickVariant;
+      modelFields.quickInsideRate.oninput=updateQuickVariant;
+      modelFields.quickBaseRate.oninput=updateQuickVariant;
+      modelFields.variants.oninput=syncQuickVariant;
       function showModelSettings(){
         const item=data.products.find(product=>product.id===modelFields.product.value);
         modelForm.querySelector("fieldset").disabled=!item;
         modelFields.notes.value=item?.packaging?.notes||"";
         modelFields.drawerDeduction.value=item?.packaging?.drawerDeduction??"";
         modelFields.variants.value=JSON.stringify(item?.packaging?.variants||[],null,2);
+        syncQuickVariant();
         message(modelStatus,"");
       }
       modelFields.product.onchange=showModelSettings;
@@ -310,6 +357,8 @@ async function admin(){
           const variants=JSON.parse(modelFields.variants.value);
           variants.push({id:crypto.randomUUID(),name:"New box",style:"hinged",dimensions:[10,8,3],papers:["kraft"],cavities:0,cutSheet:null,rates:null});
           modelFields.variants.value=JSON.stringify(variants,null,2);
+          syncQuickVariant();
+          modelFields.variants.closest("details").open=true;
           modelFields.variants.focus();
         }catch{message(modelStatus,"Check the variant JSON before adding another item.",true);}
       };
@@ -379,7 +428,7 @@ async function admin(){
       }
 
       const branding=document.createElement("section");branding.className="panel";
-      branding.innerHTML='<h2>Logo and homepage image</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
+      branding.innerHTML='<h2>Logo and homepage banners</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option><option value="collection-apparel">Bags and apparel banner</option><option value="collection-care">Fragrance and personal care banner</option><option value="collection-gifting">Food and gifting banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");
       async function saveBrandImage(reset){
         const status=brandForm.querySelector(".status"),file=brandForm.elements.file.files[0],kind=brandForm.elements.kind.value;

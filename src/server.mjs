@@ -3,8 +3,8 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections } from "../public/catalog-content.js";
-import { configuredEstimate } from "./product-rules.mjs";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath } from "../public/catalog-content.js";
+import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
 import { icon } from "../public/icons.js";
@@ -304,6 +304,7 @@ function validateRules(value, template = rules) {
       validateRules(value[field],example);
       if (["printBatch","cuttingBatch","labourBatch","pack"].includes(field) && value[field] <= 0) throw Error("Batch size must be greater than zero.");
       if (field === "colorTolerance" && (value[field] < 16 || value[field] > 128)) throw Error("Set color tolerance from 16 to 128.");
+      if (field === "minimumOrder" && (!Number.isSafeInteger(value[field])||value[field]<1)) throw Error("Enter a valid Shopping Bag minimum.");
       if (field === "minimumCoverage" && (value[field] < .1 || value[field] > 20)) throw Error("Set minimum color coverage from 0.1% to 20%.");
       if (field === "basis" && !["flat","bag","sheet"].includes(value[field])) throw Error("Choose a valid fee basis.");
       if (field === "machine" && !["smallest","first","lowest-cost"].includes(value[field])) throw Error("Choose a valid machine selection.");
@@ -532,6 +533,128 @@ transaction(()=>{
   data.fixedRetailCartonsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.constructionCatalogV1)return;
+  const legacy=new Set(["magnetic-box","drawer-box"]);
+  for(const product of data.products){
+    if(legacy.has(product.id)){
+      product.catalogHidden=true;
+      product.category="";
+      continue;
+    }
+    const config=product.packaging;
+    if(!config?.variants?.length||product.catalogHidden||product.pricing?.fixed)continue;
+    const hasMagnetic=config.variants.some(variant=>variant.style==="magnetic");
+    const hasDrawer=config.variants.some(variant=>variant.style==="drawer")||
+      (hasMagnetic&&config.drawerDeduction!=null);
+    const dimensions=config.variants[0].dimensions;
+    const insert=config.variants.find(variant=>variant.cavities>0);
+    for(const [style,name,exists] of [["magnetic","Rigid magnetic lid",hasMagnetic],["drawer","Rigid sliding drawer",hasDrawer]]){
+      if(exists)continue;
+      const id=config.variants.some(variant=>variant.id===style)?`rigid-${style}`:style;
+      config.variants.push({
+        id,name,style,dimensions:[...dimensions],papers:["rigid"],
+        cavities:insert?.cavities||0,insertColumns:insert?.insertColumns??null,cutSheet:null,rates:null,quoteOnly:true
+      });
+    }
+  }
+  data.constructionCatalogV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.organicHoneyBoxV1)return;
+  const food=data.products.find(product=>product.id==="food-box");
+  if(food?.packaging&&!food.packaging.variants.some(variant=>variant.id==="kraft-tuck-top")){
+    food.packaging.variants.unshift({
+      id:"kraft-tuck-top",name:"Kraft tuck-top gift carton",style:"hinged",
+      dimensions:[8,8,3],papers:["kraft"],cavities:0,cutSheet:null,rates:null,quoteOnly:true
+    });
+  }
+  const expected=readFileSync(new URL("./catalog-photos/uploads/soap/08.webp",import.meta.url));
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  const emptied=new Set(),moved=[];
+  for(const album of data.portfolio||[]){
+    if(album.product!=="soap-box")continue;
+    const originalCount=album.images.length;
+    album.images=album.images.filter(id=>{
+      if(!Buffer.from(getPhoto.get(id)?.body||[]).equals(expected))return true;
+      if(!moved.length)moved.push({id:randomUUID(),name:"Organic food gift cartons",description:"",product:"food-box",published:album.published,images:[id]});
+      return false;
+    });
+    if(originalCount&&!album.images.length)emptied.add(album.id);
+  }
+  data.portfolio=[...(data.portfolio||[]).filter(album=>!emptied.has(album.id)),...moved];
+  data.organicHoneyBoxV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.photoFooterTrimsV1)return;
+  // Annotated sample sheets have a contact strip below the product.
+  const sheets={
+    chocolate:[1,2],pbox:[1,3,4,5,7],perfume:[1,2,3,4,5,6,8,9,10,11],
+    rigid:[1,2,3,4,5,6,7,8,9,10,11,12,13],saree:[1,2,3,4],soap:[1,2,3,4,5,7]
+  };
+  const hashPhoto=bytes=>createHash("sha256").update(bytes).digest("hex");
+  const marked=new Set(Object.entries(sheets).flatMap(([folder,numbers])=>numbers.map(number=>
+    hashPhoto(readFileSync(new URL(`./catalog-photos/uploads/${folder}/${String(number).padStart(2,"0")}.webp`,import.meta.url))))));
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  data.photoFooterTrims=Object.fromEntries([...new Set((data.portfolio||[]).flatMap(album=>album.images))]
+    .filter(id=>{const photo=getPhoto.get(id);return photo&&marked.has(hashPhoto(photo.body));})
+    .map(id=>[id,true]));
+  data.photoFooterTrimsV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.cleanedSareeCoverV1)return;
+  const original=readFileSync(new URL("./catalog-photos/uploads/saree/04.webp",import.meta.url));
+  const cleaned=readFileSync(new URL("./catalog-photos/sharee-box-clean.webp",import.meta.url));
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  let replacement;
+  for(const album of data.portfolio||[]){
+    if(album.product!=="sharee-combo-box")continue;
+    album.images=album.images.map(id=>{
+      if(!Buffer.from(getPhoto.get(id)?.body||[]).equals(original))return id;
+      if(!replacement){
+        replacement=randomUUID();
+        db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)").run(replacement,"image/webp",cleaned);
+      }
+      return replacement;
+    });
+  }
+  data.cleanedSareeCoverV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.fixedRetailFinishesV1)return;
+  for(const id of ["soap-box","room-mist-box"]){
+    const product=data.products.find(item=>item.id===id);
+    if(!product?.pricing?.fixed)continue;
+    product.customization??={tiers:[],groups:[]};
+    for(const [finish,name] of [["foil","Foil print"],["uv","Spot UV"]]){
+      if(product.customization.groups.some(group=>group.id===finish))continue;
+      product.customization.groups.push({id:finish,name,required:false,choices:[
+        {id:finish,name,extra:0,basis:"unit",sharedFinish:finish}
+      ]});
+    }
+  }
+  data.fixedRetailFinishesV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.customOrderMinimumsV1)return;
+  data.rules.policy.minimumOrder??=600;
+  for(const product of data.products){
+    for(const variant of product.packaging?.variants||[])variant.minimum??=Math.max(600,variant.production?.minimum??1);
+  }
+  data.customOrderMinimumsV1=true;
+  write(data);
+});
 function withPrintInks(design){
   if(design.artworkColors===undefined)return design;
   const {baseColor,artworkColors}=design;
@@ -545,13 +668,13 @@ function withPrintInks(design){
 function productEstimate(product, design, config) {
   if(design.purchase==="fixed"){
     if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");
-    return configuredEstimate(product,design);
+    return configuredEstimate(product,design,config.rates.markup,config.rates);
   }
   design=withPrintInks(design);
   if(product.polyPricing)return polyEstimate(product.polyPricing,design);
   if (product.id==="shopping-bag" && product.studio) return calc(design,config);
-  if(design.variant!==undefined && product.packaging?.variants.some(item=>item.rates||item.production))return packagingEstimate(product,design,config);
-  return configuredEstimate(product,design,config.rates.markup);
+  if(design.variant!==undefined && product.packaging)return packagingEstimate(product,design,config);
+  return configuredEstimate(product,design,config.rates.markup,config.rates);
 }
 const attempts = new Map();
 const orderAttempts = new Map();
@@ -577,15 +700,27 @@ const {handleCustomer,customerSession}=customerAccounts({db,body,send,hash,passw
 function htmlText(value) {
   return String(value).replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 }
-const storefrontProducts=data=>data.products.filter(item=>item.visible!==false);
+const standaloneConstructions=new Set(["magnetic-box","drawer-box"]);
+const storefrontProducts=data=>data.products.filter(item=>item.visible!==false&&!standaloneConstructions.has(item.id));
 function productPhoto(data,product) {
   const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
-  return gallery?`/api/portfolio-media/${gallery.images[0]}`:"";
+  return gallery?portfolioPhotoPath(gallery.images[0],data.photoFooterTrims):"";
 }
+const collectionBannerPhotos={
+  apparel:"/banner-collection-apparel.webp",
+  care:"/banner-collection-care.webp",
+  gifting:"/banner-collection-gifting.webp"
+};
 const studioBannerPhotos={
-  "shopping-bag":"/banner-shopping-bag.webp",
-  "panjabi-box":"/banner-panjabi-box.webp",
-  "attor-perfume-combo":"/banner-perfume-box.webp"
+  "shopping-bag":collectionBannerPhotos.apparel,
+  "panjabi-box":collectionBannerPhotos.apparel,
+  "sharee-combo-box":collectionBannerPhotos.apparel,
+  "attor-perfume-combo":collectionBannerPhotos.care,
+  "room-mist-box":collectionBannerPhotos.care,
+  "soap-box":collectionBannerPhotos.care,
+  "food-box":collectionBannerPhotos.gifting,
+  "chocolate-box":collectionBannerPhotos.gifting,
+  "jewellery-box":collectionBannerPhotos.gifting
 };
 transaction(()=>{
   const data=read();
@@ -600,18 +735,21 @@ function storefrontSettings(data) {
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all()
     .filter(({kind,version})=>kind!=="hero"||version!==data.previousHeroVersion)
     .map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
-  const heroImage=assets.hero||(Object.hasOwn(studioBannerPhotos,site.heroProduct)?
-    studioBannerPhotos[site.heroProduct]:studioBannerPhotos["shopping-bag"]);
-  return {...site,logo:assets.logo||"",heroImage,hasCustomHero:!!assets.hero,bannerPhotos:studioBannerPhotos};
+  const collections=Object.fromEntries(Object.entries(collectionBannerPhotos).map(([key,fallback])=>[key,assets[`collection-${key}`]||fallback]));
+  const bannerPhotos=Object.fromEntries(Object.entries(studioBannerPhotos).map(([product,file])=>[
+    product,collections[Object.keys(collectionBannerPhotos).find(key=>collectionBannerPhotos[key]===file)]||file
+  ]));
+  const heroImage=assets.hero||(Object.hasOwn(bannerPhotos,site.heroProduct)?bannerPhotos[site.heroProduct]:collections.apparel);
+  return {...site,logo:assets.logo||"",heroImage,hasCustomHero:!!assets.hero,bannerPhotos,collectionBannerPhotos:collections};
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
     ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
-    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,fixedQuantity:pricing.fixedQuantity===true,groups:customization?.groups||[]}}:{}),
+    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,fixedQuantity:pricing.fixedQuantity===true,groups:resolvePurchaseGroups(customization?.groups||[],data.rules.rates)}}:{}),
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
-  })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
-    options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
+  })),photoFooterTrims:data.photoFooterTrims,site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
+    options:{bagMinimum:data.rules.policy.minimumOrder,artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }
 function publicCatalogMarkup(path,data,product,language) {
@@ -623,7 +761,7 @@ function publicCatalogMarkup(path,data,product,language) {
   if(path.startsWith("/products/")){
     if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button btn btn-primary" href="/shop">${t("Browse products")}</a></section>`;
     product=localProduct(product);
-    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}${productInformation(product,language)}</div></div></section>`;
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}</div>${productInformation(product,language)}</div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
     ...item,packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
@@ -639,7 +777,7 @@ function publicCatalogMarkup(path,data,product,language) {
   });
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
-    <section class="catalog-section" id="products"><div class="catalog-heading"><div><h2>${htmlText(title?t(title):site.catalogTitle)}</h2>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div></div>${sections}</section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><h2>${htmlText(title?t(title):site.catalogTitle)}</h2>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {
@@ -728,7 +866,7 @@ const server = createServer(async (req,res) => {
       res.writeHead(200,{"Content-Type":row.mime,"Cache-Control":"public, max-age=300"});
       res.end(row.body); return;
     }
-    const brandKind = path.match(/^\/api\/site-assets\/(logo|hero)$/)?.[1];
+    const brandKind = path.match(/^\/api\/site-assets\/(logo|hero|collection-apparel|collection-care|collection-gifting)$/)?.[1];
     if(brandKind&&method==="GET"){
       const asset=db.prepare("SELECT version,body FROM brand_assets WHERE kind=?").get(brandKind);
       if(!asset)return send(res,{error:"Image unavailable."},404);
@@ -867,7 +1005,7 @@ const server = createServer(async (req,res) => {
     if(path==="/api/site-assets"&&method==="POST"){
       if(!allowed(user.role,"catalog"))return send(res,{error:"Access denied."},403);
       const {kind,image}=await body(req,1450000);
-      if(!["logo","hero"].includes(kind))throw Error("Select logo or homepage image.");
+      if(!["logo","hero","collection-apparel","collection-care","collection-gifting"].includes(kind))throw Error("Select the logo or a homepage banner.");
       let bytes;
       if(image!==null){
         if(typeof image!=="string"||! /^[A-Za-z0-9+/]+={0,2}$/.test(image))throw Error("Select a supported image.");

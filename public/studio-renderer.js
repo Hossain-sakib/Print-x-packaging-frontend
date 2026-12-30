@@ -1,7 +1,7 @@
 import * as THREE from "/three.module.min.js";
 
-const faceIndex={right:0,left:1,lid:2,front:4,back:5};
-const faceSize=(size,which)=>which==="lid"?[size[0],size[2]]:
+const faceIndex={right:0,left:1,lid:2,inside:2,front:4,back:5};
+const faceSize=(size,which)=>(which==="lid"||which==="inside")?[size[0],size[2]]:
   ["right","left"].includes(which)?[size[2],size[1]]:[size[0],size[1]];
 
 // Repeatable relief maps give the stock and cord small-scale surface detail
@@ -109,8 +109,9 @@ export function createProductRenderer(host,onFallback){
     const material=()=>{
       const faceMaterials=Array.from({length:6},()=>finish(part.color,film));
       for(const [which,art] of assigned){
-        faceMaterials[faceIndex[which]].dispose();
-        faceMaterials[faceIndex[which]]=finish(part.color,film,art,faceSize(part.size,which));
+        const index=which==="inside"&&part.insideLid?3:faceIndex[which];
+        faceMaterials[index].dispose();
+        faceMaterials[index]=finish(part.color,film,art,faceSize(part.size,which));
       }
       return faceMaterials;
     };
@@ -173,8 +174,8 @@ export function createProductRenderer(host,onFallback){
       camera.updateProjectionMatrix();
     }
     const art=Object.fromEntries(Object.keys(faceIndex).map(key=>[key,artwork?.face(key)]));
-    const signature=JSON.stringify([parts.map(({position,size,color,transform,surfaces,rope,gusset})=>
-      [position,size,color,transform?.([0,0,1]),surfaces,rope,gusset]),decals,film,
+    const signature=JSON.stringify([parts.map(({position,size,color,transform,surfaces,rope,gusset,insideLid})=>
+      [position,size,color,transform?.([0,0,1]),surfaces,rope,gusset,insideLid]),decals,film,
       Object.values(art).map(item=>item&&[id(item.image),item.x,item.y,item.size])]);
     if(signature!==previous){
       previous=signature;
@@ -184,7 +185,7 @@ export function createProductRenderer(host,onFallback){
         if(!value||decals?.[which])continue;
         let best=-1,score=0;
         parts.forEach((part,index)=>{
-          if(part.rope||(part.surfaces&&!part.surfaces.includes(which)))return;
+          if(part.rope||(which==="inside"?!part.surfaces?.includes(which):part.surfaces&&!part.surfaces.includes(which)))return;
           const area=faceSize(part.size,which).reduce((a,b)=>a*b);
           if(area>score){best=index;score=area;}
         });

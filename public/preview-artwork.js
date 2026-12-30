@@ -11,7 +11,7 @@ export function previewArtworkMarkup(t, faces=previewFaces, inkField=""){
       `<button type="button" data-color="${color}" aria-pressed="${color===whiteBase}"><span aria-hidden="true" style="--swatch:${color}"></span>${t(label)}</button>`).join("")}</div></div>
     <div class="fields">${inkField}</div>
     <div class="artwork-faces" role="group" aria-label="${t("Artwork face")}">${faces.map(([key,label])=>
-      `<button type="button" class="secondary" data-art-face="${key}" aria-pressed="${key==="front"}">${t(label)}</button>`).join("")}</div>
+      `<button type="button" class="secondary" data-art-face="${key}" ${key==="inside"?"hidden":""} aria-pressed="${key==="front"}">${t(label)}</button>`).join("")}</div>
     ${faces.map(([key,label])=>`<section class="artwork-face" data-art-panel="${key}" ${key==="front"?"":"hidden"}>
       <label class="studio-art-upload">${t(label)} · ${t("Artwork")}<input type="file" data-art-file accept="image/jpeg,image/png,image/webp"></label>
       <details class="studio-art-placement" hidden><summary>${t("Position and scale")}</summary><div class="fields">
@@ -33,6 +33,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
   const ink=form.elements.colors||form.elements.modelColors;
   const inkStatus=form.querySelector("[data-preview-ink]");
   let manualInk=ink?.value;
+  const exteriorFiles=()=>[...files].filter(([key])=>key!=="inside").map(([,item])=>item);
   const syncColor=()=>colorButtons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.color===palette.value)));
   syncColor();
   for(const button of colorButtons){
@@ -51,8 +52,8 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
   function updateInk(notify=true){
     if(ink&&!ink.disabled){
       if(!ink.dataset.inkLimit)ink.max=32-baseInkCount(palette.value);
-      if(rules?.automaticColors&&files.size){
-        ink.value=estimateInkColors([...files.values()].map(item=>item.histogram),rules,palette.value);
+      if(rules?.automaticColors&&exteriorFiles().length){
+        ink.value=estimateInkColors(exteriorFiles().map(item=>item.histogram),rules,palette.value);
       }else if(notify)ink.value=manualInk;
       inkStatus.textContent=`${t("Base ink")}: ${baseInkCount(palette.value)} · ${t("Artwork inks")}: ${ink.value || 0}`;
       if(notify)ink.dispatchEvent(new Event("input",{bubbles:true}));
@@ -67,7 +68,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
     button.onclick=()=>{
       for(const tab of form.querySelectorAll("[data-art-face]"))tab.setAttribute("aria-pressed",String(tab===button));
       for(const section of form.querySelectorAll("[data-art-panel]"))section.hidden=section!==panel;
-      face(angle);
+      face(angle,key);
     };
     remove.onclick=()=>{
       tokens.delete(key);
@@ -76,7 +77,7 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
       remove.hidden=true;
       panel.querySelector(".studio-art-placement").hidden=true;
       status.textContent=t("Artwork removed.");
-      updateInk();
+      if(key==="inside")refresh();else updateInk();
     };
     input.onchange=async()=>{
       const file=input.files[0];
@@ -94,12 +95,12 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
         await image.decode();
         if(image.naturalWidth>4096||image.naturalHeight>4096)throw Error("Image dimensions");
         if(tokens.get(key)!==token)return;
-        if(!files.size)manualInk=ink.value;
+        if(!exteriorFiles().length)manualInk=ink.value;
         files.set(key,{image,histogram:rules?.automaticColors?sampleArtwork(image):new Map()});
         remove.hidden=false;
         panel.querySelector(".studio-art-placement").hidden=false;
         status.textContent=file.name;
-        updateInk();
+        if(key==="inside")refresh();else updateInk();
       }catch{
         if(tokens.get(key)!==token)return;
         input.value="";
@@ -110,13 +111,15 @@ export function bindPreviewArtwork(form,{refresh,face},rules,t,faces=previewFace
   return {
     get color(){syncColor();return palette.value;},
     face(key){
+      if(key==="inside"&&(!form.elements.insidePrint?.checked||form.elements.insidePrint.disabled))return null;
       const file=files.get(key);
       if(!file)return null;
       return {image:file.image,size:Number(form.elements["art-"+key].value)/100,
         x:Number(form.elements["artX-"+key].value)/100,y:Number(form.elements["artY-"+key].value)/100};
     },
     notes(){
-      return [`Base color: ${palette.value}`,...(files.size?[`Artwork sides: ${[...files.keys()].join(", ")}`]:[])];
+      const sides=[...files.keys()].filter(key=>key!=="inside"||(form.elements.insidePrint?.checked&&!form.elements.insidePrint.disabled));
+      return [`Base color: ${palette.value}`,...(sides.length?[`Artwork sides: ${sides.join(", ")}`]:[])];
     }
   };
 }

@@ -23,14 +23,23 @@ export function validateProductRules(input){
       if(!choice||typeof choice.id!=="string"||!keyPattern.test(choice.id)||choiceIds.has(choice.id)||!labelOf(choice.name)||!integer(choice.extra)||
         !["unit","order"].includes(choice.basis))throw Error("Each choice needs a name and a valid surcharge.");
       choiceIds.add(choice.id);
-      return {id:choice.id,name:labelOf(choice.name),extra:choice.extra,basis:choice.basis};
+      if(choice.sharedFinish!=null&&(!["foil","uv"].includes(choice.sharedFinish)||choice.basis!=="unit"))
+        throw Error("Shared finish rates are available for per-unit foil and spot UV.");
+      return {id:choice.id,name:labelOf(choice.name),extra:choice.extra,basis:choice.basis,
+        ...(choice.sharedFinish?{sharedFinish:choice.sharedFinish}:{})};
     });
     return {id:group.id,name:labelOf(group.name),required:group.required===true,choices};
   });
   return {tiers:cleanTiers,groups:cleanGroups};
 }
 
-export function configuredEstimate(product,design,markup=30){
+export function resolvePurchaseGroups(groups,rates,fixed=true){
+  return groups.map(group=>({...group,choices:group.choices.map(({sharedFinish,...choice})=>({
+    ...choice,extra:sharedFinish?Math.round(rates[sharedFinish]*(fixed?100+rates.markup:100)):choice.extra
+  }))}));
+}
+
+export function configuredEstimate(product,design,markup=30,rates={}){
   const rule=product.pricing;
   const fixed=design.purchase==="fixed";
   if(!rule?.enabled||fixed!==(rule.fixed===true)|| (fixed&&rule.unitPrice<=0))
@@ -38,7 +47,8 @@ export function configuredEstimate(product,design,markup=30){
   const {quantity}=design;
   if(fixed&&rule.fixedQuantity&&quantity!==rule.minimum)throw Error(`This price is for exactly ${rule.minimum.toLocaleString("en-BD")} pieces per order.`);
   if(!integer(quantity,rule.minimum,1000000))throw Error("Choose a quantity between "+rule.minimum+" and 1,000,000.");
-  const inputs=design.selections??{},groups=product.customization?.groups||[];
+  const inputs=design.selections??{},savedGroups=product.customization?.groups||[];
+  const groups=resolvePurchaseGroups(savedGroups,rates,fixed);
   if(!inputs||typeof inputs!=="object"||Array.isArray(inputs)||Object.keys(inputs).some(id=>!groups.some(group=>group.id===id)))
     throw Error("Choose available customization options.");
   const tier=product.customization?.tiers?.filter(candidate=>candidate.minimum<=quantity).at(-1);

@@ -10,6 +10,10 @@ const categories={
 };
 export const categoryIcon=category=>Object.hasOwn(categories,category)?categories[category]:"box";
 
+export function portfolioPhotoPath(id,trims){
+  return `/api/portfolio-media/${id}${trims?.[id]?"?trim-footer=1":""}`;
+}
+
 export function catalogVisual(photo,name,classes="",attributes="",placeholder="box"){
   if(photo)return `<img class="${classes}" src="${escapeMarkup(photo)}" alt="${escapeMarkup(name)}" ${attributes}>`;
   return `<div class="catalog-image-placeholder ${classes}" aria-hidden="true">${icon(placeholder)}</div>`;
@@ -27,8 +31,17 @@ export function groupPolyBags(products,t){
   return remaining;
 }
 
+export function constructionChoices(variants){
+  return variants.flatMap(variant=>{
+    const base={...variant,value:variant.id};
+    if(!variant.drawer)return [base];
+    const name=/magnetic/i.test(variant.name)?variant.name.replace(/magnetic/i,"drawer"):`${variant.name} · Drawer`;
+    return [base,{...variant,value:`${variant.id}:drawer`,name,style:"drawer",boxType:"drawer"}];
+  });
+}
+
 function customOptions(product,t,bagOptions){
-  const variants=product.packaging||[];
+  const variants=constructionChoices(product.packaging||[]);
   const poly=product.polyVariants||[product].filter(item=>item.polyPricing);
   const papers=[...new Set(variants.flatMap(variant=>variant.papers||[]))];
   const ready=variants.filter(variant=>variant.priced);
@@ -60,6 +73,13 @@ function customOptions(product,t,bagOptions){
   return {facts,priced};
 }
 
+export function catalogPurchaseLinks(t){
+  return `<nav class="catalog-purchase-links" aria-label="${t("Ways to order")}">
+    <a href="#direct-products-title">${t("Ready to order")}</a>
+    <a href="#custom-products-title">${t("Customizable packaging")}</a>
+  </nav>`;
+}
+
 export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={}}){
   const listed=products.filter(product=>!product.catalogHidden);
   const ready=listed.filter(product=>product.fixedPurchase);
@@ -70,18 +90,20 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
     const href=escapeMarkup(variants?studioHref(product.id):productHref(product.id));
     const name=escapeMarkup(product.name);
     const action=direct?href:escapeMarkup(studioHref(product.id));
-    return `<article class="product-tile${photo?"":" product-tile-without-photo"}"${browsable?` data-custom-card="${escapeMarkup(product.id)}"`:""}${variants?` data-product-search="${escapeMarkup(variants.map(item=>item.name).join(" "))}"`:""}>
+    const keywords=[...(variants||[]).map(item=>item.name),...constructionChoices(product.packaging||[]).map(item=>item.name)].join(" ");
+    return `<article class="product-tile${photo?"":" product-tile-without-photo"}"${browsable?` data-custom-card="${escapeMarkup(product.id)}"`:""}${keywords?` data-product-search="${escapeMarkup(keywords)}"`:""}>
       <a class="product-image-link" href="${href}" aria-label="${t("View product")} · ${name}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
       <div class="product-copy"><h3>${browsable?`<button type="button" data-custom-select aria-pressed="false">${name}</button>`:`<a href="${href}">${name}</a>`}</h3><p>${escapeMarkup(product.description)}</p>
-      ${direct?`<strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}${product.fixedPurchase.fixedQuantity?`<br><span>${product.fixedPurchase.minimum.toLocaleString()} ${t("pieces per order")}</span>`:""}</strong>`:""}
+      ${direct?`<div class="catalog-price-line">
+        <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
+        ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
+      </div>`:""}
       <div class="actions"><a class="button btn btn-primary" href="${action}">${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
   };
   function detail(product){
-    const {facts,priced}=customOptions(product,t,bagOptions);
-    return `<h3>${escapeMarkup(product.name)}</h3><p>${escapeMarkup(product.description)}</p>
-      <h4>${t("Available customization options")}</h4>
-      ${facts.length?`<dl>${facts.map(([label,value])=>`<div><dt>${escapeMarkup(label)}</dt><dd>${escapeMarkup(value)}</dd></div>`).join("")}</dl>`:
-        `<p>${t("Share your size, quantity and artwork requirements for a quote.")}</p>`}
+    const {priced}=customOptions(product,t,bagOptions);
+    return `<div class="custom-banner-copy"><p class="custom-showcase-subtitle">${t("Custom packaging")}</p>
+      <h3>${escapeMarkup(product.name)}</h3><p>${escapeMarkup(product.description)}</p></div>
       <div class="actions">
         <a class="button btn btn-primary" href="${escapeMarkup(studioHref(product.id))}">${t(priced?"Customize & estimate":"Customize")}</a>
         <a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>
@@ -89,16 +111,19 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
   }
   function showcase(items){
     return `<div class="custom-showcase" data-custom-showcase>
+      <div class="custom-showcase-details" data-custom-details>${detail(items[0])}</div>
       <div class="custom-showcase-cards" role="group" aria-roledescription="carousel" aria-label="${t("Customizable packaging")}">
         <div class="custom-showcase-grid">${items.map(product=>card(product,false,true)).join("")}</div>
+        <div class="custom-showcase-footer">
         <div class="custom-showcase-tools" hidden>
           <button type="button" class="secondary" data-custom-prev aria-label="${t("Previous products")}">${icon("left")}</button>
           <span data-custom-position></span>
           <button type="button" class="secondary" data-custom-next aria-label="${t("Next products")}">${icon("arrow")}</button>
           <button type="button" class="secondary" data-custom-pause></button>
         </div>
+        <a class="button btn btn-outline-secondary" href="/catalog">${t("See more")}</a>
+        </div>
       </div>
-      <div class="custom-showcase-details" data-custom-details>${detail(items[0])}</div>
       ${items.map(product=>`<template data-custom-details-for="${escapeMarkup(product.id)}">${detail(product)}</template>`).join("")}
     </div>`;
   }
@@ -109,7 +134,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
       <div class="catalog-purchase-heading"><div><h2 id="${id}"${mode==="custom"||mode==="ready"?' class="visually-hidden"':""}>${t(title)}</h2><p>${t(description)}</p></div></div>
       ${feature?showcase(items):items.length?`<div class="product-grid catalog-purchase-grid">${items.map(product=>card(product,direct)).join("")}</div>`:
         `<p class="catalog-unavailable">${t(empty)}</p>`}
-      ${mode==="preview"&&items.length?`<div class="actions ${feature?"custom-catalog-more":"catalog-see-more"}"><a class="button btn btn-outline-secondary" href="${more}" aria-label="${t("See more")} · ${t(title)}">${t("See more")}</a></div>`:""}
+      ${mode==="preview"&&items.length&&!feature?`<div class="actions catalog-see-more"><a class="button btn btn-outline-secondary" href="${more}" aria-label="${t("See more")} · ${t(title)}">${t("See more")}</a></div>`:""}
     </section>`;
   }
   return [
@@ -120,6 +145,22 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
       description:"Choose your size, material and print options in the Design Studio.",
       empty:"Customizable products will appear here when available.",more:"/catalog"}):""
   ].join("");
+}
+
+export function customizationProductInformation(product,t,bagOptions={},studioHref){
+  if(product.fixedPurchase)return "";
+  const variants=constructionChoices(product.packaging||[]);
+  const {facts,priced}=customOptions(product,t,bagOptions);
+  return `<section class="product-customization-options">
+    <h2>${t("Available customization options")}</h2>
+    ${variants.length?`<section class="product-constructions"><h3>${t("Construction")}</h3>
+      <div class="product-construction-grid">${variants.map(variant=>`<a href="${escapeMarkup(studioHref(product.id)+"&construction="+encodeURIComponent(variant.value))}">
+        <strong>${escapeMarkup(variant.name)}</strong><span>${t(variant.priced?"Online estimates":"Request a quote")}</span></a>`).join("")}</div></section>`:""}
+    <section class="product-print-options"><h3>${t("Materials and finishes")}</h3>
+      <dl>${facts.filter(([label])=>label!==t("Construction")&&label!==t("Online estimates")).map(([label,value])=>`<div><dt>${escapeMarkup(label)}</dt><dd>${escapeMarkup(value)}</dd></div>`).join("")}</dl>
+      ${variants.some(variant=>!["window","handled"].includes(variant.style))?`<p>${t("Inside print (optional)")} · ${t("Upload separate artwork for the interior in the Design Studio.")}</p>`:""}
+      <a class="button btn btn-primary" href="${escapeMarkup(studioHref(product.id))}">${t(priced?"Customize & estimate":"Customize")}</a>
+    </section></section>`;
 }
 
 export function bannerVisual(photo){

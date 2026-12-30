@@ -1,4 +1,4 @@
-import { catalogVisual } from "../public/catalog-content.js";
+import { catalogVisual, portfolioPhotoPath } from "../public/catalog-content.js";
 
 export const publicPageTitles={
   "/about":"About us","/contact":"Contact us","/faq":"Frequently asked questions","/portfolio":"Portfolio"
@@ -29,7 +29,7 @@ export function publicPage(path,data,escape){
       const galleries=(data.portfolio||[]).filter(post=>post.published&&post.images.length);
       body=`<p>See packaging we’ve made for customer brands.</p><div class="product-grid">${galleries.map(post=>{
         const product=data.products.find(item=>item.id===post.product&&item.visible!==false);
-        return `<article class="product-tile">${catalogVisual("/api/portfolio-media/"+post.images[0],post.name,"catalog-photo",'loading="lazy" decoding="async"')}
+        return `<article class="product-tile">${catalogVisual(portfolioPhotoPath(post.images[0],data.photoFooterTrims),post.name,"catalog-photo",'loading="lazy" decoding="async"')}
           <div class="product-copy"><h2>${escape(post.name)}</h2>${post.description?`<p>${escape(post.description)}</p>`:""}
           ${product?`<div class="actions">${link("/products/"+encodeURIComponent(product.id),"View product")}</div>`:""}</div></article>`;
       }).join("")}</div>`;

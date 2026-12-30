@@ -324,3 +324,17 @@
 :is(.studio-config,.studio-sheet) .artwork-faces {
   grid-template-columns:repeat(auto-fit,minmax(min(100%,58px),1fr));
 }
+
+.design-studio .bag-loading-status{display:none}
+.design-studio [data-bag-loading] :is(.bag,.bag-shadow){visibility:hidden}
+.design-studio [data-bag-loading] .bag-loading-status{
+  display:block;position:absolute;inset:0;margin:0;align-content:center;text-align:center;
+  color:var(--muted);pointer-events:none;
+}
+
+.design-studio .studio-loading-status{display:none}
+.design-studio .model-stage[data-model-loading]{background:#f1f2f2;border-radius:12px}
+.design-studio .model-stage[data-model-loading] .box-model-preview{visibility:hidden}
+.design-studio .model-stage[data-model-loading] .studio-loading-status{
+  display:block;position:absolute;inset:0;margin:0;align-content:center;text-align:center;color:var(--muted);
+}

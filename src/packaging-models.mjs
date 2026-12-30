@@ -102,6 +102,8 @@ export function validatePackaging(input) {
     if((row.previewColor!=null&&(typeof row.previewColor!=="string"||!/^#[0-9a-f]{6}$/i.test(row.previewColor)))||
        (row.insertColumns!=null&&(!Number.isInteger(row.insertColumns)||!inRange(row.insertColumns,1,row.cavities))))
       throw Error("Enter a valid preview color or number of insert columns.");
+    if(row.insidePrintRate!=null&&!inRange(row.insidePrintRate,0,100000))throw Error("Enter a valid inside-print cost per box.");
+    if(row.sleeveBack!=null&&!["open","closed"].includes(row.sleeveBack))throw Error("Choose an open or closed sleeve back.");
     let cutSheet=null,rates=null;
     if(row.cutSheet!=null){
       const {axes,perBox,provisional}=row.cutSheet||{};
@@ -122,21 +124,23 @@ export function validatePackaging(input) {
       }
     }
     const production=validateProduction(row.production,row.papers,cutSheet);
+    const minimum=row.minimum??production?.minimum??600;
+    if(!Number.isSafeInteger(minimum)||!inRange(minimum,1,1000000))throw Error("Choose a valid construction minimum quantity.");
     if(production&&rates)throw Error("Choose fixed variant rates or production pricing for each variant.");
-    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production};
+    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production,quoteOnly:row.quoteOnly===true,insidePrintRate:row.insidePrintRate??null,sleeveBack:row.sleeveBack??null,minimum};
   });
   return {variants,notes:input.notes.trim(),drawerDeduction};
 }
 
 export function publicPackaging(config) {
   if(!config)return undefined;
-  return config.variants.map(({rates,production,...variant})=>({...variant,priced:!!(rates||production),
+  return config.variants.map(({rates,production,insidePrintRate,...variant})=>({...variant,minimum:Math.max(variant.minimum??600,production?.minimum??1),insidePrintPriced:insidePrintRate!=null,priced:!!(rates||production),
     production:production?{minimum:production.minimum,materials:production.materials.map(({paper,maxColors,lamination})=>({paper,maxColors,lamination}))}:undefined,
     drawer:variant.style==="magnetic" && config.drawerDeduction!=null,
     finishes:rates?Object.fromEntries(finishes.filter(name=>rates[name]).map(name=>[name,rates[name].minimum])):undefined}));
 }
 
-function productionEstimate(variant,design,config,drawerDeduction){
+function productionEstimate(variant,design,config,drawerDeduction,insideCost){
   const production=variant.production,material=production.materials.find(item=>item.paper===design.paper);
   const {quantity,dimensions,colors,lamination,finishes:requested=[]}=design;
   if(!Number.isSafeInteger(quantity)||!inRange(quantity,production.minimum,1000000))throw Error("Choose a quantity of at least "+production.minimum+".");
@@ -166,13 +170,13 @@ function productionEstimate(variant,design,config,drawerDeduction){
   }
   if(lamination!=="none")cost+=area*sheets*rates[lamination];
   for(const finish of requested)cost+=quantity*rates[finish];
-  cost-=quantity*drawerDeduction;
+  cost+=quantity*(insideCost-drawerDeduction);
   const total=Math.round(cost*(1+rates.markup/100)*100);
   if(!Number.isSafeInteger(total)||total<=0||total>1e9)throw Error("This design needs a custom quote.");
   return {total:total/100,perUnit:Math.round(total/quantity)/100,selected:[
     {group:"Variant",option:variant.name},{group:"Dimensions",option:dimensions.join(" × ")+" in"},
     {group:"Paper",option:material.paper},{group:"Print colors",option:String(colors)},
-    {group:"Lamination",option:lamination},...requested.map(name=>({group:"Finish",option:name==="uv"?"Spot UV":"Foil print"}))
+    {group:"Lamination",option:lamination},...(design.insidePrint?[{group:"Finish",option:"Inside print"}]:[]),...requested.map(name=>({group:"Finish",option:name==="uv"?"Spot UV":"Foil print"}))
   ]};
 }
 
@@ -180,16 +184,22 @@ export function packagingEstimate(product,design,config) {
   const variant=product.packaging?.variants.find(item=>item.id===design.variant);
   if(!variant?.rates&&!variant?.production)throw Error("This configuration needs a custom quote.");
   const quantity=design.quantity;
-  if(!Number.isSafeInteger(quantity)||!inRange(quantity,1,1000000))throw Error("Choose a valid order quantity.");
+  const minimum=Math.max(variant.minimum??1,variant.production?.minimum??1);
+  if(!Number.isSafeInteger(quantity)||!inRange(quantity,minimum,1000000))
+    throw Error(`The minimum quantity for this construction is ${minimum.toLocaleString("en-BD")}.`);
   const drawer=design.boxType==="drawer";
   const deduction=product.packaging.drawerDeduction;
   if((design.boxType!==undefined&&!["magnetic","drawer"].includes(design.boxType))||
     (drawer&&(variant.style!=="magnetic"||deduction==null)))throw Error("Choose an available box type.");
-  if(variant.production)return productionEstimate(variant,design,config,drawer?deduction:0);
+  if(design.insidePrint!==undefined&&typeof design.insidePrint!=="boolean")throw Error("Check the inside-print option.");
+  if(design.insidePrint&&(["window","handled"].includes(variant.style)||variant.insidePrintRate==null))
+    throw Error("Inside printing for this construction requires a custom quote.");
+  const insideCost=design.insidePrint?variant.insidePrintRate:0;
+  if(variant.production)return productionEstimate(variant,design,config,drawer?deduction:0,insideCost);
   const requested=design.finishes??[];
   if(!Array.isArray(requested)||requested.length>3||new Set(requested).size!==requested.length||requested.some(name=>!finishes.includes(name)||!variant.rates[name]))
     throw Error("Choose available finishes.");
-  let unit=Math.round(variant.rates.base*100)-(drawer?Math.round(deduction*100):0);
+  let unit=Math.round(variant.rates.base*100)+Math.round(insideCost*100)-(drawer?Math.round(deduction*100):0);
   for(const name of requested){
     const entry=variant.rates[name];
     if(quantity<entry.minimum)throw Error("The minimum quantity for "+name+" is "+entry.minimum+".");
@@ -199,6 +209,6 @@ export function packagingEstimate(product,design,config) {
   if(!Number.isSafeInteger(total)||total>1e9)throw Error("Contact us for high-value orders.");
   const names={liner:"Inner liner",foil:"Foil print",uv:"Spot UV"};
   return {total:total/100,perUnit:Math.round(total/quantity)/100,selected:[
-    {group:"Variant",option:variant.name},...(drawer?[{group:"Box type",option:"Drawer"}]:[]),...requested.map(name=>({group:"Finish",option:names[name]}))
+    {group:"Variant",option:variant.name},...(drawer?[{group:"Box type",option:"Drawer"}]:[]),...(design.insidePrint?[{group:"Finish",option:"Inside print"}]:[]),...requested.map(name=>({group:"Finish",option:names[name]}))
   ]};
 }
