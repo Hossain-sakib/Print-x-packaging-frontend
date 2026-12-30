@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=38";
-import { workflows, columns } from "./definitions.js?v=27";
+import { workflows, columns } from "./definitions.js?v=28";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -89,7 +89,7 @@ async function admin(){
     }
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
-      const match=action==="productPricing"?{minimum:1,unitPrice:0,setup:0,enabled:false,fixed:false,...selected?.pricing}:selected;
+      const match=action==="productPricing"?{minimum:1,unitPrice:0,setup:0,enabled:false,fixed:false,fixedQuantity:false,...selected?.pricing}:selected;
       if(!match){form.reset();return;}
       for(const [key,,type] of fields){
         if(key==="id")continue;

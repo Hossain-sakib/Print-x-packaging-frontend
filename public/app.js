@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, groupPolyBags } from "./catalog-content.js?v=44";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, groupPolyBags } from "./catalog-content.js?v=45";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=37";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=38";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -361,6 +361,72 @@ function buyingGuide(){
     <details><summary>Does the artwork preview send my file?</summary><p>The preview stays in your browser. We’ll confirm how to share the production file after you submit your order or enquiry.</p></details>
   </div></section>`;
 }
+function mountCustomizationShowcase(root,products,channels,seconds){
+  const cards=[...root.querySelectorAll("[data-custom-card]")];
+  const byId=new Map(products.map(product=>[product.id,product]));
+  const templates=new Map([...root.querySelectorAll("template")].map(item=>[item.dataset.customDetailsFor,item]));
+  const details=root.querySelector("[data-custom-details]");
+  const controls=root.querySelector(".custom-showcase-tools");
+  const pause=controls.querySelector("[data-custom-pause]");
+  const position=controls.querySelector("[data-custom-position]");
+  let active=cards,selected,page=0,timer,inView=false;
+  let paused=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pages=()=>Math.ceil(active.length/2);
+  function autoplay(){
+    clearTimeout(timer);
+    if(!paused&&inView&&pages()>1&&!document.hidden&&!root.matches(":hover,:focus-within")){
+      timer=setTimeout(()=>show(page+1),seconds*1000);
+    }
+  }
+  function select(card){
+    const id=card?.dataset.customCard;
+    if(!id||id===selected)return;
+    selected=id;
+    for(const item of cards)item.querySelector("[data-custom-select]").setAttribute("aria-pressed",String(item===card));
+    details.replaceChildren(templates.get(id).content.cloneNode(true));
+    preservePageLinks(details);
+  }
+  function show(next){
+    const total=pages();
+    page=total?(next+total)%total:0;
+    const start=Math.min(page*2,Math.max(0,active.length-2));
+    const pair=active.slice(start,start+2);
+    for(const card of cards)card.hidden=!pair.includes(card);
+    controls.hidden=total<2;
+    position.textContent=total?`${page+1} / ${total}`:"";
+    if(!pair.some(card=>card.dataset.customCard===selected))select(pair[0]);
+    autoplay();
+  }
+  function updatePause(){
+    pause.textContent=t(paused?"Play carousel":"Pause carousel");
+    autoplay();
+  }
+  controls.querySelector("[data-custom-prev]").onclick=()=>show(page-1);
+  controls.querySelector("[data-custom-next]").onclick=()=>show(page+1);
+  pause.onclick=()=>{paused=!paused;updatePause();};
+  root.addEventListener("click",event=>{
+    const link=event.target.closest("[data-custom-contact]");
+    if(link&&byId.has(link.dataset.customContact)){
+      event.preventDefault();
+      contact(byId.get(link.dataset.customContact),channels);
+    }
+    const button=event.target.closest("[data-custom-select]");
+    if(button)select(button.closest("[data-custom-card]"));
+  });
+  for(const event of ["mouseenter","mouseleave","focusin","focusout"])root.addEventListener(event,()=>queueMicrotask(autoplay));
+  document.addEventListener("visibilitychange",autoplay);
+  if("IntersectionObserver" in window){
+    const observer=new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;autoplay();});
+    observer.observe(root);
+  }else inView=true;
+  root.classList.add("custom-showcase-active");
+  updatePause();
+  show(0);
+  return matches=>{
+    active=matches;
+    show(0);
+  };
+}
 async function catalog(){
   const data=await loadCatalog();
   const home=location.pathname==="/";
@@ -384,7 +450,7 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div></div>
-    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink,mode})}
+    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink,mode,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
@@ -393,13 +459,17 @@ async function catalog(){
   if(home)mountSlider(slides);
   const search=main.querySelector("#header-search [name=q]");
   const groups=[...main.querySelectorAll("[data-purchase-group]")];
+  const customRoot=main.querySelector("[data-custom-showcase]");
+  const updateShowcase=customRoot?mountCustomizationShowcase(customRoot,groupPolyBags(data.products.filter(product=>!product.catalogHidden),t),data.contact,data.site.customizationSlideSeconds||7):null;
   search.oninput=()=>{
     const keyword=search.value.trim().toLocaleLowerCase(language);
     let visible=0;
     for(const group of groups){
       const cards=[...group.querySelectorAll(".product-tile")];
-      for(const card of cards)card.hidden=!(card.textContent+" "+(card.dataset.productSearch||"")).toLocaleLowerCase(language).includes(keyword);
-      const matching=cards.filter(card=>!card.hidden).length;
+      const matches=cards.filter(card=>(card.textContent+" "+(card.dataset.productSearch||"")).toLocaleLowerCase(language).includes(keyword));
+      if(customRoot&&group.contains(customRoot))updateShowcase(matches);
+      else for(const card of cards)card.hidden=!matches.includes(card);
+      const matching=matches.length;
       group.hidden=!!keyword&&!matching;
       group.classList.toggle("catalog-filtering",Boolean(keyword));
       visible+=matching;
@@ -415,7 +485,7 @@ function fixedPurchaseMarkup(purchase){
   if(!purchase)return "";
   return `<form class="panel fixed-purchase" data-fixed-purchase>
     <h2>${t("Ready to order")}</h2><p>${bdt(purchase.unitPrice/100)} · ${t("Per unit")}</p>
-    <div class="fields"><label>${t("Quantity")}<input type="number" name="quantity" min="${purchase.minimum}" max="1000000" required value="${purchase.minimum}"></label>
+    <div class="fields"><label>${t("Quantity")}<input type="number" name="quantity" min="${purchase.minimum}" max="${purchase.fixedQuantity?purchase.minimum:1000000}" required value="${purchase.minimum}" ${purchase.fixedQuantity?"readonly":""}></label>
     ${purchase.groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}>
       <option value="">${t(group.required?"Choose an option":"None")}</option>
       ${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}${choice.extra?` · +${bdt(choice.extra/100)} / ${t(choice.basis==="unit"?"unit":"order")}`:""}</option>`).join("")}</select></label>`).join("")}</div>
@@ -1268,7 +1338,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=46");
+    const {openAdmin}=await import("./admin.js?v=47");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

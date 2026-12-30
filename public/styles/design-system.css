@@ -446,3 +446,34 @@ body:has(.app-loading) #loading-pack{display:none}
   .catalog-limited:not(.catalog-filtering) .product-tile:nth-child(-n+10):not([hidden]){display:flex}
   .catalog-limited:not(.catalog-filtering):not(:has(.product-tile:nth-child(11))) .catalog-see-more{display:none}
 }
+
+.storefront .custom-showcase{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,26px);
+}
+.storefront .custom-showcase-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+}
+.custom-showcase:not(.custom-showcase-active) .custom-showcase-grid>.product-tile:nth-child(n+3){display:none}
+.storefront .custom-showcase .product-tile{min-width:0}
+.storefront .custom-showcase .product-copy h3>button{
+  background:none;color:inherit;padding:0;text-align:start;font:inherit;min-height:0;
+  text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;
+}
+.storefront .custom-showcase .product-tile:has([aria-pressed=true]){border-color:var(--accent)}
+.storefront .custom-showcase-tools{
+  display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;margin-top:8px;
+}
+.storefront .custom-showcase-tools button{min-height:42px;justify-content:center}
+.storefront .custom-showcase-details{min-width:0;padding:clamp(14px,3vw,32px);background:#fff;border:1px solid var(--line);border-radius:12px}
+.storefront .custom-showcase-details h3{font-size:clamp(1.3rem,2.8vw,2rem);margin:0 0 6px}
+.storefront .custom-showcase-details h4{font-size:1rem;margin:14px 0 8px}
+.storefront .custom-showcase-details p,.storefront .custom-showcase-details dd{color:var(--muted)}
+.storefront .custom-showcase-details dl{display:grid;gap:8px;margin-bottom:15px}
+.storefront .custom-showcase-details dl>div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px;padding-top:8px;border-top:1px solid var(--line)}
+.storefront .custom-showcase-details dd{margin:0;overflow-wrap:anywhere}
+.storefront .custom-catalog-more{margin-top:12px}
+@media(max-width:760px){
+  .storefront .custom-showcase{grid-template-columns:minmax(0,1fr)}
+  .storefront .custom-showcase .product-tile .actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .storefront .custom-showcase .product-tile .actions a{padding-inline:4px;font-size:.82rem;white-space:nowrap}
+}

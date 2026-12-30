@@ -1,4 +1,11 @@
 const bangla = {
+  "pieces per order":"পিস প্রতি অর্ডারে",
+  "Available customization options":"কাস্টমাইজেশনের অপশন","Customize & estimate":"কাস্টমাইজ করুন ও দাম দেখুন",
+  "Bag styles":"ব্যাগের ধরন","Custom dimensions":"নিজের মাপ অনুযায়ী","Poly thickness":"পলির পুরুত্ব",
+  "Optional features":"ঐচ্ছিক ফিচার","Online estimates":"অনলাইনে দাম দেখা যাবে",
+  "Previous products":"আগের পণ্য","Next products":"পরের পণ্য","Pause carousel":"বদলানো থামান","Play carousel":"আবার চালু করুন",
+  "Share your size, quantity and artwork requirements for a quote.":"কোট পেতে মাপ, পরিমাণ ও ডিজাইনের প্রয়োজন জানান।",
+
   "Poly Bag":"পলি ব্যাগ","Poly bag style":"পলি ব্যাগের ধরন",
   "Choose a poly bag style in the Design Studio.":"ডিজাইন স্টুডিওতে পলি ব্যাগের ধরন বেছে নিন।","See more":"আরও দেখুন",
 

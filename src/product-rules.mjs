@@ -36,6 +36,7 @@ export function configuredEstimate(product,design,markup=30){
   if(!rule?.enabled||fixed!==(rule.fixed===true)|| (fixed&&rule.unitPrice<=0))
     throw Error("Online pricing is unavailable for this product.");
   const {quantity}=design;
+  if(fixed&&rule.fixedQuantity&&quantity!==rule.minimum)throw Error(`This price is for exactly ${rule.minimum.toLocaleString("en-BD")} pieces per order.`);
   if(!integer(quantity,rule.minimum,1000000))throw Error("Choose a quantity between "+rule.minimum+" and 1,000,000.");
   const inputs=design.selections??{},groups=product.customization?.groups||[];
   if(!inputs||typeof inputs!=="object"||Array.isArray(inputs)||Object.keys(inputs).some(id=>!groups.some(group=>group.id===id)))

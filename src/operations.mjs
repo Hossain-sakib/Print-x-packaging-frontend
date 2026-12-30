@@ -15,7 +15,7 @@ export const siteDefaults={
   intro:"Design paper bags, boxes and printed packaging around your product. Choose the size, materials and finishes, then get a price or request a quote.",
   catalogTitle:"Packaging products",
   catalogIntro:"Choose a product to customize it or request a quote.",
-  heroProduct:"",showBuiltInSlides:true
+  heroProduct:"",showBuiltInSlides:true,showCustomizationShowcase:true,customizationSlideSeconds:7
 };
 export const permissions = {
   site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", polyPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
@@ -118,7 +118,10 @@ export function change(data, action, x, id, date) {
     case "site": {
       const heroProduct=str("heroProduct",true);
       if(heroProduct)pick(data,"products",heroProduct);
-      data.site={headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
+      const customizationSlideSeconds=x.customizationSlideSeconds??data.site?.customizationSlideSeconds??7;
+      need(Number.isInteger(customizationSlideSeconds)&&customizationSlideSeconds>=3&&customizationSlideSeconds<=60,"Choose a customization carousel interval between 3 and 60 seconds.");
+      const showCustomizationShowcase=x.showCustomizationShowcase??data.site?.showCustomizationShowcase??true;
+      data.site={customizationSlideSeconds,showCustomizationShowcase:showCustomizationShowcase===true,headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
       return "storefront";
     }
     case "polyPricing": {
@@ -145,7 +148,7 @@ export function change(data, action, x, id, date) {
       const minimum=n("minimum",1), unitPrice=n("unitPrice"), setup=n("setup");
       const fixed=x.fixed===true;
       need(!x.enabled || (fixed?unitPrice>0:unitPrice>0||setup>0),"Enter a price before enabling purchases or estimates.");
-      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup:fixed?0:setup,fixed};
+      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup:fixed?0:setup,fixed,fixedQuantity:fixed&&(x.fixedQuantity??product.pricing?.fixedQuantity)===true};
       return product.id;
     }
     case "contact": data.contact = { whatsapp:str("whatsapp",true), phone:str("phone",true), facebook:str("facebook",true), instagram:x.instagram===undefined?data.contact.instagram||"":str("instagram",true), email:str("email",true), address:x.address===undefined?data.contact.address||"":str("address",true), message:str("message",true) }; return "contact";

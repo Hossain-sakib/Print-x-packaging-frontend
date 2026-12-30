@@ -477,6 +477,61 @@ transaction(()=>{
   data.jewelleryCatalogV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.fixedRetailCartonsV1)return;
+  const cartons=[
+    {id:"soap-box",name:"Soap Box",nameBn:"সাবানের বক্স",category:"Personal Care Packaging",size:"80 g soap bar",sizeBn:"৮০ গ্রাম সাবানের বার",price:700,photo:"01"},
+    {id:"room-mist-box",name:"Room Mist Box",nameBn:"রুম মিস্ট বক্স",category:"Perfume Packaging",size:"250 ml room mist bottle",sizeBn:"২৫০ মিলি রুম মিস্টের বোতল",price:1400,photo:"07"}
+  ];
+  data.portfolio??=[];
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  const insertPhoto=db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)");
+  for(const carton of cartons){
+    let product=data.products.find(item=>item.id===carton.id);
+    if(!product){product={id:carton.id};data.products.push(product);}
+    Object.assign(product,{
+      name:carton.name,nameBn:carton.nameBn,category:carton.category,visible:true,catalogHidden:false,
+      description:`Printed folding carton sized for ${carton.size}. Choose matte or glossy lamination.`,
+      descriptionBn:`${carton.sizeBn} রাখার জন্য প্রিন্টেড ফোল্ডিং বক্স। ম্যাট বা গ্লসি লেমিনেশন বেছে নিন।`,
+      material:"Swedish board, 300 GSM",materialBn:"সুইডিশ বোর্ড, ৩০০ জিএসএম",
+      dimensions:carton.size,dimensionsBn:carton.sizeBn,
+      finishes:"Matte or glossy lamination",finishesBn:"ম্যাট বা গ্লসি লেমিনেশন",
+      details:"Supplied in lots of 1,000 cartons. The stated size describes the item the box is intended to hold. Contact us to confirm fit if your product has unusual dimensions.",
+      detailsBn:"প্রতি অর্ডারে ১,০০০টি বক্স। দেওয়া মাপটি বক্সের ভেতরে যে পণ্য রাখা হবে তার। পণ্যের আকার ভিন্ন হলে ফিট নিশ্চিত করতে যোগাযোগ করুন।",
+      pricing:{enabled:true,fixed:true,fixedQuantity:true,minimum:1000,unitPrice:carton.price,setup:0},
+      customization:{tiers:[],groups:[{id:"lamination",name:"Lamination",required:true,choices:[
+        {id:"matte",name:"Matte",extra:0,basis:"unit"},{id:"glossy",name:"Glossy",extra:0,basis:"unit"}
+      ]}]}
+    });
+    const bytes=readFileSync(new URL(`./catalog-photos/uploads/soap/${carton.photo}.webp`,import.meta.url));
+    let cover, emptied;
+    for(const album of data.portfolio){
+      if(cover||(album.product&&album.product!==carton.id))continue;
+      const index=album.images.findIndex(id=>Buffer.from(getPhoto.get(id)?.body||[]).equals(bytes));
+      if(index<0)continue;
+      const id=album.images[index];
+      if(album.product===carton.id){
+        album.images.splice(index,1);
+        album.images.unshift(id);
+        album.published=true;
+        cover=album;
+      }else{
+        album.images.splice(index,1);
+        if(!album.images.length)emptied=album;
+        cover={id:randomUUID(),name:carton.name,description:"",product:carton.id,published:true,images:[id]};
+      }
+    }
+    if(!cover){
+      const id=randomUUID();
+      insertPhoto.run(id,"image/webp",bytes);
+      cover={id:randomUUID(),name:carton.name,description:"",product:carton.id,published:true,images:[id]};
+    }
+    data.portfolio=[cover,...data.portfolio.filter(album=>album!==cover&&album!==emptied)];
+  }
+  data.fixedRetailCartonsV1=true;
+  write(data);
+});
 function withPrintInks(design){
   if(design.artworkColors===undefined)return design;
   const {baseColor,artworkColors}=design;
@@ -553,7 +608,7 @@ const storefrontHeader=(site,language)=>`<header class="header"><nav class="desk
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
     ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
-    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,groups:customization?.groups||[]}}:{}),
+    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,fixedQuantity:pricing.fixedQuantity===true,groups:customization?.groups||[]}}:{}),
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
     options:{artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
@@ -571,13 +626,14 @@ function publicCatalogMarkup(path,data,product,language) {
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}${productInformation(product,language)}</div></div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
-    ...item,fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice}:undefined
+    ...item,packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
   }));
   const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
   const mode=path==="/search"?"search":path==="/catalog"?"custom":
     path==="/ready-to-order"?"ready":"preview";
   const title={custom:"Custom packaging catalog",ready:"Ready to order",search:"Search results"}[mode];
-  const sections=catalogPurchaseSections(products,{mode,
+  const sections=catalogPurchaseSections(products,{mode,showcaseEnabled:site.showCustomizationShowcase,
+    bagOptions:{papers:data.rules.papers,handles:data.rules.handles.map(item=>item.name),extras:data.rules.extras},
     photoFor:item=>productPhoto(data,item),translate:t,currency:value=>currency.format(value),
     productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
   });
