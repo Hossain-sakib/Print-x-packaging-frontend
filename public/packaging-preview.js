@@ -595,7 +595,17 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     lamination.value=choices.includes(finish)?finish:"none";
   }
   paperField.addEventListener("input",()=>setMaterial());
-  variantField.addEventListener("input",()=>setVariant());
+  variantField.addEventListener("input",()=>{
+    const compatible=Object.fromEntries([...new FormData(form)].filter(([,value])=>typeof value==="string"));
+    // Sample dimensions from a fixed-size box should not carry into a made-to-size construction.
+    for(const input of dims)if(input.readOnly)delete compatible[input.name];
+    compatible.sleeveBack=sleeveBack.value;
+    open.checked=selected().style!=="carton";
+    setVariant(compatible);
+    const url=new URL(location.href);
+    url.searchParams.set("construction",selected().value);
+    history.replaceState(history.state,"",url);
+  });
   form.elements.color.addEventListener("input",()=>{colors.max=Number(colors.dataset.inkLimit)-baseInkCount(form.elements.color.value);});
   artwork=bindPreviewArtwork(form,{...camera,face(angle,key){
     if(key==="inside")open.checked=true;

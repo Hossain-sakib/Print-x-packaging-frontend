@@ -3,7 +3,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -761,7 +761,17 @@ function publicCatalogMarkup(path,data,product,language) {
   if(path.startsWith("/products/")){
     if(!product)return header+`<section class="product-page"><h1>${t("Product unavailable")}</h1><a class="button btn btn-primary" href="/shop">${t("Browse products")}</a></section>`;
     product=localProduct(product);
-    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">${catalogVisual(productPhoto(data,product),product.name,"detail-main-image")}<div class="product-detail-copy"><h1>${htmlText(product.name)}</h1><p>${htmlText(product.description)}</p>${product.pricing?.fixed&&product.pricing.enabled?"":`<a class="button btn btn-primary" href="/studio?product=${encodeURIComponent(product.id)}">${t("Customize")}</a>`}</div>${productInformation(product,language)}</div></section>`;
+    const fixed=product.pricing?.fixed&&product.pricing.enabled&&product.pricing.unitPrice>0;
+    const studioHref=id=>`/studio?product=${encodeURIComponent(id)}`;
+    const gallery=catalogVisual(productPhoto(data,product),product.name,"detail-main-image");
+    const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
+    const specs=customizationProductInformation({...product,packaging:publicPackaging(product.packaging),fixedPurchase:fixed},t,
+      {papers:data.rules.papers,handles:data.rules.handles.map(item=>item.name),extras:data.rules.extras},studioHref);
+    return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">
+      <div class="product-detail-gallery">${gallery}</div><div class="product-detail-copy"><h1>${htmlText(product.name)}</h1>
+      <p>${htmlText(product.description)}</p>${fixed?`<p><strong>${currency.format(product.pricing.unitPrice/100)} · ${t("Per unit")}</strong></p>`:
+        `<a class="button btn btn-primary" href="${studioHref(product.id)}">${t("Customize")}</a>`}</div>
+      ${specs}${productInformation(product,language)}</div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
     ...item,packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
