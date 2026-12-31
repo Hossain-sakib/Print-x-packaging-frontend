@@ -294,7 +294,7 @@
   align-content:start;
   grid-template-rows:auto auto;
 }
-:is(.studio-config,.studio-sheet) .fields > label > span {
+:is(.studio-config,.studio-sheet) .fields > label > span:not(.select-trigger) {
   display:block;
   min-width:0;
 }
