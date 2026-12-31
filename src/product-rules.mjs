@@ -25,7 +25,12 @@ export function validateProductRules(input){
       choiceIds.add(choice.id);
       if(choice.sharedFinish!=null&&(!["foil","uv"].includes(choice.sharedFinish)||choice.basis!=="unit"))
         throw Error("Shared finish rates are available for per-unit foil and spot UV.");
+      if(choice.constructionRate!=null&&(!/^[a-z0-9-]{1,60}:(inside|liner|foil|uv)$/.test(choice.constructionRate)||
+        choice.sharedFinish||choice.basis!=="unit"))
+        throw Error("Choose a valid construction rate.");
       return {id:choice.id,name:labelOf(choice.name),extra:choice.extra,basis:choice.basis,
+        ...(choice.quoteOnly===true?{quoteOnly:true}:{}),
+        ...(choice.constructionRate?{constructionRate:choice.constructionRate}:{}),
         ...(choice.sharedFinish?{sharedFinish:choice.sharedFinish}:{})};
     });
     return {id:group.id,name:labelOf(group.name),required:group.required===true,choices};
@@ -33,10 +38,19 @@ export function validateProductRules(input){
   return {tiers:cleanTiers,groups:cleanGroups};
 }
 
-export function resolvePurchaseGroups(groups,rates,fixed=true){
-  return groups.map(group=>({...group,choices:group.choices.map(({sharedFinish,...choice})=>({
-    ...choice,extra:sharedFinish?Math.round(rates[sharedFinish]*(fixed?100+rates.markup:100)):choice.extra
-  }))}));
+export function resolvePurchaseGroups(groups,rates,fixed=true,variants=[]){
+  const multiplier=fixed?100+rates.markup:100;
+  return groups.map(group=>({...group,choices:group.choices.map(({sharedFinish,constructionRate,quoteOnly,...choice})=>{
+    if(quoteOnly)return {...choice,extra:0,quoteOnly:true};
+    if(constructionRate){
+      const [id,finish]=constructionRate.split(":");
+      const variant=variants.find(item=>item.id===id);
+      const rate=finish==="inside"?variant?.insidePrintRate:variant?.rates?.[finish]?.price;
+      if(!Number.isFinite(rate))return {...choice,extra:0,quoteOnly:true};
+      return {...choice,extra:Math.round(rate*multiplier),minimum:finish==="inside"?undefined:variant.rates[finish].minimum};
+    }
+    return {...choice,extra:sharedFinish?Math.round(rates[sharedFinish]*multiplier):choice.extra};
+  })}));
 }
 
 export function configuredEstimate(product,design,markup=30,rates={}){
@@ -47,8 +61,10 @@ export function configuredEstimate(product,design,markup=30,rates={}){
   const {quantity}=design;
   if(fixed&&rule.fixedQuantity&&quantity!==rule.minimum)throw Error(`This price is for exactly ${rule.minimum.toLocaleString("en-BD")} pieces per order.`);
   if(!integer(quantity,rule.minimum,1000000))throw Error("Choose a quantity between "+rule.minimum+" and 1,000,000.");
+  if(fixed&&(quantity-rule.minimum)%(rule.quantityStep??1)!==0)
+    throw Error(`Choose a quantity in steps of ${rule.quantityStep.toLocaleString("en-BD")} pieces.`);
   const inputs=design.selections??{},savedGroups=product.customization?.groups||[];
-  const groups=resolvePurchaseGroups(savedGroups,rates,fixed);
+  const groups=resolvePurchaseGroups(savedGroups,rates,fixed,product.packaging?.variants);
   if(!inputs||typeof inputs!=="object"||Array.isArray(inputs)||Object.keys(inputs).some(id=>!groups.some(group=>group.id===id)))
     throw Error("Choose available customization options.");
   const tier=product.customization?.tiers?.filter(candidate=>candidate.minimum<=quantity).at(-1);
@@ -58,6 +74,8 @@ export function configuredEstimate(product,design,markup=30,rates={}){
     if(!Object.hasOwn(inputs,group.id)&&!group.required)continue;
     const choice=group.choices.find(item=>item.id===inputs[group.id]);
     if(!choice)throw Error("Choose an option for "+group.name+".");
+    if(choice.quoteOnly)throw Error(choice.name+" requires a custom quote.");
+    if(choice.minimum&&quantity<choice.minimum)throw Error("The minimum quantity for "+choice.name+" is "+choice.minimum+".");
     subtotal+=choice.extra*(choice.basis==="unit"?quantity:1);
     selected.push({group:group.name,option:choice.name});
   }

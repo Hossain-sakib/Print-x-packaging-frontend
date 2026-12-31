@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=38";
-import { workflows, columns } from "./definitions.js?v=28";
+import { workflows, columns } from "./definitions.js?v=29";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -89,7 +89,7 @@ async function admin(){
     }
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
-      const match=action==="productPricing"?{minimum:1,unitPrice:0,setup:0,enabled:false,fixed:false,fixedQuantity:false,...selected?.pricing}:selected;
+      const match=action==="productPricing"?{minimum:1,quantityStep:1,unitPrice:0,setup:0,enabled:false,fixed:false,fixedQuantity:false,...selected?.pricing}:selected;
       if(!match){form.reset();return;}
       for(const [key,,type] of fields){
         if(key==="id")continue;
@@ -218,7 +218,7 @@ async function admin(){
       }});
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below. Choose a shared finish rate or enter a product-specific selling price. Quantity tiers, setup fees and markup apply only to production estimates.</p>
+      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below. Set a product-specific selling price, link a shared or construction rate, or mark the option as quote required. Quantity tiers, setup fees and markup apply only to production estimates.</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
@@ -228,7 +228,7 @@ async function admin(){
       const ruleForm=rulesPanel.querySelector("form"), productSelect=ruleForm.elements.product;
       const tierList=ruleForm.querySelector("[data-tiers]"),groupList=ruleForm.querySelector("[data-groups]");
       const removeButton='<button class="secondary" type="button" data-remove>Remove</button>';
-      function addTier(tier={minimum:1,unitPrice:0}){
+      function addTier(tier={minimum:1,quantityStep:1,unitPrice:0}){
         const row=document.createElement("div");row.className="fields rule-row rule-tier";
         row.innerHTML=`<label>From quantity<input name="minimum" type="number" min="1" max="1000000" required value="${tier.minimum}"></label><label>Unit rate (BDT)<input name="unitPrice" type="number" min="0" step=".01" required value="${tier.unitPrice/100}"></label>${removeButton}`;
         row.querySelector("[data-remove]").onclick=()=>row.remove();
@@ -240,11 +240,16 @@ async function admin(){
         const choiceList=row.querySelector(".rule-choices");
         function addChoice(choice={id:crypto.randomUUID(),name:"",extra:0,basis:"unit"}){
           const item=document.createElement("div");item.className="fields rule-row rule-choice";item.dataset.id=choice.id;
-          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Charge basis<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option><option value="foil">Shared foil per unit</option><option value="uv">Shared spot UV per unit</option></select></label>${removeButton}`;
+          const variants=data.products.find(product=>product.id===productSelect.value)?.packaging?.variants||[];
+          const finishNames={inside:"Inside print",liner:"Inner liner",foil:"Foil print",uv:"Spot UV"};
+          const constructionRates=variants.map(variant=>`<optgroup label="${esc(variant.name)}">${Object.entries(finishNames).map(([key,label])=>
+            `<option value="${esc(variant.id)}:${key}">${label}</option>`).join("")}</optgroup>`).join("");
+          item.innerHTML=`<label>Choice<input name="choiceName" maxlength="100" required value="${esc(choice.name)}"></label><label>Surcharge (BDT)<input name="extra" type="number" min="0" step=".01" required value="${choice.extra/100}"></label><label>Pricing rule<select class="form-select" name="basis"><option value="unit">Per unit</option><option value="order">Per order</option><option value="foil">Shared foil per unit</option><option value="uv">Shared spot UV per unit</option><option value="quote">Quote required</option>${constructionRates}</select></label>${removeButton}`;
           const source=item.querySelector("[name=basis]");
-          source.value=choice.sharedFinish||choice.basis;
+          source.value=choice.quoteOnly?"quote":choice.constructionRate||choice.sharedFinish||choice.basis;
+          if(!source.value)source.value="quote";
           function syncRate(){
-            item.querySelector("[name=extra]").disabled=["foil","uv"].includes(source.value);
+            item.querySelector("[name=extra]").disabled=!["unit","order"].includes(source.value);
           }
           source.oninput=syncRate;
           syncRate();
@@ -275,7 +280,9 @@ async function admin(){
           required:row.querySelector("[name=required]").checked,choices:[...row.querySelector(".rule-choices").children].map(item=>({
             id:item.dataset.id,name:item.querySelector("[name=choiceName]").value,extra:Math.round(number(item,"extra")*100),
             basis:item.querySelector("[name=basis]").value==="order"?"order":"unit",
-            sharedFinish:["foil","uv"].includes(item.querySelector("[name=basis]").value)?item.querySelector("[name=basis]").value:undefined
+            sharedFinish:["foil","uv"].includes(item.querySelector("[name=basis]").value)?item.querySelector("[name=basis]").value:undefined,
+            quoteOnly:item.querySelector("[name=basis]").value==="quote",
+            constructionRate:item.querySelector("[name=basis]").value.includes(":")?item.querySelector("[name=basis]").value:undefined
           }))}));
         button.disabled=true;
         try{

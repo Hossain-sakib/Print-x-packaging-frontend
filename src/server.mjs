@@ -2,7 +2,7 @@ import { uploadedAlbums, uploadedProducts, photoPreviewColors } from "./uploaded
 import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
-import { publicPage, publicPageTitles, editorialPage, policyLinks } from "./public-pages.mjs";
+import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
@@ -655,6 +655,59 @@ transaction(()=>{
   data.customOrderMinimumsV1=true;
   write(data);
 });
+transaction(()=>{
+  const data=read();
+  if(data.directCartonExtrasV1)return;
+  for(const id of ["soap-box","room-mist-box"]){
+    const product=data.products.find(item=>item.id===id);
+    if(!product?.pricing?.fixed)continue;
+    if(product.pricing.fixedQuantity&&product.pricing.minimum===1000){
+      product.pricing.fixedQuantity=false;
+      product.pricing.quantityStep=1000;
+      if(product.details?.startsWith("Supplied in lots of 1,000 cartons.")&&product.detailsBn?.startsWith("প্রতি অর্ডারে ১,০০০টি বক্স।")){
+        product.details=product.details.replace("Supplied in lots of 1,000 cartons. ","");
+        product.detailsBn=product.detailsBn.replace("প্রতি অর্ডারে ১,০০০টি বক্স। ","");
+      }
+    }
+    const groups=(product.customization??={tiers:[],groups:[]}).groups;
+    const carton=product.packaging?.variants.find(variant=>variant.style==="carton");
+    for(const [key,name,finish] of [["inside-print","Inside print","inside"],["inner-liner","Inner liner","liner"]]){
+      if(groups.some(group=>group.id===key))continue;
+      const pricing=carton?{constructionRate:`${carton.id}:${finish}`}:{quoteOnly:true};
+      groups.push({id:key,name,required:false,choices:[{id:key,name,extra:0,basis:"unit",...pricing}]});
+    }
+  }
+  data.directCartonExtrasV1=true;
+  write(data);
+});
+transaction(()=>{
+  const data=read();
+  if(data.cleanedProductCoversV1)return;
+  const covers=[
+    ["room-mist-box","soap/07","room-mist-clean"],
+    ["soap-box","soap/01","soap-front-clean"],
+    ["soap-box","soap/03","soap-alternate-clean"],
+    ["chocolate-box","chocolate/02","chocolate-clean"],
+    ["jewellery-box","rigid/01","jewellery-clean"]
+  ];
+  const getPhoto=db.prepare("SELECT body FROM portfolio_media WHERE id=?");
+  const insert=db.prepare("INSERT INTO portfolio_media VALUES(?,?,?)");
+  for(const [product,source,clean] of covers){
+    const original=readFileSync(new URL(`./catalog-photos/uploads/${source}.webp`,import.meta.url));
+    const replacement=readFileSync(new URL(`./catalog-photos/${clean}.webp`,import.meta.url));
+    let replacementId;
+    for(const album of data.portfolio||[]){
+      if(album.product!==product)continue;
+      album.images=album.images.map(id=>{
+        if(!Buffer.from(getPhoto.get(id)?.body||[]).equals(original))return id;
+        if(!replacementId){replacementId=randomUUID();insert.run(replacementId,"image/webp",replacement);}
+        return replacementId;
+      });
+    }
+  }
+  data.cleanedProductCoversV1=true;
+  write(data);
+});
 function withPrintInks(design){
   if(design.artworkColors===undefined)return design;
   const {baseColor,artworkColors}=design;
@@ -703,7 +756,7 @@ function htmlText(value) {
 const standaloneConstructions=new Set(["magnetic-box","drawer-box"]);
 const storefrontProducts=data=>data.products.filter(item=>item.visible!==false&&!standaloneConstructions.has(item.id));
 function productPhoto(data,product) {
-  const gallery=(data.portfolio||[]).find(post=>post.published && post.product===product.id && post.images.length);
+  const gallery=publicPhotoAlbums(data).find(post=>post.product===product.id);
   return gallery?portfolioPhotoPath(gallery.images[0],data.photoFooterTrims):"";
 }
 const collectionBannerPhotos={
@@ -746,9 +799,9 @@ const storefrontHeader=(site,language)=>`<header class="header"><nav class="desk
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
     ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
-    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,fixedQuantity:pricing.fixedQuantity===true,groups:resolvePurchaseGroups(customization?.groups||[],data.rules.rates)}}:{}),
+    ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,quantityStep:pricing.quantityStep??1,fixedQuantity:pricing.fixedQuantity===true,groups:resolvePurchaseGroups(customization?.groups||[],data.rules.rates,true,packaging?.variants)}}:{}),
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
-  })),photoFooterTrims:data.photoFooterTrims,site:storefrontSettings(data),policies:policyLinks(data),portfolio:(data.portfolio||[]).filter(post=>post.published),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
+  })),photoFooterTrims:data.photoFooterTrims,site:storefrontSettings(data),policies:policyLinks(data),portfolio:publicPhotoAlbums(data),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
     options:{bagMinimum:data.rules.policy.minimumOrder,artwork:data.rules.artwork,papers:data.rules.papers.map(({name,lamination})=>({name,lamination})),handles:data.rules.handles.map(({name})=>name),
       extras:data.rules.extras.map(({name,active})=>({name,active}))}};
 }

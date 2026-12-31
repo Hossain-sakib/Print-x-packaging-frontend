@@ -148,7 +148,8 @@ export function change(data, action, x, id, date) {
       const minimum=n("minimum",1), unitPrice=n("unitPrice"), setup=n("setup");
       const fixed=x.fixed===true;
       need(!x.enabled || (fixed?unitPrice>0:unitPrice>0||setup>0),"Enter a price before enabling purchases or estimates.");
-      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup:fixed?0:setup,fixed,fixedQuantity:fixed&&(x.fixedQuantity??product.pricing?.fixedQuantity)===true};
+      const quantityStep=x.quantityStep===undefined?product.pricing?.quantityStep??1:n("quantityStep",1);
+      product.pricing={enabled:x.enabled===true,minimum,unitPrice,setup:fixed?0:setup,fixed,quantityStep:fixed?quantityStep:1,fixedQuantity:fixed&&(x.fixedQuantity??product.pricing?.fixedQuantity)===true};
       return product.id;
     }
     case "contact": data.contact = { whatsapp:str("whatsapp",true), phone:str("phone",true), facebook:str("facebook",true), instagram:x.instagram===undefined?data.contact.instagram||"":str("instagram",true), email:str("email",true), address:x.address===undefined?data.contact.address||"":str("address",true), message:str("message",true) }; return "contact";

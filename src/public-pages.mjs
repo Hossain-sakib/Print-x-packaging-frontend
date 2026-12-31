@@ -1,5 +1,11 @@
 import { catalogVisual, portfolioPhotoPath } from "../public/catalog-content.js";
 
+export function publicPhotoAlbums(data){
+  return (data.portfolio||[]).filter(album=>album.published).map(album=>({
+    ...album,images:album.images.filter(id=>!data.photoFooterTrims?.[id])
+  })).filter(album=>album.images.length);
+}
+
 export const publicPageTitles={
   "/about":"About us","/contact":"Contact us","/faq":"Frequently asked questions","/portfolio":"Portfolio"
 };
@@ -26,7 +32,7 @@ export function publicPage(path,data,escape){
         <div class="actions">${link("/studio","Open Design Studio")}${link("/contact","Ask a question")}</div>`;
       break;
     case "/portfolio":{
-      const galleries=(data.portfolio||[]).filter(post=>post.published&&post.images.length);
+      const galleries=publicPhotoAlbums(data);
       body=`<p>See packaging we’ve made for customer brands.</p><div class="product-grid">${galleries.map(post=>{
         const product=data.products.find(item=>item.id===post.product&&item.visible!==false);
         return `<article class="product-tile">${catalogVisual(portfolioPhotoPath(post.images[0],data.photoFooterTrims),post.name,"catalog-photo",'loading="lazy" decoding="async"')}

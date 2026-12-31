@@ -6,7 +6,7 @@ import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=47";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=41";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=43";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -485,39 +485,62 @@ async function catalog(){
 }
 function fixedPurchaseMarkup(purchase){
   if(!purchase)return "";
-  const price=choice=>choice.extra?` · +${bdt(choice.extra/100)} / ${t(choice.basis==="unit"?"unit":"order")}`:"";
+  const price=choice=>choice.quoteOnly?` · ${t("Quote required")}`:choice.extra?` · +${bdt(choice.extra/100)} / ${t(choice.basis==="unit"?"unit":"order")}`:"";
   const required=purchase.groups.filter(group=>group.required);
   const optional=purchase.groups.filter(group=>!group.required);
-  return `<form class="panel fixed-purchase" data-fixed-purchase>
-    <h2>${t("Ready to order")}</h2><p>${bdt(purchase.unitPrice/100)} · ${t("Per unit")}</p>
-    <div class="fields"><label>${t("Quantity")}<input type="number" name="quantity" min="${purchase.minimum}" max="${purchase.fixedQuantity?purchase.minimum:1000000}" required value="${purchase.minimum}" ${purchase.fixedQuantity?"readonly":""}></label>
+  return `<form id="purchase-options" class="panel fixed-purchase" data-fixed-purchase>
+    <h2>${t("Ready to order")}</h2><p><strong data-purchase-price>${bdt(purchase.unitPrice/100)}</strong> · ${t("Per unit")}</p>
+    <div class="fields"><label>${t("Quantity")}<input type="number" name="quantity" min="${purchase.minimum}" max="${purchase.fixedQuantity?purchase.minimum:1000000}" step="${purchase.quantityStep||1}" required value="${purchase.minimum}" ${purchase.fixedQuantity?"readonly":""}></label>
     ${required.map(group=>`<label>${esc(t(group.name))}<select class="form-select" name="option:${esc(group.id)}" required>
       <option value="">${t("Choose an option")}</option>
       ${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(t(choice.name))}${price(choice)}</option>`).join("")}</select></label>`).join("")}</div>
+    ${!purchase.fixedQuantity&&purchase.quantityStep>1?`<p class="hint">${t("Quantity increment")}: ${purchase.quantityStep.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}</p>`:""}
     ${optional.length?`<fieldset class="purchase-addons"><legend>${t("Optional finishes")}</legend>
       ${optional.map(group=>`<div class="purchase-addon-group">${group.choices.length>1?`<strong>${esc(t(group.name))}</strong>`:""}
         ${group.choices.map(choice=>`<label class="finish-option"><input type="checkbox" name="option:${esc(group.id)}" value="${esc(choice.id)}">
           <span>${esc(t(choice.name))}${price(choice)}</span></label>`).join("")}</div>`).join("")}</fieldset>`:""}
-    <div class="actions"><button type="submit" disabled>${t("Add to cart")}</button></div>
-    <p class="status" role="status"></p><p class="hint" data-purchase-unit hidden></p>
+    <div class="actions"><button type="submit" disabled>${t("Add to cart")}</button><button type="button" class="secondary" data-request-addons hidden>${t("Request a quote")}</button></div>
+    <p class="status" role="status"></p>
   </form>`;
 }
-function bindFixedPurchase(product){
+function bindFixedPurchase(product,channels){
   const form=main.querySelector("[data-fixed-purchase]");
   const status=form.querySelector(".status"),button=form.querySelector("button");
-  const unit=form.querySelector("[data-purchase-unit]");
+  const unit=form.querySelector("[data-purchase-price]");
+  const requestAddon=form.querySelector("[data-request-addons]");
+  const {unitPrice,groups}=product.fixedPurchase;
   let revision=0,timer,quotedDesign;
   function update(){
     const current=++revision;
     clearTimeout(timer);
     quotedDesign=undefined;
     button.disabled=true;
-    unit.hidden=true;
-    if(!form.checkValidity()){message(status,"Choose options to see your price.");return;}
+    requestAddon.hidden=true;
     const fields=new FormData(form);
     const design={purchase:"fixed",quantity:Number(fields.get("quantity")),selections:Object.fromEntries(
       [...fields].filter(([name,value])=>name.startsWith("option:")&&value).map(([name,value])=>[name.slice(7),value]))};
-    message(status,"Updating your estimate…");
+    if(!form.elements.quantity.validity.valid){
+      unit.textContent="—";
+      message(status,"Enter a valid quantity.");
+      return;
+    }
+    const choices=groups.flatMap(group=>group.choices.filter(choice=>choice.id===design.selections[group.id]));
+    const subtotal=choices.reduce((amount,choice)=>amount+choice.extra*(choice.basis==="unit"?design.quantity:1),unitPrice*design.quantity);
+    const unpriced=choices.filter(choice=>choice.quoteOnly||(choice.minimum&&choice.minimum>design.quantity));
+    unit.textContent=bdt(Math.round(subtotal/design.quantity)/100);
+    if(unpriced.length){
+      status.textContent=`${t("Subtotal for priced options")}: ${bdt(subtotal/100)}. ${t("Request a quote for the remaining options.")}`;
+      requestAddon.hidden=false;
+      requestAddon.onclick=()=>contact({...product,details:[
+        `${t("Quantity")}: ${design.quantity}`,
+        ...choices.map(choice=>choice.name)
+      ].join("\n")},channels);
+      return;
+    }
+    if(!form.checkValidity()){
+      status.textContent=`${t("Subtotal with selected options")}: ${bdt(subtotal/100)}. ${t("Complete the required options to confirm the total.")}`;
+      return;
+    }
     timer=setTimeout(async()=>{
       try{
         const quote=await api("/api/product-estimate",{product:product.id,...design});
@@ -525,8 +548,7 @@ function bindFixedPurchase(product){
         quotedDesign=design;
         button.disabled=false;
         status.textContent=`${t("Total")}: ${bdt(quote.total)}`;
-        unit.textContent=`${t("Price per piece")}: ${bdt(quote.perUnit)}`;
-        unit.hidden=false;
+        unit.textContent=bdt(quote.perUnit);
       }catch(error){if(revision===current)message(status,error.message,true);}
     },150);
   }
@@ -549,6 +571,32 @@ function bindFixedPurchase(product){
   };
   update();
 }
+function productDiscoveryMarkup(data,product){
+  const related=groupPolyBags(data.products.filter(item=>!item.catalogHidden&&item.id!==product.id),t)
+    .filter(item=>!item.polyVariants?.some(variant=>variant.id===product.id))
+    .sort((a,b)=>{
+      const rank=item=>Number(item.category===product.category)*2+Number(Boolean(item.fixedPurchase)===Boolean(product.fixedPurchase));
+      return rank(b)-rank(a);
+    }).slice(0,3);
+  const fixed=!!product.fixedPurchase;
+  return `<section class="product-customization-banner" aria-labelledby="product-customization-title">
+    <div><h2 id="product-customization-title">${t(fixed?"Need custom packaging?":"Customize this packaging")}</h2>
+    <p>${t(fixed?"Choose finishes for this product or ask about a custom order.":"Open the Design Studio to choose your size, material and finishes.")}</p></div>
+    <div class="actions"><a class="button btn btn-primary" href="${fixed?"#purchase-options":studioLink(product.id)}">${t(fixed?"See purchase options":"Open Design Studio")}</a>
+    <button class="secondary" type="button" data-customization-contact>${t("Contact us")}</button></div>
+    </section>
+    ${related.length?`<section class="product-suggestions" aria-labelledby="product-suggestions-title">
+      <h2 id="product-suggestions-title">${t("Suggested products")}</h2><div class="product-grid">
+      ${related.map(item=>{
+        const image=(item.polyVariants||[item]).map(variant=>productImages(data,variant)[0]).find(Boolean);
+        const href=item.polyVariants?studioLink(item.id):productLink(item.id);
+        return `<article class="product-tile"><a class="product-image-link" href="${href}" aria-label="${esc(item.name)}">
+          ${catalogVisual(image,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(item.category))}</a>
+          <div class="product-copy"><h3><a href="${href}">${esc(item.name)}</a></h3><p>${esc(item.description)}</p>
+          <div class="actions"><a class="button btn btn-outline-secondary" href="${href}">${t("View product")}</a></div></div></article>`;
+      }).join("")}</div></section>`:""}`;
+}
+
 async function productPage(){
   const data=await loadCatalog();
   const id=decodeURIComponent(location.pathname.split("/")[2]);
@@ -573,8 +621,10 @@ async function productPage(){
       </div>
       ${customizationProductInformation(product,t,data.options,studioLink)}${productInformation(product,language)}
     </div>
+    ${productDiscoveryMarkup(data,product)}
   </section>`;
-  if(product.fixedPurchase)bindFixedPurchase(product);
+  if(product.fixedPurchase)bindFixedPurchase(product,data.contact);
+  main.querySelector("[data-customization-contact]").onclick=()=>contact(product,data.contact);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
   main.querySelector("[data-wishlist]").onclick=async()=>{
     try{
@@ -1429,7 +1479,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=53");
+    const {openAdmin}=await import("./admin.js?v=55");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

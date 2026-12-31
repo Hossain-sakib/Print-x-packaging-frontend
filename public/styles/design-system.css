@@ -629,3 +629,61 @@ body:has(.app-loading) #loading-pack{display:none}
   .storefront .catalog-purchase-links{width:100%}
   .storefront .catalog-purchase-links a{flex:1;justify-content:center;font-size:.84rem}
 }
+
+.storefront .fixed-purchase{
+  --purchase-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  --purchase-control-height:44px;
+}
+.storefront .fixed-purchase :is(.fields,.purchase-addons){
+  grid-template-columns:var(--purchase-columns);
+  column-gap:10px;
+  align-items:stretch;
+}
+.storefront .fixed-purchase .fields>label{
+  display:grid;
+  grid-template-rows:1fr auto;
+  gap:4px;
+}
+.storefront .fixed-purchase .fields :is(input[type=number],select:not(.select-enhanced),.select-trigger){
+  box-sizing:border-box;
+  height:var(--purchase-control-height);
+  min-height:var(--purchase-control-height);
+  border:1px solid var(--ui-border);
+  border-radius:8px;
+}
+.storefront .fixed-purchase .fields :is(input[type=number],.select-trigger){
+  padding-inline:12px;
+}
+.storefront .fixed-purchase .fields :is(input[type=number],select:not(.select-enhanced),.select-trigger):focus-visible{
+  border-color:var(--accent);
+}
+.storefront .fixed-purchase .purchase-addon-group{
+  display:grid;
+  align-content:stretch;
+  gap:6px;
+}
+.storefront .fixed-purchase .purchase-addon-group .finish-option{
+  min-height:var(--purchase-control-height);
+}
+
+.storefront .fixed-purchase{scroll-margin-top:90px}
+.storefront .product-customization-banner{
+  display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px 20px;
+  padding:clamp(12px,2vw,22px);margin-block:clamp(14px,2vw,24px);
+  border:1px solid var(--line);border-inline-start:4px solid var(--accent);
+  border-radius:12px;background:var(--ui-soft-red);
+}
+.storefront .product-customization-banner h2,.storefront .product-suggestions h2{
+  font-size:clamp(1.22rem,2.2vw,1.7rem);margin:0 0 4px;
+}
+.storefront .product-customization-banner p{margin:0;color:var(--muted)}
+.storefront .product-suggestions .product-grid{
+  margin-block:10px 0;grid-template-columns:repeat(3,minmax(0,1fr));
+}
+@media(max-width:760px){
+  .storefront .product-suggestions .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .storefront .product-customization-banner .actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+}
+@media(max-width:380px){
+  .storefront .product-suggestions .product-grid{grid-template-columns:minmax(0,1fr)}
+}

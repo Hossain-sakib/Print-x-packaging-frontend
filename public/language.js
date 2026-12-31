@@ -1,4 +1,13 @@
 const bangla = {
+  "Quantity increment":"যে ধাপে পরিমাণ বাড়বে","Subtotal for priced options":"দাম জানা অপশনগুলোর উপমোট",
+  "Request a quote for the remaining options.":"বাকি অপশনগুলোর জন্য কোট নিন।",
+  "Need custom packaging?":"নিজের মতো প্যাকেজিং দরকার?","Customize this packaging":"এই প্যাকেজিং কাস্টমাইজ করুন",
+  "Suggested products":"আরও পণ্য দেখুন",
+  "Choose finishes for this product or ask about a custom order.":"ফিনিশ বেছে নিন অথবা কাস্টম অর্ডার নিয়ে কথা বলুন।",
+  "Open the Design Studio to choose your size, material and finishes.":"মাপ, উপকরণ ও ফিনিশ বেছে নিতে ডিজাইন স্টুডিও খুলুন।",
+  "Subtotal with selected options":"নির্বাচিত অপশনসহ দাম",
+  "Complete the required options to confirm the total.":"চূড়ান্ত দাম দেখতে আবশ্যিক অপশন বেছে নিন।",
+  "Enter a valid quantity.":"সঠিক পরিমাণ লিখুন।",
   "Price per piece":"প্রতি পিসের দাম",
   "Quote required":"কোট প্রয়োজন",
   "Minimum order":"ন্যূনতম অর্ডার","This configuration needs a custom quote.":"এই কনফিগারেশনের দাম জানতে কোট নিন।",
