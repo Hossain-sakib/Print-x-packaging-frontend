@@ -69,6 +69,6 @@ export function editorialPage(path,data,escape){
   const article=published.find(item=>item.slug===slug);
   if(!article)return null;
   const title=escape(article.title);
-  return {title:article.title,description:article.body.split(/\n\n+/)[0].slice(0,160),markup:`<article class="information-page"><h1>${title}</h1>
+  return {title:article.title,englishOnly:true,description:article.body.split(/\n\n+/)[0].slice(0,160),markup:`<article class="information-page" lang="en"><h1>${title}</h1>
     ${article.body.split(/\n\n+/).map(paragraph=>`<p>${escape(paragraph)}</p>`).join("")}</article>`};
 }

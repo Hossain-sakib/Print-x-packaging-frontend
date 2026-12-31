@@ -47,6 +47,8 @@ db.exec(`PRAGMA journal_mode=WAL;
   CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, body TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, password TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, email TEXT NOT NULL, until INTEGER);
+  CREATE INDEX IF NOT EXISTS sessions_email ON sessions(email);
+  CREATE INDEX IF NOT EXISTS sessions_until ON sessions(until);
   CREATE TABLE IF NOT EXISTS actions(id TEXT PRIMARY KEY, actor TEXT NOT NULL, hash TEXT NOT NULL, record TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS integrations(kind TEXT PRIMARY KEY, provider TEXT NOT NULL, cipher TEXT NOT NULL, updated TEXT NOT NULL);
 `);
@@ -332,8 +334,9 @@ function validateRules(value, template = rules) {
   if (typeof value !== typeof template || (typeof value === "number" && (!Number.isFinite(value) || value < 0 || value > 1e6)) ||
     (typeof value === "string" && (!value.trim() || value.length > 100))) throw Error("Check the pricing values.");
 }
+const staffToken = req => req.headers.cookie?.match(/(?:^|;\s*)printx=([a-f0-9]{64})(?:;|$)/)?.[1];
 function userFor(req) {
-  const token = req.headers.cookie?.match(/(?:^|; )printx=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const token = staffToken(req);
   if (!token) return;
   return db.prepare("SELECT u.email,u.name,u.role FROM sessions s JOIN users u USING(email) WHERE s.token=? AND s.until>?").get(hash(token),Date.now());
 }
@@ -762,10 +765,28 @@ function allowOrderAttempt(ip,now=Date.now()) {
 }
 const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".webp":"image/webp", ".png":"image/png", ".woff2":"font/woff2" };
 function send(res, value, status=200) { res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}); res.end(JSON.stringify(value)); }
+class RequestError extends Error {
+  constructor(status,message){
+    super(message);
+    this.status=status;
+  }
+}
+
 async function body(req, limit=100000) {
-  let text = "";
-  for await (const chunk of req) { text += chunk; if (text.length > limit) throw Error("Request is too large."); }
-  return JSON.parse(text || "{}");
+  let size=0, chunks=[];
+  for await (const chunk of req.iterator({destroyOnReturn:false})) {
+    size+=chunk.length;
+    if(size>limit){
+      req.resume();
+      throw new RequestError(413,"Request is too large.");
+    }
+    chunks.push(chunk);
+  }
+  let value;
+  try{value=JSON.parse(size?Buffer.concat(chunks,size).toString("utf8"):"{}");}
+  catch{throw new RequestError(400,"Send a valid JSON object.");}
+  if(!value||typeof value!=="object"||Array.isArray(value))throw new RequestError(400,"Send a valid JSON object.");
+  return value;
 }
 const {handleCustomer,customerSession}=customerAccounts({db,body,send,hash,passwordHash,verifies,transaction});
 function htmlText(value) {
@@ -875,9 +896,9 @@ const server = createServer(async (req,res) => {
       res.end(isSitemap?sitemap(storefrontProducts(data),data.articles||[],policyLinks(data),htmlText):robots);
       return;
     }
-    const secure = process.env.SECURE_COOKIES === "true";
+    const secure = process.env.NODE_ENV === "production" || process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|studio-renderer)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|cart|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|studio-renderer)\.js$/);
       if(path==="/categories"){
         const lang=url.searchParams.get("lang");
         const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";
@@ -1023,7 +1044,14 @@ const server = createServer(async (req,res) => {
         .map(({id,date,product,quantity,subtotal,status})=>({id,date,product,quantity,subtotal,status})));
     }
     if(path.startsWith("/api/customer/"))return await handleCustomer(req,res,path);
-    if (path === "/api/health") return send(res,{status:"ok"});
+    if (path === "/api/health" && method === "GET"){
+      try{
+        db.prepare("SELECT id FROM state WHERE id=1").get();
+        return send(res,{status:"ok"});
+      }catch{
+        return send(res,{status:"unavailable"},503);
+      }
+    }
     if (path === "/api/catalog" && method === "GET") return send(res,catalogPayload(read()));
     if (path === "/api/estimate" && method === "POST") return send(res,publicEstimate(calc(withPrintInks(await body(req)),read().rules)));
     if (path === "/api/product-estimate" && method === "POST") {
@@ -1081,6 +1109,10 @@ const server = createServer(async (req,res) => {
     if (path === "/api/login" && method === "POST") {
       const input = await body(req);
       const limitKey = req.socket.remoteAddress;
+      if(attempts.size>=10000){
+        for(const [key,record] of attempts)if(record.until<=Date.now())attempts.delete(key);
+        if(attempts.size>=10000&&!attempts.has(limitKey))return send(res,{error:"Too many attempts. Try again in 15 minutes."},429);
+      }
       const current = attempts.get(limitKey);
       if (current?.until > Date.now() && current.count >= 12) return send(res,{error:"Too many attempts. Try again in 15 minutes."},429);
       attempts.set(limitKey,current?.until > Date.now() ? { ...current,count:current.count+1 } : {count:1,until:Date.now()+900000});
@@ -1096,7 +1128,7 @@ const server = createServer(async (req,res) => {
     if (!user) return send(res,{error:"Sign in to continue."},401);
     if (path === "/api/session") return send(res,user);
     if (path === "/api/logout" && method === "POST") {
-      const token = req.headers.cookie.match(/printx=([a-f0-9]{64})/)[1];
+      const token = staffToken(req);
       db.prepare("DELETE FROM sessions WHERE token=?").run(hash(token));
       res.setHeader("Set-Cookie","printx=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"+(secure ? "; Secure" : ""));
       return send(res,{ok:true});
@@ -1254,6 +1286,7 @@ const server = createServer(async (req,res) => {
     }
     send(res,{error:"Not found."},404);
   } catch (error) {
+    if(error instanceof RequestError)return send(res,{error:error.message},error.status);
     const message = error instanceof Error && !error.code && !(error instanceof SyntaxError) ? error.message : "Unable to process this request.";
     send(res,{error:message},422);
   }

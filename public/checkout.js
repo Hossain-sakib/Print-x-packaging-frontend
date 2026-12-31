@@ -1,20 +1,6 @@
-const cartKey="printx-cart-v1";
-const receiptKey="printx-last-receipt";
-export const checkoutPaths=new Set(["/cart","/checkout","/order-confirmation","/payment-result","/order-tracking"]);
+import { cartKey, readCart, readStored } from "./cart.js?v=1";
 
-function readStored(key,fallback,storage){
-  try{return JSON.parse(storage.getItem(key))||fallback;}
-  catch{return fallback;}
-}
-function readCart(){
-  const items=readStored(cartKey,[],localStorage);
-  return Array.isArray(items)?items:[];
-}
-export function addDesign(product,design){
-  const items=readCart();
-  if(items.length>=12)throw Error("Your cart is full. Remove a design before adding another.");
-  localStorage.setItem(cartKey,JSON.stringify([...items,{product:product.id,name:product.name,design}]));
-}
+const receiptKey="printx-last-receipt";
 
 export async function checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder}){
   const path=location.pathname;
@@ -28,7 +14,7 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
     page("Track your order",`<form class="checkout-card"><label>Order reference<input name="reference" maxlength="50" required></label>
       <label>Email used to order<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
       <div class="actions"><button class="btn btn-primary">Track order</button></div><p class="status" role="status"></p></form><div data-tracking></div>`);
-    const form=main.querySelector("form"),status=form.querySelector(".status");
+    const form=main.querySelector("form.checkout-card"),status=form.querySelector(".status");
     form.onsubmit=async event=>{
       event.preventDefault();
       const button=form.querySelector("button");
@@ -81,7 +67,8 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
       <div class="actions">${button("/cart","Back to cart")}${button("/contact","Contact us")}</div>`);
     return;
   }
-  const [customer,addresses]=await Promise.all([api("/api/customer/session").then(state=>state.customer).catch(()=>null),api("/api/customer/addresses").catch(()=>[])]);
+  const customer=await api("/api/customer/session").then(state=>state.customer).catch(()=>null);
+  const addresses=customer?await api("/api/customer/addresses").catch(()=>[]):[];
   const options=rows=>rows.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}${row.charge===undefined?"":` · ${money(row.charge)}`}</option>`).join("");
   page("Checkout",`${lines}<form class="checkout-card">
     <div class="fields"><label>Name<input name="name" value="${esc(customer?.name||"")}" maxlength="120" autocomplete="name" required></label>
@@ -94,7 +81,7 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
       <label>Promotion code<input name="code" maxlength="40"></label></div>
     <p data-checkout-total aria-live="polite"></p><div class="actions"><button class="btn btn-primary">Place order</button><button type="button" class="secondary" data-apply-code>Apply promotion</button>${button("/cart","Back to cart")}</div>
     <p class="status" role="status"></p></form>`);
-  const form=main.querySelector("form"),status=form.querySelector(".status");
+  const form=main.querySelector("form.checkout-card"),status=form.querySelector(".status");
   const addressPicker=form.querySelector("[data-saved-address]");
   if(addressPicker)addressPicker.onchange=()=>{form.elements.address.value=addresses.find(item=>item.id===addressPicker.value)?.address||"";};
   const delivery=()=>quote.shipping.find(method=>method.id===form.elements.shipping.value).charge;
@@ -124,6 +111,7 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
     event.preventDefault();
     if(form.elements.code.value.trim()!==applied){message(status,"Apply the promotion code before placing your order.",true);return;}
     const input={...Object.fromEntries(new FormData(form)),expectedSubtotal:subtotal,expectedDelivery:delivery(),expectedDiscount:discount,items};
+    if(form.querySelector("button").disabled)return;
     const signature=JSON.stringify(input);
     if(signature!==previous){key=crypto.randomUUID();previous=signature;}
     const submit=form.querySelector("button");

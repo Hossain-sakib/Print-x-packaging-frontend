@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { test } from "node:test";
+
+test("storefront, staff permissions, and server-priced checkout", {timeout:30000}, async t=>{
+  const portProbe=createServer().listen(0,"127.0.0.1");
+  await once(portProbe,"listening");
+  const {port}=portProbe.address();
+  await new Promise(resolve=>portProbe.close(resolve));
+  const dataDir=await mkdtemp(join(tmpdir(),"printx-test-"));
+  const email="staff@example.test",password=randomUUID();
+  const server=spawn(process.execPath,["start.cjs"],{env:{
+    ...process.env,PORT:String(port),DATA_DIR:dataDir,ADMIN_EMAIL:email,ADMIN_PASSWORD:password,
+    NODE_ENV:"test",SECURE_COOKIES:"false",SMTP_HOST:""
+  },stdio:"ignore"});
+  t.after(async()=>{
+    if(server.exitCode===null&&server.signalCode===null){
+      const exited=once(server,"exit");
+      server.kill();
+      await exited;
+    }
+    await rm(dataDir,{recursive:true,force:true});
+  });
+  const request=(path,options)=>fetch(`http://127.0.0.1:${port}${path}`,options);
+  const post=(path,value,headers={})=>request(path,{
+    method:"POST",body:JSON.stringify(value),headers:{"Content-Type":"application/json",...headers}
+  });
+  for(let i=0;i<100;i++){
+    if(await request("/api/health").then(response=>response.ok).catch(()=>false))break;
+    if(server.exitCode!==null)throw Error("Local server stopped during startup.");
+    await setTimeout(100);
+  }
+  const health=await request("/api/health");
+  assert.equal(health.status,200);
+  assert.equal((await request("/api/admin")).status,401);
+  assert.equal((await post("/api/login",{email,password:"incorrect"})).status,401);
+  assert.equal((await post("/api/estimate",null)).status,400);
+  assert.equal((await request("/api/estimate",{method:"POST",body:"{"})).status,400);
+  assert.equal((await post("/api/estimate",{value:"া".repeat(40000)})).status,413);
+  const auth=await post("/api/login",{email,password});
+  assert.equal(auth.status,200);
+  const authCookie=auth.headers.get("set-cookie");
+  assert.match(authCookie,/HttpOnly; SameSite=Lax/);
+  const cookie=authCookie.split(";")[0];
+  const admin=(action,values)=>post("/api/admin",{action,values},{cookie,"idempotency-key":randomUUID()});
+  const shipping=await admin("shipping",{name:"Local delivery",charge:12000,enabled:true});
+  assert.equal(shipping.status,200);
+  const shippingId=(await shipping.json()).id;
+  assert.equal((await admin("cod",{enabled:true})).status,200);
+  const staffEmail="inventory@example.test",staffPassword=randomUUID();
+  const created=await post("/api/staff",{email:staffEmail,password:staffPassword,name:"Inventory staff",role:"inventory"},{cookie});
+  assert.equal(created.status,200);
+  const staffAuth=await post("/api/login",{email:staffEmail,password:staffPassword});
+  assert.equal(staffAuth.status,200);
+  const inventoryCookie=staffAuth.headers.get("set-cookie").split(";")[0];
+  assert.equal((await post("/api/admin",{action:"cod",values:{enabled:false}},{
+    cookie:inventoryCookie,"idempotency-key":randomUUID()
+  })).status,403);
+  const items=[{product:"soap-box",design:{purchase:"fixed",quantity:1000,selections:{lamination:"matte"}}}];
+  const quote=await post("/api/checkout/quote",{items});
+  assert.equal(quote.status,200);
+  const {lines}=await quote.json();
+  assert.equal(lines[0].subtotal,700000);
+  const order={items,shipping:shippingId,method:"cod",name:"Test customer",email:"buyer@example.test",
+    phone:"01700000000",address:"Local testing only",expectedSubtotal:700000,expectedDelivery:12000};
+  const key={"idempotency-key":randomUUID()};
+  assert.equal((await post("/api/checkout/order",{...order,expectedSubtotal:1},key)).status,422);
+  const placed=await post("/api/checkout/order",order,key);
+  assert.equal(placed.status,201);
+  const receipt=await placed.json();
+  assert.deepEqual(await (await post("/api/checkout/order",order,key)).json(),receipt);
+  const tracking=await post("/api/checkout/track",{reference:receipt.id,email:order.email});
+  assert.equal(tracking.status,200);
+  assert.equal((await post("/api/checkout/track",{reference:receipt.id,email:"other@example.test"})).status,404);
+  const orders=await (await request("/api/admin",{headers:{cookie}})).json();
+  assert.equal(orders.orders.filter(item=>item.id===receipt.id).length,1);
+  const inventory=await (await request("/api/admin",{headers:{cookie:inventoryCookie}})).json();
+  assert.deepEqual(inventory.orders,[]);
+  assert.deepEqual(inventory.staff,[]);
+  assert.equal((await post("/api/logout",{},{cookie})).status,200);
+  assert.equal((await request("/api/admin",{headers:{cookie}})).status,401);
+  const product=await (await request("/products/soap-box")).text();
+  const schema=product.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
+  assert.equal(JSON.parse(schema).name,"Soap Box");
+  assert.match(await (await request("/admin")).text(),/name="robots" content="noindex, follow"/);
+});

@@ -2,8 +2,8 @@ import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
 import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=14";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
-import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=26";
-import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
+import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
+import { addDesign, checkoutPaths } from "./cart.js?v=1";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=48";
 import { icon } from "./icons.js?v=39";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=44";
@@ -1491,7 +1491,9 @@ try{
   }
   else if(location.pathname.startsWith("/account/"))await customerPortal({main,header,api,esc,bdt,message,loadCatalog,studioLink,preserveLanguage,productLink});
   else if(checkoutPaths.has(location.pathname)){
-    await loadCatalog().catch(()=>null);
+    const [{checkoutPage}]=await Promise.all([
+      import("./checkout.js?v=4"),loadCatalog().catch(()=>null)
+    ]);
     await checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder});
   }
   else if(main.hasAttribute("data-information-page")){

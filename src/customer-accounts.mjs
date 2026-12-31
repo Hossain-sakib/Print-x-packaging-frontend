@@ -10,6 +10,9 @@ export function customerAccounts({db,body,send,hash,passwordHash,verifies,transa
     CREATE TABLE IF NOT EXISTS customer_addresses(id TEXT PRIMARY KEY, customer TEXT NOT NULL, label TEXT NOT NULL, address TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_wishlist(customer TEXT NOT NULL, product TEXT NOT NULL, PRIMARY KEY(customer,product));
     CREATE TABLE IF NOT EXISTS customer_drafts(customer TEXT NOT NULL, product TEXT NOT NULL, design TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(customer,product));
+    CREATE INDEX IF NOT EXISTS customer_sessions_customer ON customer_sessions(customer);
+    CREATE INDEX IF NOT EXISTS customer_sessions_expires ON customer_sessions(expires);
+    CREATE INDEX IF NOT EXISTS customer_addresses_customer ON customer_addresses(customer,label);
   `);
   const {SMTP_HOST,SMTP_PORT,SMTP_USER,SMTP_PASSWORD,SMTP_FROM,PUBLIC_ORIGIN}=process.env;
   let origin;

@@ -28,7 +28,7 @@ export async function customerPortal({main,header,api,esc,bdt,message,loadCatalo
     page(`<form class="checkout-card"><label>Name<input name="name" value="${esc(state.customer.name)}" maxlength="120" required></label>
       <label>Email<input type="email" value="${esc(state.customer.email)}" readonly></label>
       <div class="actions"><button class="btn btn-primary">Save profile</button><a class="button secondary" href="/forgot-password">Reset password</a></div><p class="status" role="status"></p></form>`);
-    return bindForm(main.querySelector("form"),"/api/customer/profile");
+    return bindForm(main.querySelector("form.checkout-card"),"/api/customer/profile");
   }
   if(section==="addresses"){
     const addresses=await api("/api/customer/addresses");
@@ -40,7 +40,7 @@ export async function customerPortal({main,header,api,esc,bdt,message,loadCatalo
         ${id?`<button type="button" class="secondary" data-remove-address="${esc(id)}">Remove address</button>`:""}</div>
       <p class="status" role="status"></p></form>`;
     page(addresses.map(addressForm).join("")+addressForm());
-    for(const form of main.querySelectorAll("form"))bindForm(form,"/api/customer/addresses");
+    for(const form of main.querySelectorAll("form.checkout-card"))bindForm(form,"/api/customer/addresses");
     for(const button of main.querySelectorAll("[data-remove-address]")){
       button.onclick=async()=>{
         if(!confirm("Remove this saved address?"))return;
@@ -76,7 +76,7 @@ export async function customerPortal({main,header,api,esc,bdt,message,loadCatalo
       <div class="actions"><button class="btn btn-primary">Send request</button></div><p class="status" role="status"></p></form>
       ${requests.length?`<ul class="list-group checkout-lines">${requests.map(request=>`<li class="list-group-item">
         <div><strong>${esc(request.product)}</strong><p>${esc(request.brief)}</p></div><span>${esc(request.status)}</span></li>`).join("")}</ul>`:""}`);
-    const form=main.querySelector("form"),status=form.querySelector(".status");
+    const form=main.querySelector("form.checkout-card"),status=form.querySelector(".status");
     let previous,key;
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -125,7 +125,7 @@ export function passwordPage({main,header,api,message,preserveLanguage}){
     <form class="checkout-card">${reset?'<label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>':'<label>Email<input name="email" type="email" maxlength="254" autocomplete="email" required></label>'}
       <div class="actions"><button class="btn btn-primary">${reset?"Set new password":"Send reset link"}</button><a class="button secondary" href="/login">Back to sign in</a></div>
       <p class="status" role="status"></p></form></section>`;
-  const form=main.querySelector("form"),status=form.querySelector(".status");
+  const form=main.querySelector("form.checkout-card"),status=form.querySelector(".status");
   form.onsubmit=async event=>{
     event.preventDefault();
     const submit=form.querySelector("button");

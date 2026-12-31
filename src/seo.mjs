@@ -21,19 +21,28 @@ export function seoHead({path, language, title, product, article, image, indexab
   const pageTitle = heading ? `${heading} | Print X Packaging` : "Print X Packaging";
   const description = productCopy?.description || article?.description || t(descriptions[path] || "");
   const pageUrl = origin + path;
-  const canonical = pageUrl + (language === "bn" ? "?lang=bn" : "");
+  const bilingual = !article?.englishOnly;
+  const canonical = pageUrl + (bilingual && language === "bn" ? "?lang=bn" : "");
   const meta = (attribute, key, value) => value
     ? `<meta ${attribute}="${key}" content="${escape(value)}">`
     : "";
   const alternate = (lang, href) => `<link rel="alternate" hreflang="${lang}" href="${escape(href)}">`;
   const socialImage = image?.startsWith("/") && !image.startsWith("//") ? origin + image : "";
+  const productData = productCopy && indexable ? {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: productCopy.name,
+    description: productCopy.description,
+    url: canonical,
+    ...(socialImage ? { image: socialImage } : {})
+  } : null;
   return [
     `<title>${escape(pageTitle)}</title>`,
     meta("name", "description", description),
     ...(indexable ? [
       `<link rel="canonical" href="${escape(canonical)}">`,
-      alternate("en", pageUrl), alternate("bn", pageUrl + "?lang=bn"),
-      alternate("x-default", pageUrl)
+      ...(bilingual ? [alternate("en", pageUrl), alternate("bn", pageUrl + "?lang=bn"),
+        alternate("x-default", pageUrl)] : [])
     ] : [meta("name", "robots", "noindex, follow")]),
     meta("property", "og:type", "website"),
     meta("property", "og:site_name", "Print X Packaging"),
@@ -42,7 +51,8 @@ export function seoHead({path, language, title, product, article, image, indexab
     meta("property", "og:url", indexable ? canonical : ""),
     meta("property", "og:image", socialImage),
     meta("property", "og:locale", language === "bn" ? "bn_BD" : "en_BD"),
-    meta("name", "twitter:card", socialImage ? "summary_large_image" : "summary")
+    meta("name", "twitter:card", socialImage ? "summary_large_image" : "summary"),
+    productData ? `<script type="application/ld+json">${JSON.stringify(productData).replaceAll("<","\\u003c")}</script>` : ""
   ].join("\n");
 }
 
@@ -52,13 +62,15 @@ export function sitemap(products, articles, policies, escape) {
   const policySlugs = new Set(policies.map(item => item.href.slice(1)));
   const paths = [
     ...Object.keys(descriptions),
-    ...products.map(item => "/products/" + encodeURIComponent(item.id)),
+    ...products.map(item => "/products/" + encodeURIComponent(item.id))
+  ];
+  const urls = [
+    ...paths.flatMap(path => [path, path + "?lang=bn"]),
     ...articles.filter(item => item.published).map(item =>
       (policySlugs.has(item.slug) ? "/" : "/blog/") + encodeURIComponent(item.slug))
   ];
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-    [...new Set(paths)].map(path => ["", "?lang=bn"].map(query =>
-      `<url><loc>${escape(origin + path + query)}</loc></url>`).join("")).join("\n") +
+    [...new Set(urls)].map(path => `<url><loc>${escape(origin + path)}</loc></url>`).join("\n") +
     "</urlset>";
 }
