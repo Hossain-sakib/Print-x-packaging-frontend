@@ -1,4 +1,4 @@
-import { icon } from "./icons.js?v=38";
+import { icon } from "./icons.js?v=39";
 import { workflows, columns } from "./definitions.js?v=29";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
@@ -67,12 +67,11 @@ async function admin(){
   let active=scope.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):"overview";
   let data,selectedProductId="";
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
-  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></aside>
-  <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("")}</nav></details><label class="mobile-nav">Dashboard section<select>${scope.map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><div id="section"></div></section></div>`;
+  const sectionButtons=scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("");
+  main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${sectionButtons}</nav></aside>
+  <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${sectionButtons}</nav></details><div id="section"></div></section></div>`;
   document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
   const section=document.querySelector("#section");
-  const mobile=document.querySelector(".mobile-nav select");
-  mobile.onchange=()=>render(mobile.value);
   document.querySelectorAll("[data-section]").forEach(button=>button.onclick=()=>render(button.dataset.section));
   function append(title,group,settings={}){
     section.append(table(title,data[group]??[],columns[group],settings));
@@ -127,7 +126,7 @@ async function admin(){
     container.append(element);
   }
   function render(tab){
-    active=tab;mobile.value=tab;history.replaceState(null,"","#"+tab);
+    active=tab;history.replaceState(null,"","#"+tab);
     const menu=main.querySelector(".mobile-dashboard-menu");
     section.dataset.activeSection=tab;
     menu.open=false;

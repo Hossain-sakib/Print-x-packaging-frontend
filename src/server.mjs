@@ -1,3 +1,4 @@
+import { robots, seoHead, sitemap } from "./seo.mjs";
 import { uploadedAlbums, uploadedProducts, photoPreviewColors } from "./uploaded-catalog.mjs";
 import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
@@ -12,6 +13,7 @@ import { footerMarkup } from "../public/footer.js";
 import { cookiePreference, customerLanguage, localeRecord, translate } from "../public/language.js";
 import { createServer } from "node:http";
 import { createCipheriv, createHash, randomBytes, randomUUID, scrypt as derive, timingSafeEqual } from "node:crypto";
+import { gzip } from "node:zlib";
 import { promisify } from "node:util";
 import { mkdirSync, readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -20,6 +22,22 @@ import { calc, rules } from "./pricing.mjs";
 import { allowed, change, permissions, published, siteDefaults } from "./operations.mjs";
 
 const scrypt = promisify(derive);
+const compress = promisify(gzip);
+
+async function sendPageAsset(req,res,status,content,headers){
+  const compressible=/^(text\/|application\/xml)/.test(headers["Content-Type"]);
+  if(compressible){
+    headers.Vary = headers.Vary ? headers.Vary + ", Accept-Encoding" : "Accept-Encoding";
+    const acceptsGzip=(req.headers["accept-encoding"]||"").split(",").some(value=>
+      /^\s*gzip(?:\s*;|\s*$)/i.test(value)&&!/;\s*q=0(?:\.0+)?\s*$/i.test(value));
+    if(acceptsGzip&&content.length>=1024){
+      content=await compress(content);
+      headers["Content-Encoding"]="gzip";
+    }
+  }
+  res.writeHead(status,headers);
+  res.end(req.method==="HEAD"?undefined:content);
+}
 const store = process.env.DATA_DIR || "data";
 mkdirSync(store, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(store + "/staff.sqlite");
@@ -742,7 +760,7 @@ function allowOrderAttempt(ip,now=Date.now()) {
   if(current.count>=12)return false;
   current.count++;return true;
 }
-const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".webp":"image/webp", ".png":"image/png" };
+const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".webp":"image/webp", ".png":"image/png", ".woff2":"font/woff2" };
 function send(res, value, status=200) { res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}); res.end(JSON.stringify(value)); }
 async function body(req, limit=100000) {
   let text = "";
@@ -840,7 +858,7 @@ function publicCatalogMarkup(path,data,product,language) {
   });
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
-    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><h2>${htmlText(title?t(title):site.catalogTitle)}</h2>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {
@@ -850,6 +868,13 @@ const server = createServer(async (req,res) => {
     const url = new URL(req.url,"http://localhost");
     const path = url.pathname;
     if(path==="/account"||path==="/reset-password"||path==="/verify-email"||path.startsWith("/account/"))res.setHeader("Referrer-Policy","no-referrer");
+    if(path==="/robots.txt"||path==="/sitemap.xml"){
+      const isSitemap=path==="/sitemap.xml";
+      const data=isSitemap?read():null;
+      res.writeHead(200,{"Content-Type":isSitemap?"application/xml; charset=utf-8":"text/plain; charset=utf-8","Cache-Control":"public, max-age=300"});
+      res.end(isSitemap?sitemap(storefrontProducts(data),data.articles||[],policyLinks(data),htmlText):robots);
+      return;
+    }
     const secure = process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
       const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|studio-renderer)\.js$/);
@@ -871,41 +896,52 @@ const server = createServer(async (req,res) => {
           const etag=`W/"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
           const headers={"Cache-Control":"public, max-age=300","ETag":etag};
           if(req.headers["if-none-match"]===etag){
-            res.writeHead(304,headers);
+            res.writeHead(304,{...headers,"Vary":"Accept-Encoding"});
             res.end();
             return;
           }
           const content=await readFile(file);
-          res.writeHead(200,{...headers,"Content-Type":mime[name.slice(name.lastIndexOf("."))]});
-          res.end(content);
+          await sendPageAsset(req,res,200,content,{...headers,"Content-Type":mime[name.slice(name.lastIndexOf("."))]});
           return;
         }
-        let content = await readFile(file);
+        let content = await readFile(file,"utf8");
         let status=200;
+        let metadata={indexable:false};
         const language=path==="/admin"?"en":customerLanguage(url.searchParams.get("lang"),req.headers.cookie);
-        if(name==="/index.html"){
-          content=Buffer.from(content.toString().replace('lang="en"',`lang="${language}"`).replace("Skip to content",translate("Skip to content",language)));
-          if(path!=="/admin"&&cookiePreference(req.headers.cookie)==="functional"&&["en","bn"].includes(url.searchParams.get("lang")))res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
+        content=content.replace('lang="en"',`lang="${language}"`)
+          .replace("Skip to content",translate("Skip to content",language))
+          .replace(">Loading</span>",`>${translate("Loading",language)}</span>`)
+          .replace("Enable JavaScript to use this page.",translate("Enable JavaScript to use this page.",language));
+        if(path!=="/admin"&&cookiePreference(req.headers.cookie)==="functional"&&["en","bn"].includes(url.searchParams.get("lang"))){
+          res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
         }
         if(informationRoute){
           const data=read(),site=storefrontSettings(data);
           const editorial=editorialPage(path,data,htmlText);
           if(!Object.hasOwn(publicPageTitles,path)&&!editorial)status=404;
           const title=editorial?.title||publicPageTitles[path]||"Page not found";
-          content=Buffer.from(content.toString().replace("<title>Print X Packaging</title>",`<title>${htmlText(title)} | Print X Packaging</title>`)
-            .replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language)}${editorial?.markup||publicPage(path,data,htmlText)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
+          metadata={title:translate(title,language),article:editorial,indexable:status===200};
+          content=content.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language)}${editorial?.markup||publicPage(path,data,htmlText,language)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`);
         }
         if(catalogRoute){
           const data=read();
           const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
           if(productRoute&&!product)status=404;
           const site=storefrontSettings(data);
+          metadata={
+            title:translate({"/":"Custom packaging in Bangladesh","/shop":"Packaging products","/catalog":"Custom packaging catalog","/ready-to-order":"Ready to order","/search":"Search results"}[path]||"Product unavailable",language),
+            product,image:product?productPhoto(data,product):site.heroImage,indexable:status===200&&path!=="/search"
+          };
           const preload=path==="/"&&site.heroImage?`<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`:"";
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
-          const html=content.toString().replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
-          content=Buffer.from(html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`));
+          const html=content.replace("</head>",preload+'</head>').replace("</body>",()=>`<script type="application/json" id="catalog-data">${payload}</script></body>`);
+          content=html.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront">${publicCatalogMarkup(path,data,product,language)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`);
         }
-        res.writeHead(status,{"Content-Type":mime[name.slice(name.lastIndexOf("."))],...(name==="/index.html"?{"Cache-Control":"no-cache","Vary":"Cookie"}:{})});res.end(content);
+        if(path==="/studio")metadata={title:translate("Design Studio",language),indexable:!url.searchParams.has("product")};
+        content=content.replace("<title>Print X Packaging</title>",()=>seoHead({
+          path,language,escape:htmlText,...metadata
+        }));
+        await sendPageAsset(req,res,status,content,{"Content-Type":mime[".html"],"Cache-Control":"no-cache","Vary":"Cookie"});
       } catch(error) {
         if(error.code==="ENOENT")send(res,{error:"Not found."},404);
         else {

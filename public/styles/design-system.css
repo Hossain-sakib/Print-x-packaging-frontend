@@ -97,7 +97,9 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
 .staff-area .dashboard{gap:14px}
 .staff-area .sidebar{
   background:#fff;color:var(--ui-ink);border:1px solid var(--ui-border);
-  border-radius:12px;height:auto;max-height:calc(100dvh - 88px);top:84px;margin-top:12px;
+  border-width:0 1px 0 0;border-radius:0;
+  height:calc(100dvh - var(--dashboard-header-height));
+  top:var(--dashboard-header-height);margin:0;
 }
 .staff-area .sidebar .staff-identity{border-color:var(--ui-border)}
 .staff-area .sidebar .staff-identity small{color:var(--ui-muted)}
@@ -194,7 +196,6 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
   width:96px;height:4px;border-radius:5px;background:var(--logo-stripe);
   animation:app-loading-pulse .95s ease-in-out infinite alternate;
 }
-body:has(.app-loading) #loading-pack{display:none}
 @keyframes app-loading-pulse{from{opacity:.35;transform:scaleX(.75)}to{opacity:1;transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.app-loading-progress{animation:none}}
 @media(max-width:760px){
@@ -686,4 +687,67 @@ body:has(.app-loading) #loading-pack{display:none}
 }
 @media(max-width:380px){
   .storefront .product-suggestions .product-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+@font-face {
+  font-family: Montserrat;
+  src: url("/montserrat-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Bengali";
+  src: url("/noto-sans-bengali.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC;
+}
+:root {
+  --site-font: Montserrat, "Noto Sans Bengali", "Nirmala UI", sans-serif;
+  --bs-body-font-family: var(--site-font);
+  --control-height: 44px;
+  --dashboard-header-height: 72px;
+  font-family: var(--site-font);
+}
+html body, html[lang=bn] body { font-family: var(--site-font); }
+.storefront .banner-copy h1,
+.storefront .catalog-heading :is(h1,h2),
+.storefront .product-detail h1,
+.design-studio h1,
+.staff-area :is(.section-heading,.login) h1,
+:is(.catalog-help,.buying-guide,.buying-faq) h2 {
+  font-family: inherit;
+  letter-spacing: -.04em;
+}
+html[lang=bn] :is(h1,h2,h3) { letter-spacing: normal; }
+
+.staff-area .header { min-height: var(--dashboard-header-height); }
+.staff-area .dashboard { min-height: calc(100dvh - var(--dashboard-header-height)); }
+:is(.staff-area,.storefront,.design-studio) .fields {
+  align-items: end;
+}
+:is(.staff-area,.storefront,.design-studio) .fields > label { min-width: 0; }
+:is(.staff-area,.storefront,.design-studio) .fields :is(
+  input:not([type=checkbox],[type=radio],[type=hidden],[type=color]),
+  select:not(.select-enhanced), .select-trigger
+) {
+  min-height: var(--control-height);
+}
+.product-tile .actions .px-icon,
+.fixed-purchase .actions .px-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.product-tile .actions a { white-space: normal; }
+
+@media (min-width: 761px) {
+  .staff-area .header { padding-block: 12px; }
+  .staff-area .dashboard {
+    width: 100%;
+    gap: 0;
+  }
+  .staff-area .workspace {
+    padding: clamp(16px, 2.3vw, 32px);
+  }
 }

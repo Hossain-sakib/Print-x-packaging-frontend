@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=38";
-import { localeRecord, translate } from "./language.js?v=29";
+import { icon } from "./icons.js?v=39";
+import { localeRecord, translate } from "./language.js?v=44";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -98,7 +98,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
       </div>`:""}
-      <div class="actions"><a class="button btn btn-primary" href="${action}">${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
+      <div class="actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);

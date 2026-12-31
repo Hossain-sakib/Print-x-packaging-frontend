@@ -1,4 +1,4 @@
-import { icon } from "./icons.js?v=25";
+import { icon } from "./icons.js?v=39";
 export const accountLinks=[
   ["profile","Profile"],["addresses","Address book"],["orders","Order history"],
   ["designs","Saved designs"],["requests","Customization requests"],["quotations","Quotations"],["invoices","Invoices"],["wishlist","Wishlist"]

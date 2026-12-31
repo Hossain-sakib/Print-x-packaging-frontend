@@ -2,20 +2,22 @@ import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
 import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=14";
 import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
-import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=25";
+import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=26";
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=47";
-import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=43";
-import { footerMarkup } from "./footer.js?v=38";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=48";
+import { icon } from "./icons.js?v=39";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=44";
+import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
 const esc=value=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
-const bdt=value=>new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"}).format(value);
 const total=row=>row.subtotal+row.delivery-row.discount;
 let storefrontLogo="";
 const language=location.pathname==="/admin"?"en":document.documentElement.lang;
 const t=text=>translate(text,language);
+const bdt=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{
+  style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"
+}).format;
 let currentContact={};
 let currentPolicies=[];
 function localize(root){
@@ -23,9 +25,8 @@ function localize(root){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   while(walker.nextNode()){
     const node=walker.currentNode,text=node.nodeValue,key=text.trim();
-    const label=key;
-    const translated=t(label);
-    if(label!==translated)node.nodeValue=text.replace(label,translated);
+    const translated=t(key);
+    if(key!==translated)node.nodeValue=text.replace(key,translated);
   }
   for(const item of root.querySelectorAll("[aria-label],[placeholder]")){
     for(const attribute of ["aria-label","placeholder"]){
@@ -499,7 +500,7 @@ function fixedPurchaseMarkup(purchase){
       ${optional.map(group=>`<div class="purchase-addon-group">${group.choices.length>1?`<strong>${esc(t(group.name))}</strong>`:""}
         ${group.choices.map(choice=>`<label class="finish-option"><input type="checkbox" name="option:${esc(group.id)}" value="${esc(choice.id)}">
           <span>${esc(t(choice.name))}${price(choice)}</span></label>`).join("")}</div>`).join("")}</fieldset>`:""}
-    <div class="actions"><button type="submit" disabled>${t("Add to cart")}</button><button type="button" class="secondary" data-request-addons hidden>${t("Request a quote")}</button></div>
+    <div class="actions"><button type="submit" disabled>${icon("cartPlus")} ${t("Add to cart")}</button><button type="button" class="secondary" data-request-addons hidden>${t("Request a quote")}</button></div>
     <p class="status" role="status"></p>
   </form>`;
 }
@@ -529,7 +530,7 @@ function bindFixedPurchase(product,channels){
     const unpriced=choices.filter(choice=>choice.quoteOnly||(choice.minimum&&choice.minimum>design.quantity));
     unit.textContent=bdt(Math.round(subtotal/design.quantity)/100);
     if(unpriced.length){
-      status.textContent=`${t("Subtotal for priced options")}: ${bdt(subtotal/100)}. ${t("Request a quote for the remaining options.")}`;
+      status.textContent=`${t("Subtotal for priced options")}: ${bdt(subtotal/100)}. ${t("Ask us for a quote on the remaining options.")}`;
       requestAddon.hidden=false;
       requestAddon.onclick=()=>contact({...product,details:[
         `${t("Quantity")}: ${design.quantity}`,
@@ -538,7 +539,7 @@ function bindFixedPurchase(product,channels){
       return;
     }
     if(!form.checkValidity()){
-      status.textContent=`${t("Subtotal with selected options")}: ${bdt(subtotal/100)}. ${t("Complete the required options to confirm the total.")}`;
+      status.textContent=`${t("Subtotal for selected options")}: ${bdt(subtotal/100)}. ${t("Pick the remaining options to confirm your total.")}`;
       return;
     }
     timer=setTimeout(async()=>{
@@ -936,7 +937,7 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   update();
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
-  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cart")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`,"custom-order-dialog");
+  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cartPlus")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`,"custom-order-dialog");
   let key,payload;
   dialogue.querySelector("[data-cart-add]").onclick=()=>{
     try{
@@ -1479,7 +1480,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=55");
+    const {openAdmin}=await import("./admin.js?v=56");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();
@@ -1508,7 +1509,7 @@ try{
     const status=document.createElement("p");
     status.className="shell status error";
     status.setAttribute("role","status");
-    status.textContent="Some interactive features didn’t load. Refresh to try again.";
+    status.textContent=t("Some interactive features didn’t load. Refresh to try again.");
     main.querySelector(".catalog-section,.product-page").before(status);
   }else main.innerHTML=header()+`<div class="shell panel" role="alert">${esc(error.message)}</div>`;
 } finally{
@@ -1546,10 +1547,4 @@ try{
   }
   installSearchSuggestions();
   initializeSelectMenus(document.body);
-  const loading=document.querySelector("#loading-pack");
-  if(loading){
-    const done=()=>{loading.classList.add("loader-done");setTimeout(()=>loading.remove(),180);};
-    if(matchMedia("(prefers-reduced-motion: reduce)").matches)loading.remove();
-    else setTimeout(done,Math.max(0,380-performance.now()));
-  }
 }
