@@ -1,4 +1,5 @@
 const bangla = {
+  "Price per piece":"প্রতি পিসের দাম",
   "Quote required":"কোট প্রয়োজন",
   "Minimum order":"ন্যূনতম অর্ডার","This configuration needs a custom quote.":"এই কনফিগারেশনের দাম জানতে কোট নিন।",
   "Ways to order":"অর্ডারের উপায়",

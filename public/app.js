@@ -6,7 +6,7 @@ import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js
 import { addDesign, checkoutPage, checkoutPaths } from "./checkout.js?v=2";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=47";
 import { icon } from "./icons.js?v=38";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=40";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=41";
 import { footerMarkup } from "./footer.js?v=38";
 
 const main=document.querySelector("#main");
@@ -499,18 +499,20 @@ function fixedPurchaseMarkup(purchase){
         ${group.choices.map(choice=>`<label class="finish-option"><input type="checkbox" name="option:${esc(group.id)}" value="${esc(choice.id)}">
           <span>${esc(t(choice.name))}${price(choice)}</span></label>`).join("")}</div>`).join("")}</fieldset>`:""}
     <div class="actions"><button type="submit" disabled>${t("Add to cart")}</button></div>
-    <p class="status" role="status"></p>
+    <p class="status" role="status"></p><p class="hint" data-purchase-unit hidden></p>
   </form>`;
 }
 function bindFixedPurchase(product){
   const form=main.querySelector("[data-fixed-purchase]");
   const status=form.querySelector(".status"),button=form.querySelector("button");
+  const unit=form.querySelector("[data-purchase-unit]");
   let revision=0,timer,quotedDesign;
   function update(){
     const current=++revision;
     clearTimeout(timer);
     quotedDesign=undefined;
     button.disabled=true;
+    unit.hidden=true;
     if(!form.checkValidity()){message(status,"Choose options to see your price.");return;}
     const fields=new FormData(form);
     const design={purchase:"fixed",quantity:Number(fields.get("quantity")),selections:Object.fromEntries(
@@ -523,6 +525,8 @@ function bindFixedPurchase(product){
         quotedDesign=design;
         button.disabled=false;
         status.textContent=`${t("Total")}: ${bdt(quote.total)}`;
+        unit.textContent=`${t("Price per piece")}: ${bdt(quote.perUnit)}`;
+        unit.hidden=false;
       }catch(error){if(revision===current)message(status,error.message,true);}
     },150);
   }
@@ -652,7 +656,17 @@ function studioSteps(controls){
   select(0);
 }
 
-function studioDrawer(controls,arrangePurchase){
+function studioEstimateMarkup({value=t("Calculating…"),unit,unitLabel="Price per piece",detail}={}){
+  return `<div class="quote-summary"><div><span>${t("Estimated total")}</span><strong>${esc(value)}</strong></div>
+    ${unit===undefined?"":`<div><span>${t(unitLabel)}</span><strong>${esc(bdt(unit))}</strong></div>`}</div>
+    ${detail?`<p>${esc(detail)}</p>`:""}`;
+}
+
+function estimateQuantity(quantity){
+  return Number.isFinite(quantity)&&quantity>0?`${quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}`:"";
+}
+
+function studioDrawer(controls){
   const sheet=main.querySelector("#studio-sheet"),home=controls.parentElement;
   const trigger=main.querySelector("#open-studio-controls");
   const phone=matchMedia("(max-width: 760px), (max-width: 950px) and (max-height: 520px) and (pointer: coarse)");
@@ -675,7 +689,6 @@ function studioDrawer(controls,arrangePurchase){
       restorePreview();
       home.prepend(controls);
     }
-    arrangePurchase?.(phone.matches);
   }
   phone.addEventListener("change",arrange);
   arrange();
@@ -690,6 +703,21 @@ function studioDrawer(controls,arrangePurchase){
     sheet.showModal();
     trigger.setAttribute("aria-expanded","true");
   };
+  main.querySelector("[data-start-customization]").onclick=()=>{
+    if(phone.matches){trigger.click();return;}
+    controls.querySelector("[data-step]:not([disabled])").focus({preventScroll:true});
+    controls.scrollIntoView({block:"start"});
+  };
+  const header=main.querySelector(".header");
+  const estimate=main.querySelector(".studio-estimate-bar");
+  if(header&&estimate&&"ResizeObserver" in window){
+    const observer=new ResizeObserver(()=>{
+      main.style.setProperty("--estimate-header-height",header.offsetHeight+"px");
+      main.style.setProperty("--estimate-panel-height",estimate.offsetHeight+"px");
+    });
+    observer.observe(header);
+    observer.observe(estimate);
+  }
   sheet.addEventListener("close",()=>{
     restorePreview();
     trigger.setAttribute("aria-expanded","false");
@@ -700,12 +728,24 @@ function studioDrawer(controls,arrangePurchase){
   main.querySelector("#done-studio-controls").onclick=()=>sheet.close();
 }
 
+function syncCompactEstimate(text,unit){
+  for(const total of main.querySelectorAll("#mobile-quote,#sheet-quote"))total.textContent=t(text);
+  for(const item of main.querySelectorAll("[data-compact-unit]")){
+    item.hidden=unit===undefined;
+    item.querySelector("strong").textContent=unit===undefined?"":bdt(unit);
+  }
+}
+
 function studioDrawerMarkup(title,initial){
-  return `<div class="mobile-studio-bar"><div><span>${t("Estimated total")}</span><strong id="mobile-quote">${t(initial)}</strong></div>
+  const compact=id=>`<div class="studio-compact-estimate" role="status">
+    <div><span>${t("Estimated total")}</span><strong id="${id}">${t(initial)}</strong></div>
+    <div data-compact-unit hidden><span>${t("Price per piece")}</span><strong></strong></div>
+  </div>`;
+  return `<div class="mobile-studio-bar">${compact("mobile-quote")}
     <button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} ${t("Customize")}</button></div>
     <dialog id="studio-sheet" class="studio-sheet" aria-labelledby="studio-sheet-title"><div class="studio-sheet-header"><h2 id="studio-sheet-title">${title}</h2>
     <button type="button" id="close-studio-controls" class="secondary" aria-label="${t("Close customization")}">✕</button></div>
-    <div class="studio-live-peek" hidden></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer"><div><span>${t("Estimated total")}</span><strong id="sheet-quote">${t(initial)}</strong></div>
+    <div class="studio-live-peek" hidden></div><div class="studio-sheet-content"></div><div class="studio-sheet-footer">${compact("sheet-quote")}
     <button type="button" id="done-studio-controls">${t("Back to preview")}</button></div></dialog>`;
 }
 
@@ -715,8 +755,7 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   const online=()=>poly || (model?.insidePrint()?model.variant().priced&&model.variant().insidePrintPriced:
     model?.variant().priced||(!model?.variant().quoteOnly&&product.pricing?.enabled===true&&!product.pricing.fixed));
   const quote=main.querySelector("[data-config-quote]"),primary=main.querySelector("[data-config-submit]");
-  const compactQuotes=main.querySelectorAll("#mobile-quote,#sheet-quote");
-  const showSummary=text=>compactQuotes.forEach(item=>item.textContent=t(text));
+  const showSummary=syncCompactEstimate;
   const status=form.closest(".studio-config").querySelector(".draft-state");
   const autosave=await designDraft(product.id,text=>message(status,text));
   const saved=autosave.initial;
@@ -782,28 +821,30 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       button.setAttribute("aria-pressed",String(quantity===form.elements.quantity.valueAsNumber));
     }
     if(!priced){
-      quote.innerHTML=`<div class="quote-summary"><div><span>${t("Estimated total")}</span><strong>${t("Quote required")}</strong></div></div>`;
+      quote.innerHTML=studioEstimateMarkup({value:t("Quote required"),detail:t("Request a quote for this configuration.")});
       showSummary("Request a quote");
       return;
     }
     if(!valid){
-      quote.textContent=form.elements.quantity.validity.rangeUnderflow?
+      quote.innerHTML=studioEstimateMarkup({value:t("Choose options"),detail:form.elements.quantity.validity.rangeUnderflow?
         `${t("Minimum order")}: ${minimum.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}`:
-        t("Choose options to see your price.");
+        t("Choose options to see your price.")});
       showSummary("Choose options");
       return;
     }
-    quote.textContent=t("Updating your estimate…");
+    quote.innerHTML=studioEstimateMarkup();
     showSummary("Calculating…");
     timer=setTimeout(async()=>{
       try{
         const result=await api("/api/product-estimate",{product:product.id,...getDesign()});
         if(revisionNow!==revision)return;
         estimate=result;
-        showSummary(bdt(result.total));
-        quote.innerHTML=`<div class="quote-summary"><div><span>${t("Estimated total")}</span><strong>${bdt(result.total)}</strong></div><div><span>${t("Per unit")}</span><strong>${bdt(result.perUnit)}</strong></div></div>`;
+        showSummary(bdt(result.total),result.perUnit);
+        const design=getDesign();
+        const dimensions=poly?`${design.width} × ${design.length} in · ${design.thickness} mm`:"";
+        quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perUnit,detail:[estimateQuantity(design.quantity),dimensions].filter(Boolean).join(" · ")});
         primary.disabled=false;
-      }catch(error){if(revisionNow===revision){quote.textContent=t(error.message);showSummary("See preview");}}
+      }catch(error){if(revisionNow===revision){quote.innerHTML=studioEstimateMarkup({value:t("Unavailable"),detail:t(error.message)});showSummary("Unavailable");}}
     },220);
   }
   form.oninput=event=>{
@@ -902,11 +943,13 @@ async function studio(){
     const references=model||poly?studioReferencePhotos(data,product):null;
     const online=!!poly||product.packaging?.[0]?.priced||(product.pricing?.enabled===true&&!product.pricing.fixed);
     const minimum=poly?.minimum??product.packaging?.[0]?.minimum??(product.pricing?.enabled?product.pricing.minimum:600);
-    main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header><div class="studio studio-product-workbench">
-      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}
-        <div class="studio-purchase"><div class="quote" data-config-quote role="status">${online?"Choose options to see your price.":"Tell us what you need for a quote."}</div>
-          <div class="actions"><button data-config-submit form="product-config" type="submit" disabled>${online?"Place order":"Contact us for pricing"}</button><button class="secondary" type="button" id="product-contact">Contact us</button></div></div>
-      </article>
+    main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header>
+      <section class="studio-purchase studio-estimate-bar"><div class="quote" data-config-quote role="status">${studioEstimateMarkup()}</div>
+        <div class="actions"><button type="button" data-start-customization>${t("Customize")}</button>
+          <button class="secondary" data-config-submit form="product-config" type="submit" disabled>${online?t("Place order"):t("Request a quote")}</button>
+          <button class="secondary" type="button" id="product-contact">${t("Contact us")}</button></div></section>
+      <div class="studio studio-product-workbench">
+      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}</article>
       <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>${t("Configure your packaging")}</h2>
         <p class="draft-state" role="status"></p><form id="product-config">
         <div class="studio-steps" role="group" aria-label="${t("Configure your packaging")}">
@@ -919,8 +962,8 @@ async function studio(){
         ${poly||model?`<div class="fields"><label>${t("Measurement unit")}<select class="form-select" name="measurement"><option value="in">${t("Inches")}</option><option value="cm">${t("Centimeters")}</option></select></label></div>`:""}
         ${model?.sizeFields||""}
         ${poly?`<div class="fields">
-          <label><span>${t("Width")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="width" type="number" min=".01" max="100" step="any" required></label>
-          <label><span>${t("Length")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="length" type="number" min=".01" max="100" step="any" required></label>
+          <label><span>${t("Width")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="width" type="number" min=".01" max="100" step="any" value="10" required></label>
+          <label><span>${t("Length")} (<span data-preview-unit>in</span>)</span><input data-preview-dimension=".01" name="length" type="number" min=".01" max="100" step="any" value="13" required></label>
         </div>`:""}
         <div class="fields"><label>Quantity<input name="quantity" type="number" min="${minimum}" max="1000000" step="1" value="${minimum}" aria-describedby="studio-order-minimum" required></label></div>
         <p class="hint studio-order-minimum" id="studio-order-minimum" data-order-minimum></p>
@@ -949,9 +992,9 @@ async function studio(){
     bindPicker();
     const form=document.querySelector("#product-config");
     const controls=form.closest(".studio-config");
-    const purchase=main.querySelector(".studio-purchase"),preview=document.querySelector("#product-preview"),controlsHome=controls.parentElement;
+    const preview=document.querySelector("#product-preview");
     studioSteps(controls);
-    studioDrawer(controls,phone=>{(phone?preview:controlsHome).append(purchase);});
+    studioDrawer(controls);
     const controller=model?mountPackagingPreview(form,preview,product.packaging,options.artwork,t,product.id):null;
     const polyScene=poly?mountPolyPreview(form,preview,product,options.artwork,t):null;
     references?.mount(preview);
@@ -966,7 +1009,12 @@ async function studio(){
   const bagMinimum=options.bagMinimum??600;
   const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
-  main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header><div class="studio studio-bag-workbench">
+  main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header>
+  <section class="studio-purchase studio-estimate-bar"><div class="quote" id="quote" role="status">${studioEstimateMarkup()}</div>
+    <div class="actions"><button type="button" data-start-customization>${t("Customize")}</button>
+    <button class="secondary" id="place-order" disabled>${t("Place order")}</button>
+    <button class="secondary" id="studio-contact" disabled>${t("Contact us")}</button></div></section>
+  <div class="studio studio-bag-workbench">
   <div class="panel studio-canvas">${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
   <details class="viewer-settings"><summary>${t("View controls")}</summary><div class="viewer-settings-body">
@@ -978,7 +1026,7 @@ async function studio(){
     <div class="studio-camera"><label>Elevation<input type="range" id="studio-elevation" min="-80" max="80" value="25"></label><label>Zoom<input type="range" id="studio-zoom" min="75" max="140" value="100"></label><button type="button" class="secondary" id="reset-view">Reset view</button></div>
     <p class="hint preview-hint">Drag the bag or use the arrow keys to rotate it.</p>
   </div></details>
-  ${references.after}<div class="studio-purchase"><div class="quote" id="quote" role="status">Calculating estimate…</div><div class="actions"><button id="place-order" disabled>Place order</button><button class="secondary" id="studio-contact" disabled>Contact us</button></div></div></div>
+  ${references.after}</div>
   <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>Configure your bag</h2><p class="draft-state" id="draft-state" role="status"></p><form id="studio">
   <div class="studio-steps" role="group" aria-label="Customize your bag">
     <button type="button" class="secondary" data-step="0" aria-pressed="true">${icon("ruler")} Size</button>
@@ -1021,11 +1069,9 @@ async function studio(){
   references.mount(main.querySelector(".studio-bag-workbench>.studio-canvas"));
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
   const controls=document.querySelector("#studio-controls");
-  const purchase=main.querySelector(".studio-purchase"),purchaseHome=purchase.parentElement,controlsHome=controls.parentElement;
-  const mobileQuote=document.querySelector("#mobile-quote"),sheetQuote=document.querySelector("#sheet-quote");
-  function showMobileQuote(text){mobileQuote.textContent=t(text);sheetQuote.textContent=t(text);}
+  const showMobileQuote=syncCompactEstimate;
   studioSteps(controls);
-  studioDrawer(controls,phone=>{(phone?purchaseHome:controlsHome).append(purchase);});
+  studioDrawer(controls);
 
   let timer, sequence=0, details, orderDesign, orderTotal, currentQuoteKey;
   const artwork=new Map(),artworkRequests=new Map(),pendingArtwork=new Set();
@@ -1107,13 +1153,13 @@ async function studio(){
     showMobileQuote("Updating…");
     enquiry.disabled=false;
     details=`Requested quantity: ${price.quantity||"To confirm"}`;
-    quote.replaceChildren(Object.assign(document.createElement("p"),{textContent:t("Updating your estimate…")}));
+    quote.innerHTML=studioEstimateMarkup();
     form.elements.colors.max=32-baseInkCount(value.color);
     const dimensionFields=["h","w","f","quantity","colors"];
     const invalid=dimensionFields.map(key=>form.elements[key]).find(input=>!input.validity.valid);
     if(invalid){
       showMobileQuote("Check options");
-      quote.textContent=invalid.closest("label").textContent.trim()+": "+invalid.validationMessage;
+      quote.innerHTML=studioEstimateMarkup({value:t("Check options"),detail:invalid.closest("label").textContent.trim()+": "+invalid.validationMessage});
       return;
     }
     timer=setTimeout(async()=>{
@@ -1129,14 +1175,15 @@ async function studio(){
           `Estimated total: ${bdt(result.total)}`
         ].join("\n");
         orderDesign=price;orderTotal=Math.round(result.total*100);
-        showMobileQuote(bdt(result.total));
+        showMobileQuote(bdt(result.total),result.perBag);
         enquiry.disabled=false;orderButton.disabled=pendingArtwork.size>0;
-        quote.innerHTML=`<div class="quote-summary"><div><span>Estimated total</span><strong>${bdt(result.total)}</strong></div><div><span>Per bag</span><strong>${bdt(result.perBag)}</strong></div></div><p>${price.quantity.toLocaleString("en-BD")} ${language==="bn"?"ব্যাগ":"bags"} · ${esc(options.papers[price.paper].name)} · ${esc(options.handles[price.handle])} ${language==="bn"?"হাতল":"handle"}</p>`;
+        quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perBag,
+          detail:[estimateQuantity(price.quantity),dimensions(),options.papers[price.paper].name].filter(Boolean).join(" · ")});
         localize(quote);
       }catch(error){
         if(request!==sequence)return;
         showMobileQuote("Unavailable");
-        quote.textContent=t(error.message.includes("exceeds the available machine sizes")?"This bag is too large for online pricing. Try smaller dimensions or contact us for a quote.":error.message);
+        quote.innerHTML=studioEstimateMarkup({value:t("Unavailable"),detail:t(error.message.includes("exceeds the available machine sizes")?"This bag is too large for online pricing. Try smaller dimensions or contact us for a quote.":error.message)});
         const retry=document.createElement("button");
         retry.type="button";retry.className="secondary";retry.textContent=t("Recalculate");
         retry.onclick=()=>{currentQuoteKey=undefined;update();};
