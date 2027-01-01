@@ -312,12 +312,15 @@ function mountSlider(slides){
     pause.title=label;
     if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
+  const bannerCopy=(slide,position)=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a>${position===0?'<a class="button btn btn-outline-secondary secondary" href="/studio">Start a design</a>':""}</div>`;
+  const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map((slide,position)=>
+    `<div class="banner-copy">${bannerCopy(slide,position)}</div>`).join("")}</div>`:"";
   function show(next,transition=true){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
     list.classList.toggle("slide-with-photo",Boolean(slide.image));
-    list.innerHTML=`<div class="banner-copy"><h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a>${index===0?'<a class="button btn btn-outline-secondary secondary" href="/studio">Start a design</a>':""}</div></div>${bannerVisual(slide.image)}`;
+    list.innerHTML=`<div class="banner-copy">${bannerCopy(slide,index)}</div>${bannerVisual(slide.image)}${sizingCopies}`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));

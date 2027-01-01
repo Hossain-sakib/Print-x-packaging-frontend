@@ -765,3 +765,31 @@ html[lang=bn] :is(h1,h2,h3) { letter-spacing: normal; }
   border-radius: 8px;
   background: var(--ui-soft-red);
 }
+
+.banner-sizing { display: none; }
+
+@media (max-width: 760px) {
+  .storefront .banner-slider.has-banner-controls .banner-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  .storefront .banner-slider.has-banner-controls.has-banner-photos .banner-content {
+    grid-template-rows: var(--banner-square) auto;
+  }
+  .storefront .banner-slider.has-banner-controls .banner-copy,
+  .storefront .banner-sizing > .banner-copy {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .storefront .banner-sizing {
+    display: contents;
+    visibility: hidden;
+  }
+  .storefront .has-banner-photos.has-banner-controls .banner-content .banner-copy {
+    grid-area: 2 / 1;
+  }
+  .storefront .has-banner-photos.has-banner-controls .banner-content:not(.slide-with-photo) > .banner-copy {
+    grid-area: 1 / 1 / 3;
+    justify-content: center;
+  }
+}
