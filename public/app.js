@@ -825,6 +825,8 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   }
   const measurement=form.elements.measurement;
   let unit=measurement?.value||"in";
+  const formatDimension=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{maximumFractionDigits:6}).format;
+  const formatDimensions=(width,length,unit)=>`${formatDimension(width)} × ${formatDimension(length)} ${t(unit)}`;
   const requestedConstruction=new URLSearchParams(location.search).get("construction");
   if(model){
     const variant=requestedConstruction||(!saved&&product.customEstimate?.variant);
@@ -925,7 +927,9 @@ async function mountProductConfig(form,product,channels,model,polyScene){
         estimate=result;
         showSummary(bdt(result.total),result.perUnit);
         const design=getDesign();
-        const dimensions=poly?`${design.width} × ${design.length} in · ${design.thickness} mm`:"";
+        const dimensions=poly?`${formatDimensions(
+          form.elements.width.valueAsNumber,form.elements.namedItem("length").valueAsNumber,unit
+        )} · ${formatDimension(design.thickness)} mm`:"";
         quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perUnit,detail:[estimateQuantity(design.quantity),dimensions].filter(Boolean).join(" · ")});
         primary.disabled=false;
       }catch(error){if(revisionNow===revision){quote.innerHTML=studioEstimateMarkup({value:t("Unavailable"),detail:t(error.message)});showSummary("Unavailable");}}
@@ -959,8 +963,8 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       const item=group.choices.find(choice=>choice.id===design.selections[group.id]);
       return item?[group.name+": "+item.name]:[];
     });
-    const polySpecs=poly?[`Dimensions: ${design.width} × ${design.length} in`,`Thickness: ${design.thickness} mm`,`Print colors: ${design.colors}`]:[];
-    if(design.receiptPocket)polySpecs.push(`Receipt pocket: ${design.receiptPocket.width} × ${design.receiptPocket.length} in, ${poly.receiptPocket.thickness} mm`);
+    const polySpecs=poly?[`Dimensions: ${formatDimensions(design.width,design.length,"in")}`,`Thickness: ${design.thickness} mm`,`Print colors: ${design.colors}`]:[];
+    if(design.receiptPocket)polySpecs.push(`Receipt pocket: ${formatDimensions(design.receiptPocket.width,design.receiptPocket.length,"in")}, ${poly.receiptPocket.thickness} mm`);
     const details=[`Quantity: ${design.quantity}`,...polySpecs,...options,design.brief].filter(Boolean).join("\n");
     if(!online())contact({name:product.name,details},channels);
     else if(estimate)showOrder(product,design,Math.round(estimate.total*100),channels,details+`\nEstimate: ${bdt(estimate.total)}`);
