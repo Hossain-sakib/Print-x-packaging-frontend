@@ -749,6 +749,33 @@ transaction(()=>{
   write(data);
 });
 
+transaction(()=>{
+  const data=read();
+  if(data.chocolateConstructionChoicesV1)return;
+  const packaging=data.products.find(product=>product.id==="chocolate-box")?.packaging;
+  const base=packaging?.variants.find(variant=>variant.id==="two-part");
+  if(base){
+    const choices=[
+      {id:"corrugated",name:"Corrugated",style:"hinged",papers:["kraft","duplex","swedish"]},
+      {id:"magnetic",name:"Magnetic",style:"magnetic",papers:["rigid"],previous:"Rigid magnetic lid"},
+      {id:"drawer",name:"Drawer",style:"drawer",papers:["rigid"],previous:"Rigid sliding drawer"}
+    ];
+    for(const {previous,...choice} of choices){
+      const existing=packaging.variants.find(variant=>variant.style===choice.style);
+      if(existing){
+        if(existing.name===previous)existing.name=choice.name;
+        continue;
+      }
+      if(choice.style==="drawer"&&packaging.drawerDeduction!=null)continue;
+      const {dimensions,cavities,insertColumns,previewColor}=base;
+      packaging.variants.push({...choice,dimensions:[...dimensions],cavities,insertColumns,
+        previewColor,cutSheet:null,rates:null,quoteOnly:true});
+    }
+  }
+  data.chocolateConstructionChoicesV1=true;
+  write(data);
+});
+
 function productEstimate(product, design, config) {
   if(design.purchase==="fixed"){
     if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");

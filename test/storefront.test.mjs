@@ -92,7 +92,9 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   const {products}=await (await request("/api/catalog")).json();
   const chocolate=products.find(item=>item.id==="chocolate-box");
   assert.equal(chocolate.name,"Chocolate Box");
-  assert.equal(chocolate.packaging.find(variant=>variant.id==="two-part").name,"2 part");
+  assert.deepEqual(chocolate.packaging.map(variant=>[variant.name,variant.style]).sort(),[
+    ["2 part","two-part"],["Corrugated","hinged"],["Drawer","drawer"],["Magnetic","magnetic"]
+  ]);
   const bagEstimate=products.find(item=>item.id==="shopping-bag").customEstimate;
   const quoteBag=await post("/api/estimate",{
     quantity:bagEstimate.quantity,h:10,w:8,f:3,colors:0,paper:0,handle:0,lamination:"none"
