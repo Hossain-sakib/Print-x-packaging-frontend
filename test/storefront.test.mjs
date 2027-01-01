@@ -50,6 +50,17 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   assert.match(authCookie,/HttpOnly; SameSite=Lax/);
   const cookie=authCookie.split(";")[0];
   const admin=(action,values)=>post("/api/admin",{action,values},{cookie,"idempotency-key":randomUUID()});
+  const article={slug:"local-publish-check",title:"Local publishing check",body:"This content is saved as a draft."};
+  const draft=await admin("article",{...article,published:false});
+  assert.equal(draft.status,200);
+  const articleId=(await draft.json()).id;
+  assert.equal((await request("/blog/"+article.slug)).status,404);
+  assert.equal((await admin("article",{...article,id:articleId,published:true})).status,200);
+  const published=await request("/blog/"+article.slug);
+  assert.equal(published.status,200);
+  assert.match(await published.text(),/Local publishing check/);
+  assert.equal((await admin("article",{...article,id:articleId,published:false})).status,200);
+  assert.equal((await request("/blog/"+article.slug)).status,404);
   const shipping=await admin("shipping",{name:"Local delivery",charge:12000,enabled:true});
   assert.equal(shipping.status,200);
   const shippingId=(await shipping.json()).id;
@@ -79,6 +90,10 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   const tracking=await post("/api/checkout/track",{reference:receipt.id,email:order.email});
   assert.equal(tracking.status,200);
   assert.equal((await post("/api/checkout/track",{reference:receipt.id,email:"other@example.test"})).status,404);
+  assert.equal((await admin("fulfillment",{id:receipt.id,status:"Shipped",tracking:"LOCAL-TEST"})).status,200);
+  const shipped=await (await post("/api/checkout/track",{reference:receipt.id,email:order.email})).json();
+  assert.equal(shipped.fulfillment,"Shipped");
+  assert.equal(shipped.tracking,"LOCAL-TEST");
   const orders=await (await request("/api/admin",{headers:{cookie}})).json();
   assert.equal(orders.orders.filter(item=>item.id===receipt.id).length,1);
   const inventory=await (await request("/api/admin",{headers:{cookie:inventoryCookie}})).json();

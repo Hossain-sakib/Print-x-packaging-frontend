@@ -21,28 +21,46 @@ function field(field,data,preset={}){
 }
 function table(title,items,cols,{report=false,invoices=false,orders=false,edit=null}={}){
   const host=document.createElement("section");host.className="panel";
-  host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select class="form-select" name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select class="form-select" name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap table-responsive" tabindex="0"></div>`;
+  host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select class="form-select" name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select class="form-select" name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap table-responsive" tabindex="0" aria-label="${esc(title)}"></div>
+    <nav class="table-pagination" aria-label="${esc(title)} pages" hidden>
+      <button type="button" class="secondary" data-previous>Previous</button>
+      <span role="status" data-page-status></span>
+      <button type="button" class="secondary" data-next-page>Next</button>
+    </nav>`;
   const cell=(row,key)=> ({total:()=>bdt(total(row)/100),available:()=>row.onHand-row.reserved,due:()=>row.quantity-row.received,
     subtotal:()=>bdt(row.subtotal/100),price:()=>bdt(row.price/100),charge:()=>bdt(row.charge/100),
     verified:()=>row.verified?"Verified":"Saved · verification pending",date:()=>row.date?.slice(0,10)})[key]?.() ??
     (typeof row[key]==="boolean"?row[key]?"Yes":"No":row[key]??"");
-  let result=[];
+  const pagination=host.querySelector(".table-pagination");
+  const previous=pagination.querySelector("[data-previous]");
+  const next=pagination.querySelector("[data-next-page]");
+  const pageSize=25;
+  let result=[],page=0;
   function draw(){
     const term=host.querySelector("input[type=search]").value.trim().toLowerCase();
     const selector=name=>host.querySelector(`[name="${name}"]`)?.value||"";
     const from=selector("from"),to=selector("to"),fulfillment=selector("fulfillment"),payment=selector("payment");
     result=items.filter(row=>{const d=(row.date||"").slice(0,10);return(!from||d>=from)&&(!to||d<=to)&&(!fulfillment||row.fulfillment===fulfillment)&&(!payment||row.payment===payment)&&cols.some(([key])=>String(cell(row,key)).toLowerCase().includes(term));});
-    host.querySelector(".table-wrap").innerHTML=result.length?`<table class="table align-middle"><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${result.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
-    for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(result[Number(button.dataset.editRow)]);
+    const start=page*pageSize;
+    const visible=result.slice(start,start+pageSize);
+    pagination.hidden=result.length<=pageSize;
+    previous.disabled=page===0;
+    next.disabled=start+visible.length>=result.length;
+    pagination.querySelector("[data-page-status]").textContent=`${start+1}–${start+visible.length} of ${result.length}`;
+    host.querySelector(".table-wrap").innerHTML=result.length?`<table class="table align-middle"><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${visible.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
+    for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(visible[Number(button.dataset.editRow)]);
     host.querySelectorAll("[data-invoice]").forEach(btn=>btn.onclick=()=>{
-      const row=result[btn.dataset.invoice];
+      const row=visible[btn.dataset.invoice];
       const dialog=popup("Print X Packaging invoice",`<p>${esc(row.id)}</p><p>${esc(row.customer)} · ${esc(row.email)}</p><p>${esc(row.product)} × ${row.quantity}</p>${row.phone?`<p>${esc(row.phone)}</p>`:""}${row.design?`<p>${esc(row.design.h)} × ${esc(row.design.w)} × ${esc(row.design.f)} in · ${esc(row.design.paper)} · ${esc(row.design.handle)} · ${esc(row.design.colors)} colors · ${esc(row.design.lamination)} lamination</p><p>${esc([row.design.foil&&"Foil",row.design.uv&&"Spot UV",row.design.autolock&&"Autolock",...row.design.extras].filter(Boolean).join(", "))}</p>`:""}${row.requirements?`<p>${esc(row.requirements)}</p>`:""}${row.address?`<p>${esc(row.address)}</p>`:""}
         ${row.lines?.length?`<ul>${row.lines.map(line=>`<li><strong>${esc(line.name)} × ${esc(line.quantity)}</strong>
         <p>${esc(line.specifications?.join(" · ")||"")}</p></li>`).join("")}</ul>`:""}<p>Subtotal ${bdt(row.subtotal/100)} · Shipping ${bdt(row.delivery/100)} · Discount ${bdt(row.discount/100)}</p><p><strong>Total ${bdt(total(row)/100)}</strong></p><button id="print-invoice">Print invoice</button>`,"invoice");
       dialog.querySelector("#print-invoice").onclick=()=>window.print();
     });
   }
-  host.addEventListener("input",draw);draw();
+  host.querySelector(".filters").addEventListener("input",()=>{page=0;draw();});
+  previous.onclick=()=>{page--;draw();};
+  next.onclick=()=>{page++;draw();};
+  draw();
   host.querySelector("[data-csv]")?.addEventListener("click",()=>{
     const q=value=>{ const raw=String(value);return '"'+(/^[\s]*[=+@\-]/.test(raw)?"'":"")+raw.replaceAll('"','""')+'"';};
     const csv=[cols.map(([,label])=>q(label)),...result.map(row=>cols.map(([key])=>q(cell(row,key))))].map(row=>row.join(",")).join("\r\n");

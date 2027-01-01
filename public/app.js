@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=51";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=52";
 import { icon } from "./icons.js?v=39";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=45";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=46";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -157,12 +157,23 @@ function installSearchSuggestions(){
   }
 }
 function message(el,text,error=false){el.textContent=t(text);el.classList.toggle("error",error);}
+let popupTitleId=0;
 function popup(title,content,extra=""){
-  const d=document.createElement("dialog"); d.className=extra;
-  d.innerHTML=`<button class="secondary close" type="button" aria-label="Close">${icon("close")}</button><h2>${esc(title)}</h2>${content}`;
+  const trigger=document.activeElement;
+  const d=document.createElement("dialog");
+  d.className=["site-popup",extra].filter(Boolean).join(" ");
+  const titleId="popup-title-"+(++popupTitleId);
+  d.setAttribute("aria-labelledby",titleId);
+  d.innerHTML=`<header class="site-popup-heading"><h2 id="${titleId}">${esc(title)}</h2>
+    <button class="secondary close" type="button" aria-label="Close">${icon("close")}</button></header>${content}`;
   document.body.append(d);
   d.querySelector(".close").onclick=()=>d.close();
-  d.addEventListener("close",()=>d.remove());
+  d.addEventListener("close",()=>{
+    d.remove();
+    if(trigger instanceof HTMLElement&&trigger.isConnected&&!document.querySelector("dialog[open]")){
+      trigger.focus({preventScroll:true});
+    }
+  });
   d.addEventListener("click",e=>{ if(e.target===d)d.close(); });
   localize(d);
   preservePageLinks(d);
@@ -467,9 +478,10 @@ async function catalog(){
   ];
   main.innerHTML=header()+`
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
+  ${home?storefrontQuickLinks(t):""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>
-    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
+    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,home,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
@@ -614,6 +626,133 @@ function productDiscoveryMarkup(data,product){
       }).join("")}</div></section>`:""}`;
 }
 
+function brandingUploadMarkup({flat=false}={}){
+  return `<div class="branding-upload" data-branding-upload>
+    <div><strong>${t("Preview your branding")}</strong>
+      <p>${t(flat?"Try your logo on a sample front panel.":"Add a logo to the front of the 3D preview.")}</p>
+    </div>
+    <label class="branding-file">${icon("image")} <span>${t("Upload logo")}</span>
+      <input type="file" accept="image/png,image/jpeg,image/webp">
+    </label>
+    <button class="secondary" type="button" data-branding-remove hidden>${t("Remove artwork")}</button>
+    <p class="status" role="status" data-branding-status></p>
+    ${flat?`<div class="branding-panel" aria-label="${t("Sample front panel")}"><img alt="${t("Your logo")}" hidden></div>
+      <p class="hint">${t("Artwork stays in this browser preview.")}</p>`:""}
+  </div>`;
+}
+
+async function studioLogoStorage(mode,file){
+  const database=await new Promise((resolve,reject)=>{
+    const open=indexedDB.open("printx-branding",1);
+    open.onupgradeneeded=()=>open.result.createObjectStore("artwork");
+    open.onsuccess=()=>resolve(open.result);
+    open.onerror=()=>reject(open.error);
+  });
+  try{
+    return await new Promise((resolve,reject)=>{
+      const transaction=database.transaction("artwork",mode==="read"?"readonly":"readwrite");
+      const store=transaction.objectStore("artwork");
+      const request=mode==="read"?store.get("front-logo"):file?store.put(file,"front-logo"):store.delete("front-logo");
+      transaction.oncomplete=()=>resolve(request.result);
+      transaction.onerror=transaction.onabort=()=>reject(transaction.error);
+    });
+  }finally{database.close();}
+}
+
+function mountBrandingUpload(host,form){
+  const upload=host.querySelector("[data-branding-upload]");
+  if(!upload)return;
+  const picker=upload.querySelector("input[type=file]");
+  const status=upload.querySelector("[data-branding-status]");
+  const remove=upload.querySelector("[data-branding-remove]");
+  const front=form?.querySelector('[data-art-panel="front"]');
+  if(front){
+    const file=front.querySelector("[data-art-file]");
+    const artworkStatus=front.querySelector("[data-art-status]");
+    const removeFront=front.querySelector("[data-remove-art]");
+    remove.onclick=()=>removeFront.click();
+    let pending,interacted=false;
+    new MutationObserver(()=>{
+      status.textContent=artworkStatus.textContent;
+      remove.hidden=removeFront.hidden;
+      if(pending&&status.textContent===pending.name){
+        studioLogoStorage("write",pending).catch(()=>{});
+        pending=undefined;
+      }
+    }).observe(artworkStatus,{childList:true,characterData:true,subtree:true});
+    function apply(logo,selectFront=false){
+      const transfer=new DataTransfer();
+      transfer.items.add(logo);
+      if(selectFront){
+        host.querySelector('[data-studio-view="model"]')?.click();
+        form.querySelector('[data-art-face="front"]').click();
+      }
+      file.files=transfer.files;
+      file.dispatchEvent(new Event("change",{bubbles:true}));
+    }
+    file.addEventListener("change",()=>{interacted=true;});
+    removeFront.addEventListener("click",()=>{
+      interacted=true;
+      pending=undefined;
+      studioLogoStorage("write").catch(()=>{});
+    });
+    picker.onchange=()=>{
+      if(!picker.files.length)return;
+      pending=picker.files[0];
+      apply(pending,true);
+      picker.value="";
+    };
+    studioLogoStorage("read").then(logo=>{
+      if(logo&&!interacted&&upload.isConnected)apply(logo);
+    }).catch(()=>{});
+    return;
+  }
+  const image=upload.querySelector(".branding-panel img");
+  let currentUrl,revision=0;
+  remove.onclick=()=>{
+    revision++;
+    if(currentUrl)URL.revokeObjectURL(currentUrl);
+    currentUrl=undefined;
+    image.removeAttribute("src");
+    image.hidden=true;
+    remove.hidden=true;
+    message(status,"Artwork removed.");
+    studioLogoStorage("write").catch(()=>{});
+  };
+  async function applyLogo(file,save){
+    if(!file)return;
+    const request=++revision;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>10e6){
+      message(status,"Choose PNG, JPG or WebP up to 10 MB.",true);
+      return;
+    }
+    const url=URL.createObjectURL(file),decoded=new Image();
+    decoded.src=url;
+    try{
+      await decoded.decode();
+      if(decoded.naturalWidth>4096||decoded.naturalHeight>4096)throw Error();
+      if(request!==revision)return;
+      if(currentUrl)URL.revokeObjectURL(currentUrl);
+      currentUrl=url;
+      image.src=url;
+      image.hidden=false;
+      remove.hidden=false;
+      message(status,file.name);
+      if(save)studioLogoStorage("write",file).catch(()=>{});
+    }catch{
+      if(request===revision)message(status,"Use a readable image up to 4096 × 4096 pixels.",true);
+    }finally{if(currentUrl!==url)URL.revokeObjectURL(url);}
+  }
+  picker.onchange=()=>{
+    const file=picker.files[0];
+    picker.value="";
+    void applyLogo(file,true);
+  };
+  studioLogoStorage("read").then(logo=>{
+    if(logo&&revision===0&&upload.isConnected)void applyLogo(logo,false);
+  }).catch(()=>{});
+}
+
 async function productPage(){
   const data=await loadCatalog();
   const id=decodeURIComponent(location.pathname.split("/")[2]);
@@ -638,9 +777,13 @@ async function productPage(){
       </div>
       ${customizationProductInformation(product,t,data.options,studioLink)}${productInformation(product,language)}
     </div>
+    ${product.fixedPurchase?brandingUploadMarkup({flat:true}):""}
     ${productDiscoveryMarkup(data,product)}
   </section>`;
-  if(product.fixedPurchase)bindFixedPurchase(product,data.contact);
+  if(product.fixedPurchase){
+    bindFixedPurchase(product,data.contact);
+    mountBrandingUpload(main);
+  }
   main.querySelector("[data-customization-contact]").onclick=()=>contact(product,data.contact);
   main.querySelector("[data-detail-contact]").onclick=()=>contact(product,data.contact);
   main.querySelector("[data-wishlist]").onclick=async()=>{
@@ -1013,7 +1156,8 @@ function showOrder(product,design,expectedSubtotal,channels,details){
     event.preventDefault();
     const next={...Object.fromEntries(new FormData(form)),product:product.id,design,expectedSubtotal};
     if(JSON.stringify(next)!==payload){payload=JSON.stringify(next);key=crypto.randomUUID();}
-    const button=form.querySelector("button"),status=form.querySelector(".status");
+    const button=form.querySelector('button[type="submit"]'),status=form.querySelector(".status");
+    if(button.disabled)return;
     button.disabled=true;message(status,"Submitting…");
     try{
       const {id}=await api("/api/design-orders",next,key);
@@ -1063,7 +1207,7 @@ async function studio(){
           <button class="secondary" data-config-submit form="product-config" type="submit" disabled>${online?t("Place order"):t("Request a quote")}</button>
           <button class="secondary" type="button" id="product-contact">${t("Contact us")}</button></div></section>
       <div class="studio studio-product-workbench">
-      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}</article>
+      <article class="panel studio-canvas" id="product-preview">${brandingUploadMarkup({flat:!model&&!poly})}${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}</article>
       <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>${t("Configure your packaging")}</h2>
         <p class="draft-state" role="status"></p><form id="product-config">
         <div class="studio-steps" role="group" aria-label="${t("Configure your packaging")}">
@@ -1113,6 +1257,7 @@ async function studio(){
     const polyScene=poly?mountPolyPreview(form,preview,product,options.artwork,t):null;
     references?.mount(preview);
     await mountProductConfig(form,product,channels,controller,polyScene);
+    mountBrandingUpload(preview,form);
     document.querySelector("#product-contact").onclick=()=>{
       const details=[...(controller?.details()||polyScene?.notes()||[]),form.elements.brief.value].filter(Boolean).join("\n");
       contact({name:product.name,details},channels);
@@ -1129,7 +1274,7 @@ async function studio(){
     <button class="secondary" id="place-order" disabled>${t("Place order")}</button>
     <button class="secondary" id="studio-contact" disabled>${t("Contact us")}</button></div></section>
   <div class="studio studio-bag-workbench">
-  <div class="panel studio-canvas">${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
+  <div class="panel studio-canvas">${brandingUploadMarkup()}${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
   <details class="viewer-settings"><summary>${t("View controls")}</summary><div class="viewer-settings-body">
     <div class="studio-scenes" role="group" aria-label="${t("Preview background")}">
@@ -1548,11 +1693,12 @@ async function studio(){
     message(draftStatus,"Draft restored");
   }
 
+  mountBrandingUpload(main.querySelector(".studio-canvas"),form);
 }
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=56");
+    const {openAdmin}=await import("./admin.js?v=57");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

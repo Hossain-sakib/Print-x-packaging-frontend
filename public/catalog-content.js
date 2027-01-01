@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=39";
-import { localeRecord, translate } from "./language.js?v=45";
+import { localeRecord, translate } from "./language.js?v=46";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -73,6 +73,25 @@ function customOptions(product,t,bagOptions){
   return {facts,priced};
 }
 
+export function storefrontQuickLinks(t){
+  const destinations=[
+    ["box","Ready to order","Compare prices and finishes","/ready-to-order"],
+    ["sliders","Design Studio","Preview your branding and get an estimate","/studio"],
+    ["truck","Track your order","Check your order and delivery status","/order-tracking"]
+  ];
+  return `<nav class="storefront-quick-links" aria-label="${t("Ways to order")}">${destinations.map(([glyph,title,description,href])=>
+    `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span></a>`).join("")}</nav>`;
+}
+
+function orderGuideCard(t){
+  return `<aside class="storefront-order-card" aria-label="${t("Your order")}">
+    <h2>${icon("cart")} ${t("Your order")}</h2>
+    <p>${t("Add ready-to-order cartons or a design from the Studio, then review everything in your cart.")}</p>
+    <div class="actions"><a class="button btn btn-primary" href="/cart">${t("View cart")}</a>
+      <a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div>
+  </aside>`;
+}
+
 export function catalogPurchaseLinks(t){
   return `<nav class="catalog-purchase-links" aria-label="${t("Ways to order")}">
     <a href="#direct-products-title">${t("Ready to order")}</a>
@@ -89,7 +108,7 @@ export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=f
     ${showDetails?`<small>${[t("Standard configuration"),estimate.construction,estimate.dimensions?.join(" × ")&&estimate.dimensions.join(" × ")+" "+t("in")].filter(Boolean).map(escapeMarkup).join(" · ")}</small>`:""}
   </div>`;
 }
-export function catalogPurchaseSections(products,{photoFor,translate:t,language,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={}}){
+export function catalogPurchaseSections(products,{photoFor,translate:t,language,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={},home=false}){
   const listed=products.filter(product=>!product.catalogHidden);
   const ready=listed.filter(product=>product.fixedPurchase);
   const custom=groupPolyBags(listed.filter(product=>!product.fixedPurchase),t);
@@ -146,14 +165,14 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
       ${mode==="preview"&&items.length&&!feature?`<div class="actions catalog-see-more"><a class="button btn btn-outline-secondary" href="${more}" aria-label="${t("See more")} · ${t(title)}">${t("See more")}</a></div>`:""}
     </section>`;
   }
-  return [
-    mode!=="custom"?section(ready,{direct:true,title:"Ready to order",
-      description:"Fixed prices with optional finishes on selected products.",
-      empty:"Ready-to-order products will appear here when available.",more:"/ready-to-order"}):"",
-    mode!=="ready"?section(custom,{direct:false,title:"Customizable packaging",
-      description:"Choose your size, material and print options in the Design Studio.",
-      empty:"Customizable products will appear here when available.",more:"/catalog"}):""
-  ].join("");
+  const readySection=mode!=="custom"?section(ready,{direct:true,title:"Ready to order",
+    description:"Fixed prices with optional finishes on selected products.",
+    empty:"Ready-to-order products will appear here when available.",more:"/ready-to-order"}):"";
+  const customSection=mode!=="ready"?section(custom,{direct:false,title:"Customizable packaging",
+    description:"Choose your size, material and print options in the Design Studio.",
+    empty:"Customizable products will appear here when available.",more:"/catalog"}):"";
+  const readyArea=home?`<div class="home-order-layout">${readySection}${orderGuideCard(t)}</div>`:readySection;
+  return readyArea+customSection;
 }
 
 export function customizationProductInformation(product,t,bagOptions={},studioHref){
