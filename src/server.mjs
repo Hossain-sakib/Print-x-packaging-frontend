@@ -739,6 +739,16 @@ function withPrintInks(design){
   const colors=artworkColors+(baseColor.toLowerCase()==="#ffffff"?0:1);
   return {...design,colors};
 }
+transaction(()=>{
+  const data=read();
+  if(data.chocolateConstructionLabelV1)return;
+  const chocolate=data.products.find(product=>product.id==="chocolate-box");
+  const construction=chocolate?.packaging?.variants.find(variant=>variant.id==="two-part"&&variant.style==="two-part");
+  if(construction?.name==="Chocolate Box")construction.name="2 part";
+  data.chocolateConstructionLabelV1=true;
+  write(data);
+});
+
 function productEstimate(product, design, config) {
   if(design.purchase==="fixed"){
     if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");

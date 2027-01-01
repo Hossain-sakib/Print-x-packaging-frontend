@@ -8,7 +8,7 @@ const newBox = (id,name,category,description,style,dimensions,papers,previewColo
 export const uploadedProducts = [
   newBox("corrugated-box","Corrugated Box","Corrugated Packaging","Custom printed corrugated boxes for packing and presentation.","hinged",[11,8,3],["kraft","duplex","swedish"],"#d0af83"),
   newBox("rigid-board-box","Rigid Board Box","Rigid Board Packaging","Rigid presentation boxes for sets and retail packaging.","two-part",[10,7,3],["rigid"],"#cd9dad"),
-  newBox("chocolate-box","Chocolate Box","Food Packaging","Presentation boxes for chocolate assortments.","two-part",[9,6,2],["swedish","rigid"],"#f5efe4",{cavities:6,insertColumns:3}),
+  newBox("chocolate-box","Chocolate Box","Food Packaging","Presentation boxes for chocolate assortments.","two-part",[9,6,2],["swedish","rigid"],"#f5efe4",{name:"2 part",cavities:6,insertColumns:3}),
   newBox("soap-box","Soap Box","Personal Care Packaging","Custom printed packaging for soap bars and sets.","carton",[5,2.75,1.4],["swedish","duplex","kraft"],"#c9b18b")
 ];
 
