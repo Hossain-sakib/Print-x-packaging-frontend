@@ -4,7 +4,7 @@ import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=49";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=50";
 import { icon } from "./icons.js?v=39";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=45";
 import { footerMarkup } from "./footer.js?v=39";
@@ -312,15 +312,15 @@ function mountSlider(slides){
     pause.title=label;
     if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
-  const bannerCopy=(slide,position)=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a>${position===0?'<a class="button btn btn-outline-secondary secondary" href="/studio">Start a design</a>':""}</div>`;
-  const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map((slide,position)=>
-    `<div class="banner-copy">${bannerCopy(slide,position)}</div>`).join("")}</div>`:"";
+  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a><a class="button btn btn-outline-secondary secondary" href="/studio">Start a design</a></div>`;
+  const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map(slide=>
+    `<div class="banner-copy">${bannerCopy(slide)}</div>`).join("")}</div>`:"";
   function show(next,transition=true){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
     list.classList.toggle("slide-with-photo",Boolean(slide.image));
-    list.innerHTML=`<div class="banner-copy">${bannerCopy(slide,index)}</div>${bannerVisual(slide.image)}${sizingCopies}`;
+    list.innerHTML=`<div class="banner-copy">${bannerCopy(slide)}</div>${bannerVisual(slide.image)}${sizingCopies}`;
     localize(list);
     preservePageLinks(list);
     dots.forEach((dot,i)=>dot.setAttribute("aria-current",String(index===i)));
@@ -372,6 +372,15 @@ function mountCustomizationShowcase(root,products,channels,seconds){
   const byId=new Map(products.map(product=>[product.id,product]));
   const templates=new Map([...root.querySelectorAll("template")].map(item=>[item.dataset.customDetailsFor,item]));
   const details=root.querySelector("[data-custom-details]");
+  for(const template of templates.values()){
+    const sizing=details.cloneNode(false);
+    sizing.removeAttribute("data-custom-details");
+    sizing.classList.add("custom-showcase-sizing");
+    sizing.inert=true;
+    sizing.setAttribute("aria-hidden","true");
+    sizing.append(template.content.cloneNode(true));
+    details.after(sizing);
+  }
   const controls=root.querySelector(".custom-showcase-tools");
   const pause=controls.querySelector("[data-custom-pause]");
   const position=controls.querySelector("[data-custom-position]");
@@ -397,7 +406,11 @@ function mountCustomizationShowcase(root,products,channels,seconds){
     page=total?(next+total)%total:0;
     const start=Math.min(page*2,Math.max(0,active.length-2));
     const pair=active.slice(start,start+2);
-    for(const card of cards)card.hidden=!pair.includes(card);
+    for(const [index,card] of cards.entries()){
+      const slot=pair.indexOf(card);
+      card.inert=slot<0;
+      card.style.gridColumn=String((slot<0?index%2:slot)+1);
+    }
     controls.hidden=total<2;
     position.textContent=total?`${page+1} / ${total}`:"";
     if(!pair.some(card=>card.dataset.customCard===selected))select(pair[0]);

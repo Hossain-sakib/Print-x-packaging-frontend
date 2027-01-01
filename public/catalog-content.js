@@ -120,7 +120,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
   }
   function showcase(items){
     return `<div class="custom-showcase" data-custom-showcase>
-      <div class="custom-showcase-details" data-custom-details>${detail(items[0])}</div>
+      <div class="custom-showcase-details-grid"><div class="custom-showcase-details" data-custom-details>${detail(items[0])}</div></div>
       <div class="custom-showcase-cards" role="group" aria-roledescription="carousel" aria-label="${t("Customizable packaging")}">
         <div class="custom-showcase-grid">${items.map(product=>card(product,false,true)).join("")}</div>
         <div class="custom-showcase-footer">

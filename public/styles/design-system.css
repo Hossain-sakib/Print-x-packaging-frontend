@@ -793,3 +793,20 @@ html[lang=bn] :is(h1,h2,h3) { letter-spacing: normal; }
     justify-content: center;
   }
 }
+
+.custom-showcase-details-grid { display: grid; min-width: 0; }
+.custom-showcase-details-grid > .custom-showcase-details { grid-area: 1 / 1; }
+.custom-showcase-sizing { visibility: hidden; }
+
+.storefront .custom-showcase-active .custom-showcase-grid > .product-tile {
+  grid-row: 1;
+}
+.storefront .custom-showcase-active .custom-showcase-grid > .product-tile[inert] {
+  visibility: hidden;
+}
+@media (min-width: 1050px) {
+  .storefront .custom-showcase .product-image-link {
+    height: auto;
+    min-height: clamp(175px, 16vw, 260px);
+  }
+}
