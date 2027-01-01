@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=39";
-import { localeRecord, translate } from "./language.js?v=44";
+import { localeRecord, translate } from "./language.js?v=45";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -80,7 +80,16 @@ export function catalogPurchaseLinks(t){
   </nav>`;
 }
 
-export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={}}){
+export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=false){
+  if(!estimate)return `<p class="catalog-estimate"><strong>${t("Quote required")}</strong></p>`;
+  const quantity=estimate.quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD");
+  return `<div class="catalog-estimate">
+    <strong>${t("Estimated price per piece")} · ${currency(estimate.unit)}</strong>
+    <small>${t("Estimated total")} · ${currency(estimate.total)} / ${quantity} ${t("pcs")}</small>
+    ${showDetails?`<small>${[t("Standard configuration"),estimate.construction,estimate.dimensions?.join(" × ")&&estimate.dimensions.join(" × ")+" "+t("in")].filter(Boolean).map(escapeMarkup).join(" · ")}</small>`:""}
+  </div>`;
+}
+export function catalogPurchaseSections(products,{photoFor,translate:t,language,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={}}){
   const listed=products.filter(product=>!product.catalogHidden);
   const ready=listed.filter(product=>product.fixedPurchase);
   const custom=groupPolyBags(listed.filter(product=>!product.fixedPurchase),t);
@@ -97,7 +106,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
       ${direct?`<div class="catalog-price-line">
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
-      </div>`:""}
+      </div>`:catalogEstimateMarkup(product.customEstimate,t,currency,language)}
       <div class="actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
   };
   function detail(product){

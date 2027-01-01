@@ -4,7 +4,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -835,9 +835,49 @@ function storefrontSettings(data) {
   return {...site,logo:assets.logo||"",heroImage,hasCustomHero:!!assets.hero,bannerPhotos,collectionBannerPhotos:collections};
 }
 const storefrontHeader=(site,language)=>`<header class="header"><nav class="desktop-header-nav"><a href="/shop">${icon("box")}${translate("Products",language)}</a><a class="studio-nav" href="/studio">${icon("sliders")}${translate("Design Studio",language)}</a></nav>${headerTools(language)}${mobileNavigation(language)}<a class="brand" href="/"><img width="480" height="218" src="${htmlText(site.logo||"/brand-logo-128.webp")}" alt="Print X Packaging"></a></header>`;
+function customizationEstimate(product,rules){
+  if(product.pricing?.fixed)return undefined;
+  const {polyPricing,packaging,pricing}=product;
+  const designs=[];
+  if(product.id==="shopping-bag"&&product.studio){
+    designs.push({quantity:Math.max(rules.policy.minimumOrder??600,1000),h:10,w:8,f:3,paper:0,handle:0,lamination:"none",colors:0,dimensions:[10,8,3]});
+  }else if(polyPricing){
+    designs.push({quantity:polyPricing.minimum,width:10,length:13,thickness:polyPricing.thicknesses[0],colors:0,dimensions:[10,13]});
+  }else{
+    for(const variant of packaging?.variants||[]){
+      if((!variant.rates&&!variant.production)||variant.quoteOnly)continue;
+      const quantity=Math.max(variant.minimum??600,variant.production?.minimum??1);
+      designs.push({quantity,variant:variant.id,dimensions:variant.dimensions,
+        paper:variant.production?.materials[0]?.paper,lamination:"none",colors:0});
+    }
+    if(pricing?.enabled){
+      const groups=resolvePurchaseGroups(product.customization?.groups||[],rules.rates,false,packaging?.variants);
+      const selections={};
+      let quantity=pricing.minimum;
+      for(const group of groups.filter(item=>item.required)){
+        const choice=group.choices.find(item=>!item.quoteOnly);
+        if(!choice)return undefined;
+        selections[group.id]=choice.id;
+        quantity=Math.max(quantity,choice.minimum??0);
+      }
+      designs.push({quantity,selections});
+    }
+  }
+  for(const design of designs){
+    try{
+      const estimate=productEstimate(product,design,rules);
+      if(estimate.total>0)return {total:estimate.total,unit:estimate.perUnit??estimate.perBag,
+        quantity:design.quantity,dimensions:design.dimensions,variant:design.variant,selections:design.selections,
+        construction:packaging?.variants.find(item=>item.id===design.variant)?.name};
+    }catch(error){
+      if(error.constructor!==Error)throw error;
+      // A sample can exceed a configured production limit; try the next eligible construction.
+    }
+  }
+}
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
-    ...product,polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
+    ...product,customEstimate:customizationEstimate({...product,pricing,customization,packaging,polyPricing},data.rules),polyPricing:polyPricing&&{minimum:polyPricing.minimum,thicknesses:polyPricing.thicknesses,receiptPocket:polyPricing.receiptPocket&&{thickness:polyPricing.receiptPocket.thickness}},packaging:publicPackaging(packaging),pricing:pricing&&{enabled:pricing.enabled,minimum:pricing.minimum,fixed:pricing.fixed===true},
     ...(pricing?.fixed&&pricing.enabled&&pricing.unitPrice>0?{fixedPurchase:{unitPrice:pricing.unitPrice,minimum:pricing.minimum,quantityStep:pricing.quantityStep??1,fixedQuantity:pricing.fixedQuantity===true,groups:resolvePurchaseGroups(customization?.groups||[],data.rules.rates,true,packaging?.variants)}}:{}),
     customization:customization&&{groups:(customization.groups||[]).map(({choices,...group})=>({...group,choices:choices.map(({id,name})=>({id,name}))}))}
   })),photoFooterTrims:data.photoFooterTrims,site:storefrontSettings(data),policies:policyLinks(data),portfolio:publicPhotoAlbums(data),contact:data.contact,banners:published(data,Date.now()).map(banner=>({...banner,photo:Object.hasOwn(studioBannerPhotos,banner.imageProduct)?studioBannerPhotos[banner.imageProduct]:""})),
@@ -862,11 +902,11 @@ function publicCatalogMarkup(path,data,product,language) {
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">
       <div class="product-detail-gallery">${gallery}</div><div class="product-detail-copy"><h1>${htmlText(product.name)}</h1>
       <p>${htmlText(product.description)}</p>${fixed?`<p><strong>${currency.format(product.pricing.unitPrice/100)} · ${t("Per unit")}</strong></p>`:
-        `<a class="button btn btn-primary" href="${studioHref(product.id)}">${t("Customize")}</a>`}</div>
+        `${catalogEstimateMarkup(customizationEstimate(product,data.rules),t,value=>currency.format(value),language,true)}<a class="button btn btn-primary" href="${studioHref(product.id)}">${t("Customize")}</a>`}</div>
       ${specs}${productInformation(product,language)}</div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
-    ...item,packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
+    ...item,customEstimate:customizationEstimate(item,data.rules),packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
   }));
   const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
   const mode=path==="/search"?"search":path==="/catalog"?"custom":
@@ -874,7 +914,7 @@ function publicCatalogMarkup(path,data,product,language) {
   const title={custom:"Custom packaging catalog",ready:"Ready to order",search:"Search results"}[mode];
   const sections=catalogPurchaseSections(products,{mode,showcaseEnabled:site.showCustomizationShowcase,
     bagOptions:{papers:data.rules.papers,handles:data.rules.handles.map(item=>item.name),extras:data.rules.extras},
-    photoFor:item=>productPhoto(data,item),translate:t,currency:value=>currency.format(value),
+    photoFor:item=>productPhoto(data,item),translate:t,language,currency:value=>currency.format(value),
     productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
   });
   return header+`

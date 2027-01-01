@@ -86,6 +86,17 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   assert.deepEqual(inventory.staff,[]);
   assert.equal((await post("/api/logout",{},{cookie})).status,200);
   assert.equal((await request("/api/admin",{headers:{cookie}})).status,401);
+  const bag=await (await request("/products/shopping-bag")).text();
+  assert.match(bag,/Estimated price per piece/);
+  assert.match(bag,/Estimated total/);
+  const {products}=await (await request("/api/catalog")).json();
+  const bagEstimate=products.find(item=>item.id==="shopping-bag").customEstimate;
+  const quoteBag=await post("/api/estimate",{
+    quantity:bagEstimate.quantity,h:10,w:8,f:3,colors:0,paper:0,handle:0,lamination:"none"
+  });
+  assert.equal(quoteBag.status,200);
+  assert.equal((await quoteBag.json()).total,bagEstimate.total);
+  assert.equal(products.find(item=>item.id==="panjabi-box").customEstimate,undefined);
   const product=await (await request("/products/soap-box")).text();
   const schema=product.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
   assert.equal(JSON.parse(schema).name,"Soap Box");

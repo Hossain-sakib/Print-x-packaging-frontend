@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=2";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=48";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=49";
 import { icon } from "./icons.js?v=39";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=44";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=45";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -453,7 +453,7 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   <section class="catalog-section" id="products">
     <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>
-    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,currency:bdt,productHref:productLink,studioHref:studioLink,mode,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
+    ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
@@ -616,7 +616,7 @@ async function productPage(){
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        ${fixedPurchaseMarkup(product.fixedPurchase)}
+        ${product.fixedPurchase?fixedPurchaseMarkup(product.fixedPurchase):catalogEstimateMarkup(product.customEstimate,t,bdt,language,true)}
         <div class="actions">${product.fixedPurchase?"":`<a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a>`}<button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
         ${product.fixedPurchase?"":`<p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>`}
       </div>
@@ -815,10 +815,19 @@ async function mountProductConfig(form,product,channels,model,polyScene){
     if(["hasReceiptPocket","insidePrint"].includes(item.name))item.checked=value==="on";
     else if(typeof value==="string"&&(item.type!=="select-one"||[...item.options].some(option=>option.value===value)))item.value=value;
   }
+  if(!saved){
+    for(const [group,choice] of Object.entries(product.customEstimate?.selections||{})){
+      const field=form.elements.namedItem("option:"+group);
+      if(field)field.value=choice;
+    }
+  }
   const measurement=form.elements.measurement;
   let unit=measurement?.value||"in";
   const requestedConstruction=new URLSearchParams(location.search).get("construction");
-  if(model&&(saved||requestedConstruction))model.restore(requestedConstruction?{...saved,variant:requestedConstruction,boxType:undefined}:saved);
+  if(model){
+    const variant=requestedConstruction||(!saved&&product.customEstimate?.variant);
+    if(variant||saved)model.restore(variant?{...saved,variant,boxType:undefined}:saved);
+  }
   const dimensionFields=[...form.querySelectorAll("[data-preview-dimension]")];
   function syncMeasurement(){
     const ratio=unit==="cm"?2.54:1;
@@ -993,7 +1002,7 @@ async function studio(){
     const model=product.packaging?.length?packagingPreview(product.packaging,esc):null;
     const references=model||poly?studioReferencePhotos(data,product):null;
     const online=!!poly||product.packaging?.[0]?.priced||(product.pricing?.enabled===true&&!product.pricing.fixed);
-    const minimum=poly?.minimum??product.packaging?.[0]?.minimum??(product.pricing?.enabled?product.pricing.minimum:600);
+    const minimum=product.customEstimate?.quantity??poly?.minimum??product.packaging?.[0]?.minimum??(product.pricing?.enabled?product.pricing.minimum:600);
     main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header>
       <section class="studio-purchase studio-estimate-bar"><div class="quote" data-config-quote role="status">${studioEstimateMarkup()}</div>
         <div class="actions"><button type="button" data-start-customization>${t("Customize")}</button>

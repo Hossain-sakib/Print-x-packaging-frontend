@@ -1,4 +1,6 @@
 const bangla = {
+  "Estimated price per piece":"প্রতি পিসের আনুমানিক দাম",
+  "Standard configuration":"স্ট্যান্ডার্ড অপশন অনুযায়ী",
   "Frequently asked questions": "সাধারণ প্রশ্নের উত্তর",
   "Delivery address": "ডেলিভারির ঠিকানা",
   "Delivery method": "ডেলিভারির পদ্ধতি",
