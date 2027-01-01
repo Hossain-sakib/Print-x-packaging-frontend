@@ -713,6 +713,14 @@ function studioEstimateMarkup({value=t("Calculating…"),unit,unitLabel="Price p
     ${detail?`<p>${esc(detail)}</p>`:""}`;
 }
 
+function startingStudioEstimate(product){
+  const estimate=product.customEstimate;
+  return estimate?{
+    value:bdt(estimate.total),unit:estimate.unit,
+    detail:[t("Standard configuration"),estimateQuantity(estimate.quantity)].join(" · ")
+  }:undefined;
+}
+
 function estimateQuantity(quantity){
   return Number.isFinite(quantity)&&quantity>0?`${quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}`:"";
 }
@@ -783,9 +791,10 @@ function syncCompactEstimate(text,unit){
 }
 
 function studioDrawerMarkup(title,initial){
+  const estimate=typeof initial==="string"?{value:t(initial)}:initial;
   const compact=id=>`<div class="studio-compact-estimate" role="status">
-    <div><span>${t("Estimated total")}</span><strong id="${id}">${t(initial)}</strong></div>
-    <div data-compact-unit hidden><span>${t("Price per piece")}</span><strong></strong></div>
+    <div><span>${t("Estimated total")}</span><strong id="${id}">${esc(estimate.value)}</strong></div>
+    <div data-compact-unit ${estimate.unit===undefined?"hidden":""}><span>${t("Price per piece")}</span><strong>${estimate.unit===undefined?"":esc(bdt(estimate.unit))}</strong></div>
   </div>`;
   return `<div class="mobile-studio-bar">${compact("mobile-quote")}
     <button type="button" id="open-studio-controls" aria-haspopup="dialog" aria-controls="studio-sheet" aria-expanded="false">${icon("sliders")} ${t("Customize")}</button></div>
@@ -810,11 +819,9 @@ async function mountProductConfig(form,product,channels,model,polyScene){
     if(["hasReceiptPocket","insidePrint"].includes(item.name))item.checked=value==="on";
     else if(typeof value==="string"&&(item.type!=="select-one"||[...item.options].some(option=>option.value===value)))item.value=value;
   }
-  if(!saved){
-    for(const [group,choice] of Object.entries(product.customEstimate?.selections||{})){
-      const field=form.elements.namedItem("option:"+group);
-      if(field)field.value=choice;
-    }
+  for(const [group,choice] of Object.entries(product.customEstimate?.selections||{})){
+    const field=form.elements.namedItem("option:"+group);
+    if(field&&!field.value)field.value=choice;
   }
   const measurement=form.elements.measurement;
   let unit=measurement?.value||"in";
@@ -833,6 +840,18 @@ async function mountProductConfig(form,product,channels,model,polyScene){
     form.querySelectorAll("[data-preview-unit]").forEach(label=>{label.textContent=unit;});
   }
   syncMeasurement();
+  if(poly){
+    const ratio=unit==="cm"?2.54:1;
+    for(const [name,size] of [["width",10],["length",13]]){
+      const input=form.elements.namedItem(name);
+      if(!input.validity.valid)input.value=Number((size*ratio).toFixed(6));
+    }
+    if(!form.elements.colors.validity.valid)form.elements.colors.value="0";
+  }
+  if(model){
+    const inks=form.elements.modelColors;
+    if(inks&&!inks.validity.valid)inks.value="0";
+  }
   polyScene?.refresh();
   const pocketFields=form.querySelector("[data-receipt-pocket]");
   function syncPocket(){
@@ -854,12 +873,20 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       ...(model?.variant().priced?{variant:model.variant().id,finishes:model.finishes(),boxType:model.boxType(),insidePrint:model.insidePrint(),...model.production()}:{}),
       selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
-  function update(){
+  function update(initial=false){
     clearTimeout(timer);
     const variant=model?.variant();
     const finishMinimums=model?.finishes().map(finish=>variant.finishes?.[finish]||0)||[];
-    const minimum=poly?.minimum??Math.max(variant?.minimum??(product.pricing?.enabled?product.pricing.minimum:600),...finishMinimums);
+    const minimum=poly?.minimum??Math.max(
+      variant?.minimum??1,
+      !variant?.priced&&product.pricing?.enabled?product.pricing.minimum:1,
+      variant||product.pricing?.enabled?1:600,
+      ...finishMinimums
+    );
     form.elements.quantity.min=minimum;
+    if(initial&&!form.elements.quantity.validity.valid){
+      form.elements.quantity.value=Math.max(minimum,product.customEstimate?.quantity??minimum);
+    }
     form.querySelector("[data-order-minimum]").textContent=`${t("Minimum order")}: ${minimum.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}`;
     const revisionNow=++revision;
     estimate=undefined;
@@ -887,8 +914,10 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       showSummary("Choose options");
       return;
     }
-    quote.innerHTML=studioEstimateMarkup();
-    showSummary("Calculating…");
+    if(!initial||!product.customEstimate){
+      quote.innerHTML=studioEstimateMarkup();
+      showSummary("Calculating…");
+    }
     timer=setTimeout(async()=>{
       try{
         const result=await api("/api/product-estimate",{product:product.id,...getDesign()});
@@ -938,7 +967,12 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   };
   if(saved)message(status,"Draft restored");
   syncPocket();
-  update();
+  if(pocketFields&&!pocketFields.disabled&&[form.elements.pocketWidth,form.elements.pocketLength].some(input=>!input.validity.valid)){
+    form.elements.hasReceiptPocket.checked=false;
+    syncPocket();
+    polyScene?.refresh();
+  }
+  update(true);
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
   const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cartPlus")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`,"custom-order-dialog");
@@ -976,6 +1010,7 @@ async function studio(){
     return;
   }
   const product=products.find(item=>item.id===requested)||products.find(item=>item.id==="shopping-bag"&&item.studio)||products[0];
+  const startingEstimate=product&&startingStudioEstimate(product);
   const choices=groupPolyBags(products,t);
   const selected=choices.find(item=>item.id===product?.id||item.polyVariants?.includes(product));
   const picker=`<label class="studio-product-picker">${t("Product type")}<select class="form-select" id="studio-product">${choices.map(item=>`<option value="${esc(item.id)}"${item===selected?" selected":""}>${esc(item.name)}</option>`).join("")}</select></label>`;
@@ -999,7 +1034,7 @@ async function studio(){
     const online=!!poly||product.packaging?.[0]?.priced||(product.pricing?.enabled===true&&!product.pricing.fixed);
     const minimum=product.customEstimate?.quantity??poly?.minimum??product.packaging?.[0]?.minimum??(product.pricing?.enabled?product.pricing.minimum:600);
     main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header>
-      <section class="studio-purchase studio-estimate-bar"><div class="quote" data-config-quote role="status">${studioEstimateMarkup()}</div>
+      <section class="studio-purchase studio-estimate-bar"><div class="quote" data-config-quote role="status">${studioEstimateMarkup(startingEstimate)}</div>
         <div class="actions">
           <button class="secondary" data-config-submit form="product-config" type="submit" disabled>${online?t("Place order"):t("Request a quote")}</button>
           <button class="secondary" type="button" id="product-contact">${t("Contact us")}</button></div></section>
@@ -1043,7 +1078,7 @@ async function studio(){
           <label>${t("Additional requirements")}<textarea name="brief" maxlength="750" rows="4"></textarea></label>
         </section>
       </form></section></div></div></section>
-      ${studioDrawerMarkup(t("Configure your packaging"),online?"Choose options":"Request a quote")}`;
+      ${studioDrawerMarkup(t("Configure your packaging"),startingEstimate||(online?"Choose options":"Request a quote"))}`;
     bindPicker();
     const form=document.querySelector("#product-config");
     const controls=form.closest(".studio-config");
@@ -1065,7 +1100,7 @@ async function studio(){
   const artworkFaces=[["front","Front",0],["back","Back",180],["right","Right side",270],["left","Left side",90]];
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header>
-  <section class="studio-purchase studio-estimate-bar"><div class="quote" id="quote" role="status">${studioEstimateMarkup()}</div>
+  <section class="studio-purchase studio-estimate-bar"><div class="quote" id="quote" role="status">${studioEstimateMarkup(startingEstimate)}</div>
     <div class="actions">
     <button class="secondary" id="place-order" disabled>${t("Place order")}</button>
     <button class="secondary" id="studio-contact" disabled>${t("Contact us")}</button></div></section>
@@ -1119,7 +1154,7 @@ async function studio(){
   <p class="hint">White uses no ink. Choose a base color, then upload artwork or enter its color count.</p>
   <p class="status" role="status" id="artwork-color-status"></p>
   </section></form></section></div></div></section>
-  ${studioDrawerMarkup(t("Customize your bag"),"Calculating…")}`;
+  ${studioDrawerMarkup(t("Customize your bag"),startingEstimate||"Calculating…")}`;
   bindPicker();
   references.mount(main.querySelector(".studio-bag-workbench>.studio-canvas"));
   const form=document.querySelector("#studio"), bag=document.querySelector(".bag"), quote=document.querySelector("#quote");
@@ -1201,14 +1236,17 @@ async function studio(){
       details=details.replace(/^[^\n]+ \(height × width × fold\)/,dimensions()+" (height × width × fold)");
     }
     if(quoteKey===currentQuoteKey)return;
+    const showLoading=currentQuoteKey!==undefined||!startingEstimate;
     currentQuoteKey=quoteKey;
     clearTimeout(timer);
     const request=++sequence;
     orderButton.disabled=true;
-    showMobileQuote("Updating…");
     enquiry.disabled=false;
     details=`Requested quantity: ${price.quantity||"To confirm"}`;
-    quote.innerHTML=studioEstimateMarkup();
+    if(showLoading){
+      showMobileQuote("Updating…");
+      quote.innerHTML=studioEstimateMarkup();
+    }
     form.elements.colors.max=32-baseInkCount(value.color);
     const dimensionFields=["h","w","f","quantity","colors"];
     const invalid=dimensionFields.map(key=>form.elements[key]).find(input=>!input.validity.valid);
@@ -1473,7 +1511,13 @@ async function studio(){
     const savedHandle=options.handles.findIndex(handle=>handle===initial.handleName);
     if(initial.paperName)form.elements.paper.value=String(Math.max(0,savedPaper));
     if(initial.handleName)form.elements.handle.value=String(Math.max(0,savedHandle));
-    for(const name of dimensionNames)inches[name]=form.elements[name].valueAsNumber/scaleFor(unit);
+    for(const [name,size] of [["h",10],["w",8],["f",3]]){
+      const field=form.elements[name];
+      if(!field.validity.valid)field.value=Number((size*scaleFor(unit)).toFixed(6));
+      inches[name]=field.valueAsNumber/scaleFor(unit);
+    }
+    if(!form.elements.quantity.validity.valid)form.elements.quantity.value=Math.max(bagMinimum,1000);
+    if(!form.elements.colors.validity.valid)form.elements.colors.value="0";
     manualColors=form.elements.colors.value;
     autosave=saving;
     update();
