@@ -42,7 +42,7 @@ export function orderDiscount(data,code,subtotal,delivery,now){
   return Math.min(subtotal,entry.value);
 }
 
-export function change(data, action, x, id, date) {
+export function change(data, action, x, id, date, actor) {
   const save = (table, values) => {
     if (x.id) {
       const entry = pick(data, table, x.id);
@@ -90,7 +90,7 @@ export function change(data, action, x, id, date) {
       count(stock.onHand + onHand) && count(stock.reserved + reserved) &&
       stock.onHand + onHand >= stock.reserved + reserved, "Stock change would leave invalid quantities.");
     stock.onHand += onHand; stock.reserved += reserved;
-    data.movements.push({ id, date, sku: stock.sku, location: stock.location, onHand, reserved, reason });
+    data.movements.push({ id, date, sku: stock.sku, location: stock.location, onHand, reserved, reason, actor });
   }
   switch (action) {
     case "products": {
@@ -178,7 +178,16 @@ export function change(data, action, x, id, date) {
       if (found) { found.threshold = n("threshold"); return found.id; }
       return save("stock",{ sku,location,threshold:n("threshold"),onHand:0,reserved:0 });
     }
-    case "adjustment": { const stock = pick(data,"stock",x.id); move(stock,x.onHand,x.reserved,str("reason")); return stock.id; }
+    case "adjustment": {
+      const stock=pick(data,"stock",x.id);
+      if(Object.hasOwn(x,"targetOnHand")){
+        need(x.expectedOnHand===stock.onHand,"Stock changed since this row loaded. Refresh stock before retrying.");
+        const target=n("targetOnHand");
+        need(target>=stock.reserved,"On hand cannot be less than reserved stock.");
+        if(target!==stock.onHand)move(stock,target-stock.onHand,0,str("reason"));
+      }else move(stock,x.onHand,x.reserved,str("reason"));
+      return stock.id;
+    }
     case "supplier": return save("suppliers",{ name:str("name"),email:str("email",true),phone:str("phone",true) });
     case "purchase": {
       const supplier = pick(data,"suppliers",x.supplier), stock = pick(data,"stock",x.stock), reference = str("reference");

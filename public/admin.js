@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=39";
-import { workflows, columns } from "./definitions.js?v=29";
+import { workflows, columns } from "./definitions.js?v=30";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
@@ -19,7 +19,7 @@ function field(field,data,preset={}){
   if(type==="checkbox")return `<label><input name="${key}" type="checkbox"${value===true?" checked":""}>${label}</label>`;
   return `<label>${label}<input name="${key}" type="${type==="money"?"number":type||"text"}" value="${esc(type==="money"&&value!==""?value/100:value)}"${type==="money"?' step=".01"':""}></label>`;
 }
-function table(title,items,cols,{report=false,invoices=false,orders=false,edit=null}={}){
+function table(title,items,cols,{report=false,invoices=false,orders=false,edit=null,editStock=null}={}){
   const host=document.createElement("section");host.className="panel";
   host.innerHTML=`<h2>${esc(title)}</h2><div class="filters"><label>Search<input type="search" placeholder="Search records"></label>${report||orders?'<label>From<input type="date" name="from"></label><label>To<input type="date" name="to"></label>':""}${orders?'<label>Fulfillment<select class="form-select" name="fulfillment"><option value="">All</option><option>Pending</option><option>Packed</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option><option>Returned</option></select></label><label>Payment<select class="form-select" name="payment"><option value="">All</option><option>Unpaid</option><option>Paid</option><option>Refunded</option></select></label>':""}${report?'<button class="secondary" type="button" data-csv>Export CSV</button>':""}</div><div class="table-wrap table-responsive" tabindex="0" aria-label="${esc(title)}"></div>
     <nav class="table-pagination" aria-label="${esc(title)} pages" hidden>
@@ -47,8 +47,40 @@ function table(title,items,cols,{report=false,invoices=false,orders=false,edit=n
     previous.disabled=page===0;
     next.disabled=start+visible.length>=result.length;
     pagination.querySelector("[data-page-status]").textContent=`${start+1}–${start+visible.length} of ${result.length}`;
-    host.querySelector(".table-wrap").innerHTML=result.length?`<table class="table align-middle"><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${visible.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
+    host.querySelector(".table-wrap").innerHTML=result.length?`<table class="table align-middle"><thead><tr>${cols.map(([,label])=>`<th scope="col">${label}</th>`).join("")}${invoices?"<th>Invoice</th>":edit?"<th>Actions</th>":""}</tr></thead><tbody>${visible.map((row,i)=>`<tr>${cols.map(([key])=>`<td>${key==="onHand"&&editStock?`<button type="button" class="secondary" data-stock-row="${i}" aria-label="Edit on hand for ${esc(row.sku)} at ${esc(row.location)}">${esc(row.onHand)}</button>`:esc(cell(row,key))}</td>`).join("")}${invoices?`<td><button class="secondary" data-invoice="${i}">View</button></td>`:edit?`<td><button class="secondary" data-edit-row="${i}">Edit</button></td>`:""}</tr>`).join("")}</tbody></table>`:"<p>No records match.</p>";
     for(const button of host.querySelectorAll("[data-edit-row]"))button.onclick=()=>edit(visible[Number(button.dataset.editRow)]);
+    for(const button of host.querySelectorAll("[data-stock-row]")){
+      button.onclick=()=>{
+        const index=Number(button.dataset.stockRow),row=visible[index],editor=document.createElement("form");
+        editor.className="stock-row-editor";
+        editor.innerHTML=`<label>On hand<input name="quantity" type="number" min="${row.reserved}" max="1000000000" step="1" value="${row.onHand}" required></label>
+          <label>Reason<input name="reason" maxlength="1500" required></label>
+          <div class="actions"><button type="submit">Save</button><button type="button" class="secondary">Cancel</button></div>
+          <p class="status" role="status"></p>`;
+        button.replaceWith(editor);
+        const [save,cancel]=editor.querySelectorAll("button");
+        const status=editor.querySelector(".status");
+        cancel.onclick=()=>{editor.replaceWith(button);button.focus();};
+        editor.elements.quantity.focus();
+        let key,payload;
+        editor.onsubmit=async event=>{
+          event.preventDefault();
+          if(save.disabled)return;
+          const values={id:row.id,expectedOnHand:row.onHand,targetOnHand:editor.elements.quantity.valueAsNumber,reason:editor.elements.reason.value.trim()};
+          const nextPayload=JSON.stringify(values);
+          if(payload!==nextPayload){payload=nextPayload;key=crypto.randomUUID();}
+          save.disabled=cancel.disabled=true;
+          message(status,"Saving…");
+          try{
+            const updated=await editStock(values,key);
+            Object.assign(row,updated);
+            draw();
+            host.querySelector(`[data-stock-row="${index}"]`)?.focus({preventScroll:true});
+          }catch(error){message(status,error.message,true);}
+          finally{save.disabled=cancel.disabled=false;}
+        };
+      };
+    }
     host.querySelectorAll("[data-invoice]").forEach(btn=>btn.onclick=()=>{
       const row=visible[btn.dataset.invoice];
       const dialog=popup("Print X Packaging invoice",`<p>${esc(row.id)}</p><p>${esc(row.customer)} · ${esc(row.email)}</p><p>${esc(row.product)} × ${row.quantity}</p>${row.phone?`<p>${esc(row.phone)}</p>`:""}${row.design?`<p>${esc(row.design.h)} × ${esc(row.design.w)} × ${esc(row.design.f)} in · ${esc(row.design.paper)} · ${esc(row.design.handle)} · ${esc(row.design.colors)} colors · ${esc(row.design.lamination)} lamination</p><p>${esc([row.design.foil&&"Foil",row.design.uv&&"Spot UV",row.design.autolock&&"Autolock",...row.design.extras].filter(Boolean).join(", "))}</p>`:""}${row.requirements?`<p>${esc(row.requirements)}</p>`:""}${row.address?`<p>${esc(row.address)}</p>`:""}
@@ -208,7 +240,21 @@ async function admin(){
       section.append(table("Recent orders",data.orders.slice(-8).reverse(),columns.orders),table("Low-stock alerts",low,columns.stock));
     }
     if(tab==="orders")append("Orders and customer history","orders",{invoices:true,orders:true});
-    if(tab==="inventory"){append("Stock by location","stock");append("Movement history","movements",{report:true});append("Suppliers","suppliers");append("Purchase orders","purchases");}
+    if(tab==="inventory"){
+      let movements=table("Movement history",data.movements,columns.movements,{report:true});
+      const editStock=async(values,key)=>{
+        await api("/api/admin",{action:"adjustment",values},key);
+        data=await api("/api/admin");
+        const updated=table("Movement history",data.movements,columns.movements,{report:true});
+        movements.replaceWith(updated);
+        movements=updated;
+        return data.stock.find(row=>row.id===values.id);
+      };
+      append("Stock by location","stock",{editStock});
+      section.append(movements);
+      append("Suppliers","suppliers");
+      append("Purchase orders","purchases");
+    }
     if(tab==="wholesale"){append("Buyer applications","buyers");append("Wholesale price list","priceList");append("Quotes","quotes");}
     if(tab==="promotions"){append("Published and draft banners","banners");append("Discount codes","discounts");}
     if(tab==="orders")append("Customization requests","customRequests");
@@ -318,6 +364,7 @@ async function admin(){
         <fieldset disabled>
           <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
           <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
+          <p class="hint" data-construction-pricing-status></p>
           <div class="fields" data-variant-quick-edit>
             <label>Construction<select class="form-select" name="quickVariant"></select></label>
             <label>Minimum order<input name="quickMinimum" type="number" min="1" max="1000000" step="1"></label>
@@ -334,6 +381,12 @@ async function admin(){
       const modelForm=modelsPanel.querySelector("form");
       const modelStatus=modelForm.querySelector(".status");
       const modelFields=modelForm.elements;
+      const pricingStatus=modelsPanel.querySelector("[data-construction-pricing-status]");
+      function showConstructionPricing(variant){
+        pricingStatus.textContent=!variant?"":variant.production?"Online estimate · production rules":
+          variant.rates?.base>0?"Online estimate · base cost configured":
+          "Quote required · add a base cost or confirm production pricing rules.";
+      }
       function syncQuickVariant(){
         const id=modelFields.quickVariant.value;
         let variants;
@@ -342,6 +395,7 @@ async function admin(){
         modelFields.quickVariant.replaceChildren(...variants.filter(item=>item?.id).map(item=>new Option(item.name||item.id,item.id)));
         if(variants.some(item=>item?.id===id))modelFields.quickVariant.value=id;
         const variant=variants.find(item=>item?.id===modelFields.quickVariant.value);
+        showConstructionPricing(variant);
         modelFields.quickMinimum.value=variant?.minimum??variant?.production?.minimum??"";
         modelFields.quickInsideRate.value=variant?.insidePrintRate??"";
         modelFields.quickBaseRate.value=variant?.rates?.base??"";
@@ -359,7 +413,9 @@ async function admin(){
             liner:null,foil:null,uv:null,...variant.rates,base:modelFields.quickBaseRate.valueAsNumber
           };
         }
+        if(variant.rates||variant.production)variant.quoteOnly=false;
         modelFields.variants.value=JSON.stringify(variants,null,2);
+        showConstructionPricing(variant);
       }
       modelFields.quickVariant.oninput=syncQuickVariant;
       modelFields.quickMinimum.oninput=updateQuickVariant;

@@ -1,10 +1,8 @@
 const bangla = {
+  "Inside printing needs a separate quote.":"ভেতরে প্রিন্টের জন্য আলাদা দাম জানতে যোগাযোগ করুন।",
   "Compare prices and finishes":"দাম ও ফিনিশ দেখুন",
   "Preview your branding and get an estimate":"লোগো বসিয়ে দেখুন ও আনুমানিক দাম জানুন",
   "Check your order and delivery status":"অর্ডার ও ডেলিভারির খবর জানুন",
-  "Your order":"আপনার অর্ডার",
-  "View cart":"কার্ট দেখুন",
-  "Add ready-to-order cartons or a design from the Studio, then review everything in your cart.":"তৈরি মাপের বাক্স বা স্টুডিওতে সাজানো প্যাকেজিং কার্টে রাখুন। অর্ডারের আগে সব একসঙ্গে দেখে নিন।",
   "Preview your branding":"প্যাকেজিংয়ে আপনার লোগো দেখুন",
   "Try your logo on a sample front panel.":"নমুনার সামনে আপনার লোগো কেমন দেখায়, দেখে নিন।",
   "Add a logo to the front of the 3D preview.":"৩ডি প্রিভিউয়ের সামনে আপনার লোগো বসান।",

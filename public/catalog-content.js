@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=39";
-import { localeRecord, translate } from "./language.js?v=46";
+import { localeRecord, translate } from "./language.js?v=47";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -83,15 +83,6 @@ export function storefrontQuickLinks(t){
     `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span></a>`).join("")}</nav>`;
 }
 
-function orderGuideCard(t){
-  return `<aside class="storefront-order-card" aria-label="${t("Your order")}">
-    <h2>${icon("cart")} ${t("Your order")}</h2>
-    <p>${t("Add ready-to-order cartons or a design from the Studio, then review everything in your cart.")}</p>
-    <div class="actions"><a class="button btn btn-primary" href="/cart">${t("View cart")}</a>
-      <a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div>
-  </aside>`;
-}
-
 export function catalogPurchaseLinks(t){
   return `<nav class="catalog-purchase-links" aria-label="${t("Ways to order")}">
     <a href="#direct-products-title">${t("Ready to order")}</a>
@@ -158,7 +149,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
   function section(items,{direct,title,description,empty,more}){
     const id=direct?"direct-products-title":"custom-products-title";
     const feature=!direct&&mode==="preview"&&showcaseEnabled&&items.length>0;
-    return `<section class="catalog-purchase-group${mode==="preview"&&!feature?" catalog-limited":""}" data-purchase-group aria-labelledby="${id}">
+    return `<section class="catalog-purchase-group${mode==="preview"&&!feature?" catalog-limited":""}" data-purchase-group ${home&&direct?"data-home-ready":""} aria-labelledby="${id}">
       <div class="catalog-purchase-heading"><div><h2 id="${id}"${mode==="custom"||mode==="ready"?' class="visually-hidden"':""}>${t(title)}</h2><p>${t(description)}</p></div></div>
       ${feature?showcase(items):items.length?`<div class="product-grid catalog-purchase-grid">${items.map(product=>card(product,direct)).join("")}</div>`:
         `<p class="catalog-unavailable">${t(empty)}</p>`}
@@ -171,8 +162,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
   const customSection=mode!=="ready"?section(custom,{direct:false,title:"Customizable packaging",
     description:"Choose your size, material and print options in the Design Studio.",
     empty:"Customizable products will appear here when available.",more:"/catalog"}):"";
-  const readyArea=home?`<div class="home-order-layout">${readySection}${orderGuideCard(t)}</div>`:readySection;
-  return readyArea+customSection;
+  return readySection+customSection;
 }
 
 export function customizationProductInformation(product,t,bagOptions={},studioHref){

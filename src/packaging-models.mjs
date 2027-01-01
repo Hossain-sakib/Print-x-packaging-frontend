@@ -127,14 +127,14 @@ export function validatePackaging(input) {
     const minimum=row.minimum??production?.minimum??600;
     if(!Number.isSafeInteger(minimum)||!inRange(minimum,1,1000000))throw Error("Choose a valid construction minimum quantity.");
     if(production&&rates)throw Error("Choose fixed variant rates or production pricing for each variant.");
-    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production,quoteOnly:row.quoteOnly===true,insidePrintRate:row.insidePrintRate??null,sleeveBack:row.sleeveBack??null,minimum};
+    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production,quoteOnly:row.quoteOnly===true&&!rates&&!production,insidePrintRate:row.insidePrintRate??null,sleeveBack:row.sleeveBack??null,minimum};
   });
   return {variants,notes:input.notes.trim(),drawerDeduction};
 }
 
 export function publicPackaging(config) {
   if(!config)return undefined;
-  return config.variants.map(({rates,production,insidePrintRate,...variant})=>({...variant,minimum:Math.max(variant.minimum??600,production?.minimum??1),insidePrintPriced:insidePrintRate!=null,priced:!!(rates||production),
+  return config.variants.map(({rates,production,insidePrintRate,...variant})=>({...variant,minimum:Math.max(variant.minimum??600,production?.minimum??1),insidePrintPriced:insidePrintRate!=null,priced:!!(rates||production),quoteOnly:variant.quoteOnly&&!rates&&!production,
     production:production?{minimum:production.minimum,materials:production.materials.map(({paper,maxColors,lamination})=>({paper,maxColors,lamination}))}:undefined,
     drawer:variant.style==="magnetic" && config.drawerDeduction!=null,
     finishes:rates?Object.fromEntries(finishes.filter(name=>rates[name]).map(name=>[name,rates[name].minimum])):undefined}));

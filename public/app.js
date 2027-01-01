@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=52";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=53";
 import { icon } from "./icons.js?v=39";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=46";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=47";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -397,7 +397,8 @@ function mountCustomizationShowcase(root,products,channels,seconds){
   const position=controls.querySelector("[data-custom-position]");
   let active=cards,selected,page=0,timer,inView=false;
   let paused=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const pages=()=>Math.ceil(active.length/2);
+  const pageSize=4;
+  const pages=()=>Math.ceil(active.length/pageSize);
   function autoplay(){
     clearTimeout(timer);
     if(!paused&&inView&&pages()>1&&!document.hidden&&!root.matches(":hover,:focus-within")){
@@ -415,16 +416,16 @@ function mountCustomizationShowcase(root,products,channels,seconds){
   function show(next){
     const total=pages();
     page=total?(next+total)%total:0;
-    const start=Math.min(page*2,Math.max(0,active.length-2));
-    const pair=active.slice(start,start+2);
+    const start=Math.min(page*pageSize,Math.max(0,active.length-pageSize));
+    const visible=active.slice(start,start+pageSize);
     for(const [index,card] of cards.entries()){
-      const slot=pair.indexOf(card);
+      const slot=visible.indexOf(card);
       card.inert=slot<0;
-      card.style.gridColumn=String((slot<0?index%2:slot)+1);
+      card.dataset.carouselSlot=String(slot<0?index%pageSize:slot);
     }
     controls.hidden=total<2;
     position.textContent=total?`${page+1} / ${total}`:"";
-    if(!pair.some(card=>card.dataset.customCard===selected))select(pair[0]);
+    if(!visible.some(card=>card.dataset.customCard===selected))select(visible[0]);
     autoplay();
   }
   function updatePause(){
@@ -480,7 +481,7 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   ${home?storefrontQuickLinks(t):""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>
+    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"&&!home?catalogPurchaseLinks(t):""}</div>
     ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,home,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
@@ -1034,7 +1035,7 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       ...(model?.variant().priced?{variant:model.variant().id,finishes:model.finishes(),boxType:model.boxType(),insidePrint:model.insidePrint(),...model.production()}:{}),
       selections:Object.fromEntries(groups.flatMap(group=>{const value=fields.get("option:"+group.id);return value?[[group.id,value]]:[];}))};
   };
-  function update(initial=false){
+  function update(initial=false,adjustMinimum=false){
     clearTimeout(timer);
     const variant=model?.variant();
     const finishMinimums=model?.finishes().map(finish=>variant.finishes?.[finish]||0)||[];
@@ -1044,8 +1045,11 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       variant||product.pricing?.enabled?1:600,
       ...finishMinimums
     );
+    const previousMinimum=Number(form.elements.quantity.min);
     form.elements.quantity.min=minimum;
-    if(initial&&!form.elements.quantity.validity.valid){
+    if(adjustMinimum&&minimum>previousMinimum&&form.elements.quantity.validity.rangeUnderflow){
+      form.elements.quantity.value=minimum;
+    }else if(initial&&!form.elements.quantity.validity.valid){
       form.elements.quantity.value=Math.max(minimum,product.customEstimate?.quantity??minimum);
     }
     form.querySelector("[data-order-minimum]").textContent=`${t("Minimum order")}: ${minimum.toLocaleString(language==="bn"?"bn-BD":"en-BD")} ${t("pcs")}`;
@@ -1064,7 +1068,7 @@ async function mountProductConfig(form,product,channels,model,polyScene){
       button.setAttribute("aria-pressed",String(quantity===form.elements.quantity.valueAsNumber));
     }
     if(!priced){
-      quote.innerHTML=studioEstimateMarkup({value:t("Quote required"),detail:t("Request a quote for this configuration.")});
+      quote.innerHTML=studioEstimateMarkup({value:t("Quote required"),detail:t(model?.insidePrint()&&variant?.priced?"Inside printing needs a separate quote.":"This configuration needs a custom quote.")});
       showSummary("Request a quote");
       return;
     }
@@ -1106,8 +1110,8 @@ async function mountProductConfig(form,product,channels,model,polyScene){
     syncPocket();
     polyScene?.refresh();
     model?.refresh();
+    update(false,event.target.name==="variant"||event.target.name?.startsWith("model-"));
     autosave.save(Object.fromEntries([...new FormData(form)].filter(([,value])=>typeof value==="string")));
-    update();
   };
   for(const button of form.querySelectorAll("[data-config-quantity]")){
     button.onclick=()=>{
@@ -1698,7 +1702,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=57");
+    const {openAdmin}=await import("./admin.js?v=58");
     await openAdmin({main,esc,bdt,total,header,api,message,popup});
   }
   else if(location.pathname==="/studio")await studio();

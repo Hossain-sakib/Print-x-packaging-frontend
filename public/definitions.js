@@ -59,7 +59,7 @@ export const columns = {
   orders:[["customer","Customer"],["email","Email"],["product","Product"],["total","Total"],["fulfillment","Fulfillment"],["payment","Payment"],["tracking","Tracking"]],
   stock:[["sku","SKU"],["location","Location"],["onHand","On hand"],["reserved","Reserved"],["available","Available"],["threshold","Alert threshold"]],
   suppliers:[["name","Supplier"],["email","Email"],["phone","Phone"]],
-  movements:[["date","Date"],["sku","SKU"],["location","Location"],["onHand","On hand change"],["reserved","Reserved change"],["reason","Reason"]],
+  movements:[["date","Date"],["sku","SKU"],["location","Location"],["onHand","On hand change"],["reserved","Reserved change"],["reason","Reason"],["actor","Changed by"]],
   purchases:[["reference","PO"],["name","Supplier"],["sku","SKU"],["quantity","Ordered"],["received","Received"],["due","Outstanding"]],
   buyers:[["name","Company"],["email","Email"],["status","Status"]],
   priceList:[["name","Item"],["sku","SKU"],["minimum","Minimum"],["price","Unit price"]],

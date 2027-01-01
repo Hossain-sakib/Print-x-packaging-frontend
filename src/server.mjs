@@ -882,10 +882,10 @@ function customizationEstimate(product,rules){
     designs.push({quantity:polyPricing.minimum,width:10,length:13,thickness:polyPricing.thicknesses[0],colors:0,dimensions:[10,13]});
   }else{
     for(const variant of packaging?.variants||[]){
-      if((!variant.rates&&!variant.production)||variant.quoteOnly)continue;
+      if(!variant.rates&&!variant.production)continue;
       const quantity=Math.max(variant.minimum??600,variant.production?.minimum??1);
       designs.push({quantity,variant:variant.id,dimensions:variant.dimensions,
-        paper:variant.production?.materials[0]?.paper,lamination:"none",colors:0});
+        paper:variant.production?variant.papers[0]:undefined,lamination:"none",colors:0});
     }
     if(pricing?.enabled){
       const groups=resolvePurchaseGroups(product.customization?.groups||[],rules.rates,false,packaging?.variants);
@@ -893,11 +893,11 @@ function customizationEstimate(product,rules){
       let quantity=pricing.minimum;
       for(const group of groups.filter(item=>item.required)){
         const choice=group.choices.find(item=>!item.quoteOnly);
-        if(!choice)return undefined;
+        if(!choice)break;
         selections[group.id]=choice.id;
         quantity=Math.max(quantity,choice.minimum??0);
       }
-      designs.push({quantity,selections});
+      if(groups.every(group=>!group.required||Object.hasOwn(selections,group.id)))designs.push({quantity,selections});
     }
   }
   for(const design of designs){
@@ -957,7 +957,7 @@ function publicCatalogMarkup(path,data,product,language) {
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
     ${path==="/"?storefrontQuickLinks(t):""}
-    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"&&path!=="/"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {
@@ -1308,7 +1308,7 @@ const server = createServer(async (req,res) => {
             throw Error("Batch and pack sizes must be greater than zero.");
           data.rules=values;record="bag";
         }
-        else record = change(data,action,values,randomUUID(),new Date().toISOString());
+        else record = change(data,action,values,randomUUID(),new Date().toISOString(),user.email);
         audit(data,user,action,record);
         write(data);
         db.prepare("INSERT INTO actions VALUES(?,?,?,?)").run(key,user.email,signature,record);
