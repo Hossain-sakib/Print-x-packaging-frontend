@@ -810,3 +810,8 @@ html[lang=bn] :is(h1,h2,h3) { letter-spacing: normal; }
     min-height: clamp(175px, 16vw, 260px);
   }
 }
+
+.storefront .custom-showcase .button:focus-visible {
+  outline: 2px solid #8f1429;
+  outline-offset: 2px;
+}

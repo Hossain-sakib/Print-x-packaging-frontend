@@ -107,7 +107,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
       </div>`:catalogEstimateMarkup(product.customEstimate,t,currency,language)}
-      <div class="actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
+      <div class="actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-primary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);
@@ -115,7 +115,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
       <h3>${escapeMarkup(product.name)}</h3><p>${escapeMarkup(product.description)}</p></div>
       <div class="actions">
         <a class="button btn btn-primary" href="${escapeMarkup(studioHref(product.id))}">${t(priced?"Customize & estimate":"Customize")}</a>
-        <a class="button btn btn-outline-secondary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>
+        <a class="button btn btn-primary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>
       </div>`;
   }
   function showcase(items){
@@ -130,7 +130,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
           <button type="button" class="secondary" data-custom-next aria-label="${t("Next products")}">${icon("arrow")}</button>
           <button type="button" class="secondary" data-custom-pause></button>
         </div>
-        <a class="button btn btn-outline-secondary" href="/catalog">${t("See more")}</a>
+        <a class="button btn btn-outline-secondary secondary" href="/catalog">${t("See more")}</a>
         </div>
       </div>
       ${items.map(product=>`<template data-custom-details-for="${escapeMarkup(product.id)}">${detail(product)}</template>`).join("")}
