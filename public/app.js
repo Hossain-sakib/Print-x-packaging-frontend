@@ -1,6 +1,6 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
 import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=14";
-import { initializeSelectMenus } from "./select-menu.js?v=2";
+import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";

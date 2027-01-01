@@ -135,7 +135,7 @@ function enhance(select){
   select.addEventListener("invalid",()=>{
     trigger.setAttribute("aria-invalid","true");
   });
-  const control={sync,place,list,trigger,isOpen,close};
+  const control={sync,place,list,trigger,isOpen,open,close};
   sync();
   return control;
 }
@@ -163,11 +163,21 @@ export function initializeSelectMenus(root){
   const observer=new MutationObserver(requestRefresh);
   observer.observe(root,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["disabled","selected","label"]});
   for(const event of ["click","input","change","reset"])root.addEventListener(event,requestRefresh);
+  function labelControl(target){
+    if(!(target instanceof Element)||target.closest("button,a,input,textarea,select,[role=button]"))return;
+    return controls.get(target.closest("label")?.control);
+  }
+  root.addEventListener("click",event=>{
+    const control=labelControl(event.target);
+    if(!control||event.defaultPrevented)return;
+    event.preventDefault();
+    control.open();
+  });
   const reposition=()=>{
     if(activeMenu?.isOpen())activeMenu.place();
   };
   root.addEventListener("pointerdown",event=>{
-    if(activeMenu&&!activeMenu.list.contains(event.target)&&!activeMenu.trigger.contains(event.target))activeMenu.close();
+    if(activeMenu&&labelControl(event.target)!==activeMenu&&!activeMenu.list.contains(event.target)&&!activeMenu.trigger.contains(event.target))activeMenu.close();
   },true);
   window.addEventListener("scroll",reposition,true);
   window.addEventListener("resize",reposition);
