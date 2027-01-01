@@ -129,7 +129,18 @@
 
 .custom-order-dialog form{display:grid;gap:11px}
 .custom-order-dialog label{display:grid;gap:4px}
-.custom-order-dialog .actions{margin-top:8px;gap:8px}
+.custom-order-dialog .actions{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:1fr;margin-top:8px;gap:8px;
+}
+.custom-order-dialog .actions button{
+  display:flex;align-items:center;justify-content:center;
+  gap:6px;min-height:44px;padding:8px;
+}
+.custom-order-dialog .actions .px-icon{width:18px;height:18px;flex:none}
+@media(max-width:480px){
+  .custom-order-dialog .actions{grid-template-columns:minmax(0,1fr)}
+}
 .custom-order-dialog .status{margin:0}
 .custom-order-dialog .status:empty{display:none}
 

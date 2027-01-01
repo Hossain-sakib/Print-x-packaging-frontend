@@ -979,7 +979,11 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   update(true);
 }
 function showOrder(product,design,expectedSubtotal,channels,details){
-  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions"><button>Submit order</button><button type="button" class="secondary" data-cart-add aria-label="Add to cart" title="Add to cart">${icon("cartPlus")}</button><button type="button" class="secondary" data-contact>Contact us</button></div><p class="status" role="status"></p></form>`,"custom-order-dialog");
+  const dialogue=popup("Place your custom order",`<p>${design.quantity} units · ${bdt(expectedSubtotal/100)}</p><p>Staff will confirm specifications and delivery before production.</p><form><label>Name<input name="name" autocomplete="name" maxlength="120" required></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="24"></label><div class="actions">
+    <button type="submit"><span>${t("Submit order")}</span>${icon("orders")}</button>
+    <button type="button" class="secondary" data-cart-add><span>${t("Add to cart")}</span>${icon("cartPlus")}</button>
+    <button type="button" class="secondary" data-contact><span>${t("Contact us")}</span>${icon("phone")}</button>
+  </div><p class="status" role="status"></p></form>`,"custom-order-dialog");
   let key,payload;
   dialogue.querySelector("[data-cart-add]").onclick=()=>{
     try{
