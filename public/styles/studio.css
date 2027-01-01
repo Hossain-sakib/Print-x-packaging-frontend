@@ -372,7 +372,13 @@
 }
 @media(max-width:760px){
   .design-studio .studio-estimate-bar{grid-template-columns:minmax(0,1fr)}
-  .design-studio .studio-estimate-bar .actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .design-studio .studio-estimate-bar .actions{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  }
+  .design-studio .studio-estimate-bar .actions>button:only-child,
+  .design-studio .studio-estimate-bar .actions>button:not([hidden]):nth-last-child(2):has(+[hidden]){
+    grid-column:1 / -1;
+  }
   .design-studio .studio-estimate-bar .actions>button{justify-content:center;width:100%}
 }
 

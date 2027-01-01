@@ -41,7 +41,7 @@
 @media(max-width:760px){
  .staff-area .dashboard,.staff-area .forms{grid-template-columns:minmax(0,1fr)}
  .staff-area .header{min-height:62px}
- .staff-area .mobile-nav{padding:12px;background:#fffdf9;border:1px solid var(--line);border-radius:8px;margin-bottom:18px}
+
 }
 .storefront .banner-content:not(.banner-transition) .banner-copy,.storefront .banner-content:not(.banner-transition)>img{animation:none}
 @media(min-width:761px){.storefront .banner-copy{padding-top:clamp(42px,5vw,90px);padding-bottom:clamp(86px,7vw,120px)}}
