@@ -1,7 +1,7 @@
-import { icon } from "./icons.js?v=39";
+import { icon } from "./icons.js?v=40";
 import { workflows, columns } from "./definitions.js?v=30";
 
-export function openAdmin({main,esc,bdt,total,header,api,message,popup}){
+export function openAdmin({main,esc,bdt,total,header,api,message,popup,confirmAction,notify}){
 const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
 const sectionIcons={overview:"overview",orders:"orders",inventory:"inventory",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront"};
 const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"]};
@@ -60,7 +60,7 @@ function table(title,items,cols,{report=false,invoices=false,orders=false,edit=n
         button.replaceWith(editor);
         const [save,cancel]=editor.querySelectorAll("button");
         const status=editor.querySelector(".status");
-        cancel.onclick=()=>{editor.replaceWith(button);button.focus();};
+        cancel.onclick=()=>{editor.replaceWith(button);button.focus();notify("cancelled","No stock changes were made.");};
         editor.elements.quantity.focus();
         let key,payload;
         editor.onsubmit=async event=>{
@@ -153,7 +153,7 @@ async function admin(){
     let retry={payload:"",key:""};
     form.onsubmit=async event=>{
       event.preventDefault();
-      if(confirm&&!window.confirm(title+"?"))return;
+      if(confirm&&!confirmAction(title+"?"))return;
       const values=Object.fromEntries(fields.map(([key,,type])=>{
         const input=form.elements[key];
         return [key,type==="checkbox"?input.checked:type==="money"?(action==="discount"&&key==="value"&&form.elements.kind.value==="percent"?Number(input.value):Math.round(Number(input.value)*100)):type==="number"?Number(input.value):input.value];
@@ -534,7 +534,7 @@ async function admin(){
         finally{buttons.forEach(button=>button.disabled=false);}
       }
       brandForm.onsubmit=event=>{event.preventDefault();saveBrandImage(false);};
-      branding.querySelector("[data-reset-image]").onclick=()=>{if(confirm("Restore the default image?"))saveBrandImage(true);};
+      branding.querySelector("[data-reset-image]").onclick=()=>{if(confirmAction("Restore the default image?"))saveBrandImage(true);};
       section.append(branding);
       const portfolio=document.createElement("section");portfolio.className="panel";
       portfolio.innerHTML=`<h2>Product photos</h2><form><div class="fields">${field(["id","Edit photo collection","@portfolio"],data)}${field(["product","Product type","@products"],data)}<label>Collection title<input name="name" maxlength="120" required></label><label>Caption<textarea name="description" maxlength="1500"></textarea></label><label>Product photos<input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${field(["published","Published","checkbox"],data)}</div><p class="hint">Upload up to four photos. When editing, new uploads replace the gallery. Leave the field empty to retain the photos.</p><button>Save photos</button><p class="status" role="status"></p></form>`;
@@ -632,7 +632,7 @@ async function admin(){
               remove.type="button";remove.className="secondary";remove.textContent="Remove";
               remove.disabled=key!=="extras"&&value.length===1;
               remove.onclick=()=>{
-                if(!confirm("Remove this option from the pricing rules?"))return;
+                if(!confirmAction("Remove this option from the pricing rules?"))return;
                 value.splice(index,1);
                 const open=[...groups.children].filter(group=>group.open).map(group=>group.dataset.key);
                 renderPricing();

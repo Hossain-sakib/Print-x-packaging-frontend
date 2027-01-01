@@ -1,5 +1,6 @@
 // Small, shared outline icons. All artwork is selected from this fixed set.
 const shapes={
+  check:'<path d="m4 12 5 5L20 6"/>',
   hanger:'<path d="M10 7a2 2 0 1 1 4 0c0 1-2 2-2 3l9 5v3H3v-3l9-5"/>',
   food:'<path d="M3 6h18l-2 14H5L3 6zm0 0 2-3h14l2 3M8 11h8"/>',
   perfume:'<rect x="5" y="9" width="14" height="12" rx="2"/><path d="M9 9V5h6v4m-3-4V3h5m-8 12h6"/>',

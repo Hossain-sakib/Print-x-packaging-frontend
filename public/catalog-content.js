@@ -1,5 +1,5 @@
-import { icon } from "./icons.js?v=39";
-import { localeRecord, translate } from "./language.js?v=47";
+import { icon } from "./icons.js?v=40";
+import { localeRecord, translate } from "./language.js?v=48";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];

@@ -1,4 +1,12 @@
 const bangla = {
+  "Success":"সফল হয়েছে",
+  "Action rejected":"কাজটি করা যায়নি",
+  "Dismiss notification":"বার্তা বন্ধ করুন",
+  "Added to your cart.":"কার্টে যোগ হয়েছে।",
+  "Removed from your cart.":"কার্ট থেকে সরানো হয়েছে।",
+  "Your order was submitted.":"আপনার অর্ডার জমা হয়েছে।",
+  "No order was submitted.":"কোনো অর্ডার জমা হয়নি।",
+  "No changes were made.":"কোনো পরিবর্তন করা হয়নি।",
   "Inside printing needs a separate quote.":"ভেতরে প্রিন্টের জন্য আলাদা দাম জানতে যোগাযোগ করুন।",
   "Compare prices and finishes":"দাম ও ফিনিশ দেখুন",
   "Preview your branding and get an estimate":"লোগো বসিয়ে দেখুন ও আনুমানিক দাম জানুন",

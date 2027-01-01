@@ -5,8 +5,8 @@ import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from ".
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
 import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=53";
-import { icon } from "./icons.js?v=39";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=47";
+import { icon } from "./icons.js?v=40";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=48";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -155,6 +155,65 @@ function installSearchSuggestions(){
     });
     form.addEventListener("focusout",event=>{if(!form.contains(event.relatedTarget))hide();});
   }
+}
+const flashKey="printx-action-notice";
+const noticeKinds={
+  success:{title:"Success",icon:"check"},
+  rejected:{title:"Action rejected",icon:"alert"},
+  cancelled:{title:"Cancelled",icon:"close"}
+};
+let currentNotice;
+function notify(kind,text){
+  const appearance=noticeKinds[kind];
+  if(!appearance)return;
+  currentNotice?.remove();
+  const card=document.createElement("aside");
+  currentNotice=card;
+  card.className="action-notice";
+  card.dataset.kind=kind;
+  card.innerHTML=`<span class="action-notice-icon">${icon(appearance.icon)}</span>
+    <div role="${kind==="rejected"?"alert":"status"}"><strong>${esc(t(appearance.title))}</strong><p>${esc(t(text))}</p></div>
+    <button type="button" class="action-notice-close" aria-label="${esc(t("Dismiss notification"))}">${icon("close")}</button>`;
+  (Array.from(document.querySelectorAll("dialog[open]")).at(-1)||document.body).append(card);
+  let timer;
+  const close=()=>{clearTimeout(timer);card.remove();if(currentNotice===card)currentNotice=undefined;};
+  const schedule=()=>{clearTimeout(timer);if(kind!=="rejected")timer=setTimeout(close,7000);};
+  card.querySelector("button").onclick=close;
+  card.addEventListener("pointerenter",()=>clearTimeout(timer));
+  card.addEventListener("pointerleave",()=>{if(!card.matches(":focus-within"))schedule();});
+  card.addEventListener("focusin",()=>clearTimeout(timer));
+  card.addEventListener("focusout",()=>{if(!card.matches(":hover"))schedule();});
+  schedule();
+}
+function noticeOnPage(path,kind,text){
+  try{sessionStorage.setItem(flashKey,JSON.stringify({path,kind,text}));}catch{}
+}
+function restoreNotice(){
+  try{
+    const notice=JSON.parse(sessionStorage.getItem(flashKey)||"null");
+    if(notice?.path!==location.pathname)return;
+    sessionStorage.removeItem(flashKey);
+    notify(notice.kind,notice.text);
+  }catch{}
+}
+async function staffAction(url,data,key){
+  if(data===undefined)return api(url);
+  try{
+    const result=await api(url,data,key);
+    const status=data.values?.status;
+    if(status==="Rejected"||status==="Declined")notify("rejected","The record was marked as rejected.");
+    else if(status==="Cancelled")notify("cancelled","The record was cancelled.");
+    else if(!["/api/login","/api/logout"].includes(url))notify("success","Changes saved.");
+    return result;
+  }catch(error){
+    notify("rejected",error.message);
+    throw error;
+  }
+}
+function confirmAction(prompt){
+  if(window.confirm(prompt))return true;
+  notify("cancelled","No changes were made.");
+  return false;
 }
 function message(el,text,error=false){el.textContent=t(text);el.classList.toggle("error",error);}
 let popupTitleId=0;
@@ -596,8 +655,9 @@ function bindFixedPurchase(product,channels){
     if(!quotedDesign)return;
     try{
       addDesign(product,quotedDesign);
+      noticeOnPage("/cart","success","Added to your cart.");
       location.href=preserveLanguage("/cart");
-    }catch(error){message(status,error.message,true);}
+    }catch(error){message(status,error.message,true);notify("rejected",error.message);}
   };
   update();
 }
@@ -793,7 +853,8 @@ async function productPage(){
       if(!customer){location.href=preserveLanguage("/login");return;}
       await api("/api/customer/wishlist",{product:product.id});
       message(main.querySelector("[data-wishlist-status]"),"Added to your wishlist.");
-    }catch(error){message(main.querySelector("[data-wishlist-status]"),error.message,true);}
+      notify("success","Added to your wishlist.");
+    }catch(error){message(main.querySelector("[data-wishlist-status]"),error.message,true);notify("rejected",error.message);}
   };
   const thumbnails=[...main.querySelectorAll("[data-photo]")];
   for(const thumbnail of thumbnails)thumbnail.onclick=()=>{
@@ -1147,27 +1208,34 @@ function showOrder(product,design,expectedSubtotal,channels,details){
     <button type="button" class="secondary" data-cart-add><span>${t("Add to cart")}</span>${icon("cartPlus")}</button>
     <button type="button" class="secondary" data-contact><span>${t("Contact us")}</span>${icon("phone")}</button>
   </div><p class="status" role="status"></p></form>`,"custom-order-dialog");
-  let key,payload;
+  let key,payload,completed=false,contacting=false,submitting=false;
+  dialogue.addEventListener("close",()=>{
+    if(!completed&&!contacting&&!submitting)notify("cancelled","No order was submitted.");
+  });
   dialogue.querySelector("[data-cart-add]").onclick=()=>{
     try{
       addDesign(product,design);
+      completed=true;
+      noticeOnPage("/cart","success","Added to your cart.");
       location.href=preserveLanguage("/cart");
-    }catch(error){message(dialogue.querySelector(".status"),error.message,true);}
+    }catch(error){message(dialogue.querySelector(".status"),error.message,true);notify("rejected",error.message);}
   };
   const form=dialogue.querySelector("form");
-  form.querySelector("[data-contact]").onclick=()=>{dialogue.close();contact({name:product.name,details},channels);};
+  form.querySelector("[data-contact]").onclick=()=>{contacting=true;dialogue.close();contact({name:product.name,details},channels);};
   form.onsubmit=async event=>{
     event.preventDefault();
     const next={...Object.fromEntries(new FormData(form)),product:product.id,design,expectedSubtotal};
     if(JSON.stringify(next)!==payload){payload=JSON.stringify(next);key=crypto.randomUUID();}
     const button=form.querySelector('button[type="submit"]'),status=form.querySelector(".status");
     if(button.disabled)return;
-    button.disabled=true;message(status,"Submitting…");
+    button.disabled=submitting=true;message(status,"Submitting…");
     try{
       const {id}=await api("/api/design-orders",next,key);
+      completed=true;
       rememberOrder(id,product.name);
+      notify("success","Your order was submitted.");
       form.replaceWith(Object.assign(document.createElement("p"),{textContent:language==="bn"?`অর্ডার পেয়েছি। আপনার রেফারেন্স ${id}।`:`Order received. Your reference is ${id}.`}));
-    }catch(error){message(status,error.message,true);button.disabled=false;}
+    }catch(error){message(status,error.message,true);notify("rejected",error.message);button.disabled=submitting=false;}
   };
 }
 async function studio(){
@@ -1702,8 +1770,8 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=58");
-    await openAdmin({main,esc,bdt,total,header,api,message,popup});
+    const {openAdmin}=await import("./admin.js?v=59");
+    await openAdmin({main,esc,bdt,total,header,api:staffAction,message,popup,confirmAction,notify});
   }
   else if(location.pathname==="/studio")await studio();
   else if(["/account","/login","/register","/verify-email"].includes(location.pathname))await accountPage();
@@ -1714,9 +1782,9 @@ try{
   else if(location.pathname.startsWith("/account/"))await customerPortal({main,header,api,esc,bdt,message,loadCatalog,studioLink,preserveLanguage,productLink});
   else if(checkoutPaths.has(location.pathname)){
     const [{checkoutPage}]=await Promise.all([
-      import("./checkout.js?v=4"),loadCatalog().catch(()=>null)
+      import("./checkout.js?v=5"),loadCatalog().catch(()=>null)
     ]);
-    await checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder});
+    await checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder,notify,noticeOnPage});
   }
   else if(main.hasAttribute("data-information-page")){
     const contactButton=main.querySelector("[data-page-contact]");
@@ -1771,4 +1839,5 @@ try{
   }
   installSearchSuggestions();
   initializeSelectMenus(document.body);
+  restoreNotice();
 }

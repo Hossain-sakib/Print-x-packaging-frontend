@@ -2,7 +2,7 @@ import { cartKey, readCart, readStored } from "./cart.js?v=1";
 
 const receiptKey="printx-last-receipt";
 
-export async function checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder}){
+export async function checkoutPage({main,header,api,esc,bdt,message,preserveLanguage,rememberOrder,notify,noticeOnPage}){
   const path=location.pathname;
   const money=value=>bdt(value/100);
   function page(title,content){
@@ -58,7 +58,7 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
     page("Your cart",`${lines}${error?`<p class="status error" role="alert">${esc(error)}</p>`:`<p>Subtotal <strong>${money(subtotal)}</strong></p>`}
       <div class="actions">${button("/studio","Add another design")}${quote?button("/checkout","Checkout"):""}</div>`);
     for(const remove of main.querySelectorAll("[data-remove-cart]")){
-      remove.onclick=()=>{items.splice(Number(remove.dataset.removeCart),1);localStorage.setItem(cartKey,JSON.stringify(items));location.reload();};
+      remove.onclick=()=>{items.splice(Number(remove.dataset.removeCart),1);localStorage.setItem(cartKey,JSON.stringify(items));noticeOnPage("/cart","success","Removed from your cart.");location.reload();};
     }
     return;
   }
@@ -102,8 +102,10 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
       const result=await api("/api/checkout/quote",{items,shipping,code});
       if(code!==form.elements.code.value.trim()||shipping!==form.elements.shipping.value)return;
       applied=code;discount=result.discount;updateTotal();
-      message(status,code?"Promotion applied.":"Promotion removed.");
-    }catch(error){message(status,error.message,true);}
+      const outcome=code?"Promotion applied.":"Promotion removed.";
+      message(status,outcome);
+      notify("success",outcome);
+    }catch(error){message(status,error.message,true);notify("rejected",error.message);}
     finally{apply.disabled=false;}
   };
   let key,previous;
@@ -122,10 +124,11 @@ export async function checkoutPage({main,header,api,esc,bdt,message,preserveLang
         sessionStorage.setItem(receiptKey,JSON.stringify(receipt));
         localStorage.removeItem(cartKey);
         rememberOrder(receipt.id,quote.lines.map(line=>line.name).join(", "));
+        noticeOnPage("/order-confirmation","success","Your order was submitted.");
         location.href=preserveLanguage("/order-confirmation");
       }catch{
         message(status,`Order placed. Save your reference ${receipt.id}.`);
       }
-    }catch(failure){message(status,failure.message,true);submit.disabled=false;}
+    }catch(failure){message(status,failure.message,true);notify("rejected",failure.message);submit.disabled=false;}
   };
 }
