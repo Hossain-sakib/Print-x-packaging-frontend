@@ -754,11 +754,6 @@ function studioDrawer(controls){
     sheet.showModal();
     trigger.setAttribute("aria-expanded","true");
   };
-  main.querySelector("[data-start-customization]").onclick=()=>{
-    if(phone.matches){trigger.click();return;}
-    controls.querySelector("[data-step]:not([disabled])").focus({preventScroll:true});
-    controls.scrollIntoView({block:"start"});
-  };
   const header=main.querySelector(".header");
   const estimate=main.querySelector(".studio-estimate-bar");
   if(header&&estimate&&"ResizeObserver" in window){
@@ -1005,7 +1000,7 @@ async function studio(){
     const minimum=product.customEstimate?.quantity??poly?.minimum??product.packaging?.[0]?.minimum??(product.pricing?.enabled?product.pricing.minimum:600);
     main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>${esc(product.description)}</p></div>${picker}</header>
       <section class="studio-purchase studio-estimate-bar"><div class="quote" data-config-quote role="status">${studioEstimateMarkup()}</div>
-        <div class="actions"><button type="button" data-start-customization>${t("Customize")}</button>
+        <div class="actions">
           <button class="secondary" data-config-submit form="product-config" type="submit" disabled>${online?t("Place order"):t("Request a quote")}</button>
           <button class="secondary" type="button" id="product-contact">${t("Contact us")}</button></div></section>
       <div class="studio studio-product-workbench">
@@ -1071,7 +1066,7 @@ async function studio(){
   const select=(name,label,items)=>`<label>${label}<select class="form-select" name="${name}">${items.map((item,i)=>`<option value="${i}">${esc(item)}</option>`).join("")}</select></label>`;
   main.innerHTML=header()+`<section class="shell"><header class="studio-title"><div><h1>${esc(product.name)} ${t("Studio")}</h1><p>Set your dimensions, choose a finish, and preview your artwork.</p></div>${picker}</header>
   <section class="studio-purchase studio-estimate-bar"><div class="quote" id="quote" role="status">${studioEstimateMarkup()}</div>
-    <div class="actions"><button type="button" data-start-customization>${t("Customize")}</button>
+    <div class="actions">
     <button class="secondary" id="place-order" disabled>${t("Place order")}</button>
     <button class="secondary" id="studio-contact" disabled>${t("Contact us")}</button></div></section>
   <div class="studio studio-bag-workbench">
