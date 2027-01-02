@@ -776,6 +776,27 @@ transaction(()=>{
   write(data);
 });
 
+transaction(()=>{
+  const data=read();
+  if(data.sareeFormulaEstimateV1)return;
+  const product=data.products.find(item=>item.id==="sharee-combo-box");
+  const paperRates={swedish:2.4,duplex:1.8,kraft:1};
+  for(const variant of product?.packaging?.variants||[]){
+    if(!["corrugated-two-part","swedish-two-part"].includes(variant.id)||
+      variant.rates||variant.production||!variant.cutSheet||variant.cutSheet.provisional||
+      !variant.papers.every(paper=>Object.hasOwn(paperRates,paper)))continue;
+    variant.production={
+      minimum:variant.minimum??600,extraSheets:0,preliminary:true,charges:[],
+      materials:variant.papers.map(paper=>({
+        paper,rate:paperRates[paper],basis:"area-per-100-sheets",
+        maxColors:paper==="kraft"?1:32,lamination:paper==="kraft"?[]:["glossy","matte"]
+      }))
+    };
+  }
+  data.sareeFormulaEstimateV1=true;
+  write(data);
+});
+
 function productEstimate(product, design, config) {
   if(design.purchase==="fixed"){
     if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");
@@ -789,7 +810,7 @@ function productEstimate(product, design, config) {
 }
 const attempts = new Map();
 const orderAttempts = new Map();
-function publicEstimate({total,perBag,perUnit}){return {total,...(perBag===undefined?{perUnit}:{perBag})};}
+function publicEstimate({total,perBag,perUnit,preliminary}){return {total,...(perBag===undefined?{perUnit}:{perBag}),...(preliminary?{preliminary:true}:{})};}
 function allowOrderAttempt(ip,now=Date.now()) {
   if(orderAttempts.size>=10000){
     for(const [address,record] of orderAttempts)if(record.until<=now)orderAttempts.delete(address);
@@ -900,17 +921,22 @@ function customizationEstimate(product,rules){
       if(groups.every(group=>!group.required||Object.hasOwn(selections,group.id)))designs.push({quantity,selections});
     }
   }
+  let preliminary;
   for(const design of designs){
     try{
       const estimate=productEstimate(product,design,rules);
-      if(estimate.total>0)return {total:estimate.total,unit:estimate.perUnit??estimate.perBag,
-        quantity:design.quantity,dimensions:design.dimensions,variant:design.variant,selections:design.selections,
+      if(estimate.total<=0)continue;
+      const summary={total:estimate.total,unit:estimate.perUnit??estimate.perBag,
+        quantity:design.quantity,dimensions:design.dimensions,variant:design.variant,selections:design.selections,preliminary:estimate.preliminary||undefined,
         construction:packaging?.variants.find(item=>item.id===design.variant)?.name};
+      if(!estimate.preliminary)return summary;
+      preliminary??=summary;
     }catch(error){
       if(error.constructor!==Error)throw error;
       // A sample can exceed a configured production limit; try the next eligible construction.
     }
   }
+  return preliminary;
 }
 function catalogPayload(data) {
   return {products:storefrontProducts(data).map(({pricing,customization,packaging,polyPricing,...product})=>({
@@ -1159,6 +1185,7 @@ const server = createServer(async (req,res) => {
           !input.design.extras.every(Number.isSafeInteger))) throw Error("Check the additional options.");
         const design=withPrintInks(input.design||{});
         const estimate=productEstimate(product,design,data.rules);
+        if(estimate.preliminary)throw Error("Confirm the remaining production costs before ordering.");
         const subtotal=Math.round(estimate.total*100);
         if(subtotal!==input.expectedSubtotal)throw Error("Pricing changed. Refresh your estimate before placing the order.");
         const date=new Date().toISOString();

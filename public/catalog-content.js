@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=40";
-import { localeRecord, translate } from "./language.js?v=48";
+import { localeRecord, translate } from "./language.js?v=49";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -95,7 +95,7 @@ export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=f
   const quantity=estimate.quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD");
   return `<div class="catalog-estimate">
     <strong>${t("Estimated price per piece")} · ${currency(estimate.unit)}</strong>
-    <small>${t("Estimated total")} · ${currency(estimate.total)} / ${quantity} ${t("pcs")}</small>
+    <small>${t(estimate.preliminary?"Preliminary subtotal":"Estimated total")} · ${currency(estimate.total)} / ${quantity} ${t("pcs")}</small>
     ${showDetails?`<small>${[t("Standard configuration"),estimate.construction,estimate.dimensions?.join(" × ")&&estimate.dimensions.join(" × ")+" "+t("in")].filter(Boolean).map(escapeMarkup).join(" · ")}</small>`:""}
   </div>`;
 }

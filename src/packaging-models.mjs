@@ -83,7 +83,7 @@ function validateProduction(input,papers,cutSheet){
       throw Error("Check the named charge, rate, billing basis and quantity range.");
     return {name:row.name.trim(),rate:row.rate,basis:row.basis,paper:row.paper??null,after:row.after??0,through:row.through??1000000};
   });
-  return {minimum:input.minimum,extraSheets:input.extraSheets,materials,charges};
+  return {minimum:input.minimum,extraSheets:input.extraSheets,materials,charges,preliminary:input.preliminary===true};
 }
 
 export function validatePackaging(input) {
@@ -173,7 +173,7 @@ function productionEstimate(variant,design,config,drawerDeduction,insideCost){
   cost+=quantity*(insideCost-drawerDeduction);
   const total=Math.round(cost*(1+rates.markup/100)*100);
   if(!Number.isSafeInteger(total)||total<=0||total>1e9)throw Error("This design needs a custom quote.");
-  return {total:total/100,perUnit:Math.round(total/quantity)/100,selected:[
+  return {total:total/100,perUnit:Math.round(total/quantity)/100,preliminary:production.preliminary===true,selected:[
     {group:"Variant",option:variant.name},{group:"Dimensions",option:dimensions.join(" × ")+" in"},
     {group:"Paper",option:material.paper},{group:"Print colors",option:String(colors)},
     {group:"Lamination",option:lamination},...(design.insidePrint?[{group:"Finish",option:"Inside print"}]:[]),...requested.map(name=>({group:"Finish",option:name==="uv"?"Spot UV":"Foil print"}))

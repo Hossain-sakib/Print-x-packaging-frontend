@@ -11,6 +11,7 @@ export function checkoutRoutes({db,read,write,body,send,hash,transaction,estimat
       if(!Number.isSafeInteger(quantity)||quantity<=0||(extras!==undefined&&
           (!Array.isArray(extras)||extras.length>60||!extras.every(Number.isSafeInteger))))throw Error("Check the design quantity and options.");
       const result=estimate(product,item.design,data.rules);
+      if(result.preliminary)throw Error("Confirm the remaining production costs before ordering.");
       const subtotal=Math.round(result.total*100);
       if(!Number.isSafeInteger(subtotal)||subtotal<=0)throw Error("An item in your cart needs a quote.");
       const design=item.design;

@@ -1,4 +1,6 @@
 const bangla = {
+  "Preliminary subtotal":"প্রাথমিক উপমোট",
+  "Die, cutting, liner, assembly, pasting and labour are pending confirmation.":"ডাই, কাটিং, লাইনার, বক্স তৈরি, পেস্টিং ও শ্রমের খরচ নিশ্চিত করা বাকি।",
   "Success":"সফল হয়েছে",
   "Action rejected":"কাজটি করা যায়নি",
   "Dismiss notification":"বার্তা বন্ধ করুন",

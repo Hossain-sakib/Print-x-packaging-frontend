@@ -134,6 +134,13 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   assert.deepEqual(chocolate.packaging.map(variant=>[variant.name,variant.style]).sort(),[
     ["2 part","two-part"],["Corrugated","hinged"],["Drawer","drawer"],["Magnetic","magnetic"]
   ]);
+  const saree=products.find(item=>item.id==="sharee-combo-box");
+  assert.equal(saree.customEstimate.preliminary,true);
+  const sareeDesign={variant:"swedish-two-part",quantity:600,dimensions:[15,11,3],colors:0,paper:"swedish",lamination:"none"};
+  const sareeQuote=await post("/api/product-estimate",{product:saree.id,...sareeDesign});
+  assert.equal(sareeQuote.status,200);
+  assert.deepEqual(await sareeQuote.json(),{total:25159.68,perUnit:41.93,preliminary:true});
+  assert.equal((await post("/api/checkout/quote",{items:[{product:saree.id,design:sareeDesign}]})).status,422);
   const bagEstimate=products.find(item=>item.id==="shopping-bag").customEstimate;
   const quoteBag=await post("/api/estimate",{
     quantity:bagEstimate.quantity,h:10,w:8,f:3,colors:0,paper:0,handle:0,lamination:"none"
