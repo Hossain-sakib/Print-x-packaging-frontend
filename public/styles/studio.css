@@ -368,7 +368,16 @@
 .design-studio .studio-estimate-bar .actions{align-items:center;justify-content:flex-end}
 @media(min-width:761px) and (min-height:580px){
   .design-studio .studio-estimate-bar{position:sticky;top:var(--estimate-header-height,75px);z-index:4}
-  .design-studio #studio-controls{scroll-margin-top:calc(var(--estimate-header-height,75px) + var(--estimate-panel-height,110px) + 12px)}
+  .design-studio :is(.studio-bag-workbench,.studio-product-workbench){
+    --studio-preview-offset:calc(var(--estimate-header-height,75px) + var(--estimate-panel-height,110px) + 12px);
+  }
+  .design-studio #studio-controls{scroll-margin-top:var(--studio-preview-offset)}
+  .design-studio :is(.studio-bag-workbench,.studio-product-workbench)>.studio-canvas:has(.model-stage,.preview){
+    position:sticky;
+    top:var(--studio-preview-offset);
+    max-height:calc(100dvh - var(--studio-preview-offset) - 12px);
+    overflow:auto;
+  }
 }
 @media(max-width:760px){
   .design-studio .studio-estimate-bar{grid-template-columns:minmax(0,1fr)}
