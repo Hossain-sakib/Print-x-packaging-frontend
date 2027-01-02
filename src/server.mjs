@@ -4,7 +4,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { boxSurfaceArea, packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
+import { bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -1035,7 +1035,7 @@ function publicCatalogMarkup(path,data,product,language) {
   return header+`
     ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
     ${path==="/"?storefrontQuickLinks(t):""}
-    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div>${mode==="preview"&&path!=="/"?catalogPurchaseLinks(t):""}</div>${sections}</section>`;
+    <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div></div>${sections}</section>`;
 }
 const handleCheckout=checkoutRoutes({db,read,write,body,send,hash,transaction,estimate:productEstimate,allowed:allowOrderAttempt,audit,customerSession});
 const server = createServer(async (req,res) => {

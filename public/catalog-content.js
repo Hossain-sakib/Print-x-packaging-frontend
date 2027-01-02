@@ -83,13 +83,6 @@ export function storefrontQuickLinks(t){
     `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span>${icon("arrow")}</a>`).join("")}</nav>`;
 }
 
-export function catalogPurchaseLinks(t){
-  return `<nav class="catalog-purchase-links" aria-label="${t("Ways to order")}">
-    <a href="#direct-products-title">${t("Ready to order")}</a>
-    <a href="#custom-products-title">${t("Customizable packaging")}</a>
-  </nav>`;
-}
-
 export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=false){
   if(!estimate)return `<p class="catalog-estimate"><strong>${t("Quote required")}</strong></p>`;
   const quantity=estimate.quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD");
@@ -117,7 +110,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
       </div>`:""}
-      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")} ${t("Contact us")}</a></div></div></article>`;
+      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")}<span>${t(direct?"See purchase options":"Customize")}</span></a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")}<span>${t("Contact us")}</span></a></div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);

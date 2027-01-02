@@ -4,7 +4,7 @@ import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=58";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=59";
 import { icon } from "./icons.js?v=40";
 import { cookiePreference, localeRecord, translate } from "./language.js?v=53";
 import { footerMarkup } from "./footer.js?v=39";
@@ -540,7 +540,7 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   ${home?storefrontQuickLinks(t):""}
   <section class="catalog-section" id="products">
-    ${home?"":`<div class="catalog-heading catalog-toolbar"><div><h1>${esc(pageTitle)}</h1>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>`}
+    ${home?"":`<div class="catalog-heading catalog-toolbar"><div><h1>${esc(pageTitle)}</h1>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div></div>`}
     ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,home,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>

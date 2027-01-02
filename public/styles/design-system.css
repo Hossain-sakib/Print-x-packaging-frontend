@@ -594,7 +594,16 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
 .storefront .product-copy .catalog-card-actions{
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;
 }
-.storefront .catalog-card-actions .button{min-width:0;justify-content:center;text-align:center;white-space:normal}
+.storefront .product-copy .catalog-card-actions .button{
+  display:flex;align-items:center;justify-content:center;min-width:0;
+  height:auto;min-height:44px;padding:6px 8px;line-height:1.2;text-align:center;
+  white-space:normal;overflow:visible;overflow-wrap:anywhere;
+}
+.storefront .catalog-card-actions .btn-primary{background:#b71938;color:#fff;border-color:#b71938}
+.storefront .catalog-card-actions .btn-primary:is(:hover,:focus-visible,:active){background:#8f1429;color:#fff;border-color:#8f1429}
+.storefront .catalog-card-actions .btn-outline-secondary{background:#fff;color:#342622;border-color:#cdbdb5}
+.storefront .catalog-card-actions .btn-outline-secondary:is(:hover,:focus-visible,:active){background:#f8eeeb;color:#68162a;border-color:#a86572}
+.storefront .catalog-purchase-group .product-tile:hover{transform:none}
 .storefront .catalog-card-actions .button svg{flex:none}
 @container (max-width:240px){
   .storefront .product-copy .catalog-card-actions{grid-template-columns:minmax(0,1fr)}
@@ -608,22 +617,10 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
 
 .storefront .catalog-toolbar{flex-wrap:wrap;align-items:center;gap:8px 18px}
 .storefront .catalog-toolbar p{margin:0}
-.storefront .catalog-purchase-links{
-  display:flex;gap:6px;flex-wrap:wrap;padding:4px;border:1px solid #e6dad4;border-radius:10px;background:#fff;
-}
-.storefront .catalog-purchase-links a{
-  display:flex;align-items:center;min-height:40px;padding:5px 10px;border-radius:6px;font-weight:700;
-}
-.storefront .catalog-purchase-links a:is(:hover,:focus-visible){background:var(--ui-soft-red);color:#8b142a}
 .storefront :is(#direct-products-title,#custom-products-title){scroll-margin-top:88px}
 .storefront .buying-guide ol>li,.storefront .buying-faq-questions>details,.staff-area .forms>details{min-width:0}
 .staff-area .forms{align-items:stretch}
 .staff-area .forms>details[open]{grid-column:1/-1}
-@media(max-width:420px){
-  .storefront .catalog-purchase-links{width:100%}
-  .storefront .catalog-purchase-links a{flex:1;justify-content:center;font-size:.84rem}
-}
-
 .storefront .fixed-purchase{
   --purchase-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
   --purchase-control-height:44px;
