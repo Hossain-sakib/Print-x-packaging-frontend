@@ -1,5 +1,5 @@
 import { validatePolyPricing } from "./poly-pricing.mjs";
-import { validatePackaging } from "./packaging-models.mjs";
+import { boxSurfaceArea, validatePackaging } from "./packaging-models.mjs";
 import { validateProductRules } from "./product-rules.mjs";
 const need = (ok, message) => { if (!ok) throw Error(message); };
 const count = (n, min = 0) => Number.isSafeInteger(n) && n >= min && n <= 1e9;
@@ -40,6 +40,28 @@ export function orderDiscount(data,code,subtotal,delivery,now){
   if(entry.kind==="shipping")return delivery;
   if(entry.kind==="percent")return Math.round(subtotal*entry.value/100);
   return Math.min(subtotal,entry.value);
+}
+
+const apparelBoxes=new Set(["shirt-box","panjabi-box","sharee-combo-box"]);
+const constructionKey=variant=>["corrugated","corrugated-two-part"].includes(variant.id)?"corrugated":variant.id;
+const sharedFields=["rates","production","approximate","quoteOnly","minimum","insidePrintRate","cutSheet","papers"];
+function shareApparelRule(target,source){
+  const fields=Object.fromEntries(sharedFields.map(key=>[key,structuredClone(source[key])]));
+  if(fields.approximate&&fields.rates){
+    fields.rates.base=Math.round(fields.rates.base*boxSurfaceArea(target.dimensions)/boxSurfaceArea(source.dimensions)*100)/100;
+  }
+  Object.assign(target,fields);
+}
+export function initializeApparelPricing(data){
+  const saree=data.products.find(product=>product.id==="sharee-combo-box");
+  for(const product of data.products){
+    if(!apparelBoxes.has(product.id)||product===saree)continue;
+    for(const variant of product.packaging?.variants||[]){
+      if((variant.rates&&!variant.approximate)||(variant.production&&!variant.production.preliminary))continue;
+      const shared=saree?.packaging?.variants.find(item=>constructionKey(item)===constructionKey(variant));
+      if(shared)shareApparelRule(variant,shared);
+    }
+  }
 }
 
 export function change(data, action, x, id, date, actor) {
@@ -133,7 +155,22 @@ export function change(data, action, x, id, date, actor) {
     case "packaging": {
       const product=pick(data,"products",x.id);
       need(product.id!=="shopping-bag"&&!product.polyPricing,"Use the dedicated pricing editor for this product.");
+      const previous=product.packaging;
       product.packaging=validatePackaging(x);
+      if(apparelBoxes.has(product.id)){
+        const changed=product.packaging.variants.filter(variant=>{
+          const before=previous?.variants.find(item=>item.id===variant.id);
+          return sharedFields.some(key=>JSON.stringify(variant[key]??null)!==JSON.stringify(before?.[key]??null));
+        });
+        for(const peer of data.products){
+          if(peer===product||!apparelBoxes.has(peer.id)||!peer.packaging)continue;
+          for(const variant of peer.packaging.variants){
+            const shared=changed.find(item=>constructionKey(item)===constructionKey(variant));
+            if(shared)shareApparelRule(variant,shared);
+          }
+          peer.packaging=validatePackaging(peer.packaging);
+        }
+      }
       return product.id;
     }
     case "productRules": {

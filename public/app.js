@@ -1,12 +1,12 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=15";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=16";
 import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=55";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=58";
 import { icon } from "./icons.js?v=40";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=50";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=53";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -382,7 +382,7 @@ function mountSlider(slides){
     pause.title=label;
     if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
-  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a><a class="button btn btn-outline-secondary secondary" href="/studio">Start a design</a></div>`;
+  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${icon("sliders")} Start a design</a></div>`;
   const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map(slide=>
     `<div class="banner-copy">${bannerCopy(slide)}</div>`).join("")}</div>`:"";
   function show(next,transition=true){
@@ -427,7 +427,7 @@ function packagingHighlights(data){
 function buyingGuide(){
   return `<section class="buying-guide" id="how-to-order"><div class="guide-heading"><h2>From idea to order</h2><p>Start with a product, then choose how much you want to specify online.</p></div><ol>
     <li><strong>Choose your packaging</strong><p>Compare bags, boxes, cartons and printed finishing touches. Open a product to see its photos and options.</p></li>
-    <li><strong>Make it yours</strong><p>Set your size, quantity and finishes. In the Shopping Bag Studio, you can preview your artwork and see a live estimate.</p></li>
+    <li><strong>Make it yours</strong><p>Set your size, quantity and finishes. In the Design Studio, you can preview your artwork and see an estimate for your configuration.</p></li>
     <li><strong>Confirm the details</strong><p>Submit your order or send us your brief. We’ll confirm artwork, production and delivery with you.</p></li>
   </ol></section>
   <section class="buying-faq" id="before-you-order"><div><h2>Before you order</h2><p>A few details to help you plan your packaging.</p></div><div class="buying-faq-questions">
@@ -540,12 +540,12 @@ async function catalog(){
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
   ${home?storefrontQuickLinks(t):""}
   <section class="catalog-section" id="products">
-    <div class="catalog-heading catalog-toolbar"><div><${home?"h2":"h1"}>${esc(pageTitle)}</${home?"h2":"h1"}>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"&&!home?catalogPurchaseLinks(t):""}</div>
+    ${home?"":`<div class="catalog-heading catalog-toolbar"><div><h1>${esc(pageTitle)}</h1>${mode==="preview"?`<p>${esc(data.site.catalogIntro)}</p>`:""}</div>${mode==="preview"?catalogPurchaseLinks(t):""}</div>`}
     ${catalogPurchaseSections(data.products,{photoFor:product=>productImages(data,product)[0],translate:t,language,currency:bdt,productHref:productLink,studioHref:studioLink,mode,home,showcaseEnabled:data.site.showCustomizationShowcase,bagOptions:data.options})}
     <p id="catalog-empty" role="status" hidden>No products match your search.</p>
   </section>
   ${home?packagingHighlights(data)+buyingGuide():""}
-  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><button class="button btn btn-primary" data-general>Talk to us</button></section>
+  <section class="catalog-help"><div><h2>Have a packaging brief?</h2><p>Tell us what you’re packing, how many you need, and when you need them.</p></div><div class="actions"><button class="button btn btn-primary" data-general>${icon("phone")} Talk to us</button><a class="button btn btn-outline-secondary" href="/studio">Open Design Studio</a></div></section>
   `;
   if(home)mountSlider(slides);
   const search=main.querySelector("#header-search [name=q]");
@@ -702,6 +702,51 @@ function brandingUploadMarkup({flat=false}={}){
   </div>`;
 }
 
+const brandingFields=[
+  ["Business name",72],["Business phone",32],["Website",96],["Facebook page",64],
+  ["Instagram",48],["TikTok",48],["Shop address",100],["Slogan",80],["Email",96]
+];
+function artworkBrandingMarkup(flat=false){
+  return brandingUploadMarkup({flat})+(flat?"":`<details class="studio-branding-details">
+    <summary>${icon("storefront")} ${t("Printed business details (optional)")}</summary>
+    <div class="fields">${brandingFields.map(([label,max])=>
+      `<label>${t(label)}<input data-brand-line maxlength="${max}"></label>`).join("")}</div>
+    <button type="button" class="secondary" data-apply-brand>${icon("image")} ${t("Preview logo and text")}</button>
+  </details>`);
+}
+
+async function composeBranding(logo,lines){
+  const canvas=document.createElement("canvas");
+  canvas.width=960;canvas.height=960;
+  const context=canvas.getContext("2d");
+  const lineHeight=64;
+  const logoHeight=logo?320:0;
+  const gap=logo&&lines.length?34:0;
+  let y=(canvas.height-logoHeight-gap-lines.length*lineHeight)/2;
+  if(logo){
+    const url=URL.createObjectURL(logo);
+    try{
+      const image=new Image();
+      image.src=url;
+      await image.decode();
+      const ratio=Math.min(740/image.naturalWidth,logoHeight/image.naturalHeight);
+      const width=image.naturalWidth*ratio,height=image.naturalHeight*ratio;
+      context.drawImage(image,(canvas.width-width)/2,y+(logoHeight-height)/2,width,height);
+    }finally{URL.revokeObjectURL(url);}
+    y+=logoHeight+gap;
+  }
+  context.textAlign="center";
+  context.fillStyle="#202020";
+  lines.forEach((line,index)=>{
+    context.font=index===0?"700 55px sans-serif":"42px sans-serif";
+    context.fillText(line,canvas.width/2,y+52,820);
+    y+=lineHeight;
+  });
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+  if(!blob)throw Error("The preview could not be prepared.");
+  return new File([blob],"branding-preview.png",{type:"image/png"});
+}
+
 async function studioLogoStorage(mode,file){
   const database=await new Promise((resolve,reject)=>{
     const open=indexedDB.open("printx-branding",1);
@@ -721,7 +766,7 @@ async function studioLogoStorage(mode,file){
 }
 
 function mountBrandingUpload(host,form){
-  const upload=host.querySelector("[data-branding-upload]");
+  const upload=(form||host).querySelector("[data-branding-upload]");
   if(!upload)return;
   const picker=upload.querySelector("input[type=file]");
   const status=upload.querySelector("[data-branding-status]");
@@ -732,11 +777,13 @@ function mountBrandingUpload(host,form){
     const artworkStatus=front.querySelector("[data-art-status]");
     const removeFront=front.querySelector("[data-remove-art]");
     remove.onclick=()=>removeFront.click();
-    let pending,interacted=false;
+    let pending,logoFile,interacted=false,generated;
+    const build=form.querySelector("[data-apply-brand]");
     new MutationObserver(()=>{
       status.textContent=artworkStatus.textContent;
       remove.hidden=removeFront.hidden;
       if(pending&&status.textContent===pending.name){
+        logoFile=pending;
         studioLogoStorage("write",pending).catch(()=>{});
         pending=undefined;
       }
@@ -751,10 +798,27 @@ function mountBrandingUpload(host,form){
       file.files=transfer.files;
       file.dispatchEvent(new Event("change",{bubbles:true}));
     }
-    file.addEventListener("change",()=>{interacted=true;});
+    file.addEventListener("change",()=>{
+      interacted=true;
+      if(file.files[0]!==generated)delete form.dataset.brandingText;
+    });
+    build.onclick=async()=>{
+      const lines=[...form.querySelectorAll("[data-brand-line]")].map(field=>field.value.trim()).filter(Boolean);
+      const existing=file.files[0];
+      const original=logoFile||(existing?.name!==generated?.name?existing:undefined);
+      if(!original&&!lines.length){message(status,"Add a logo or enter business details first.",true);return;}
+      build.disabled=true;
+      try{
+        generated=await composeBranding(original,lines);
+        apply(generated,true);
+        form.dataset.brandingText=lines.join(" · ");
+      }catch(error){message(status,error.message,true);}
+      finally{build.disabled=false;}
+    };
     removeFront.addEventListener("click",()=>{
       interacted=true;
-      pending=undefined;
+      pending=logoFile=generated=undefined;
+      delete form.dataset.brandingText;
       studioLogoStorage("write").catch(()=>{});
     });
     picker.onchange=()=>{
@@ -764,7 +828,7 @@ function mountBrandingUpload(host,form){
       picker.value="";
     };
     studioLogoStorage("read").then(logo=>{
-      if(logo&&!interacted&&upload.isConnected)apply(logo);
+      if(logo&&!interacted&&upload.isConnected){logoFile=logo;apply(logo);}
     }).catch(()=>{});
     return;
   }
@@ -1090,7 +1154,7 @@ async function mountProductConfig(form,product,channels,model,polyScene){
   let revision=0,timer,estimate;
   const getDesign=()=>{
     const fields=new FormData(form);
-    const notes=[...(model?.details()||polyScene?.notes()||[]),fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
+    const notes=[...(model?.details()||polyScene?.notes()||[]),form.dataset.brandingText,fields.get("brief")].filter(Boolean).join("\n").slice(0,1000);
     return {quantity:Number(fields.get("quantity")),brief:notes,
       ...(poly?{width:previewInches(form.elements.width),length:previewInches(form.elements.namedItem("length")),
         thickness:Number(fields.get("thickness")),colors:totalInkCount(fields.get("color"),Number(fields.get("colors"))),
@@ -1284,7 +1348,7 @@ async function studio(){
           <button class="secondary" data-config-submit form="product-config" type="submit" disabled>${online?t("Place order"):t("Request a quote")}</button>
           <button class="secondary" type="button" id="product-contact">${t("Contact us")}</button></div></section>
       <div class="studio studio-product-workbench">
-      <article class="panel studio-canvas" id="product-preview">${brandingUploadMarkup({flat:!model&&!poly})}${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}</article>
+      <article class="panel studio-canvas" id="product-preview">${references?.before||""}${model?.viewer||(poly?polyPreview():catalogVisual(photo,product.name,"studio-product-photo"))}${references?.after||""}</article>
       <div class="studio-workbench-side"><section class="panel studio-config" id="studio-controls"><h2>${t("Configure your packaging")}</h2>
         <p class="draft-state" role="status"></p><form id="product-config">
         <div class="studio-steps" role="group" aria-label="${t("Configure your packaging")}">
@@ -1319,6 +1383,7 @@ async function studio(){
         <div class="fields">${groups.map(group=>`<label>${esc(group.name)}<select class="form-select" name="option:${esc(group.id)}" ${group.required?"required":""}><option value="">${group.required?"Choose an option":"None"}</option>${group.choices.map(choice=>`<option value="${esc(choice.id)}">${esc(choice.name)}</option>`).join("")}</select></label>`).join("")}</div>
         </section>
         <section class="studio-group" hidden><h3>${t(model||poly?"Artwork and preview":"Details")}</h3>
+          ${artworkBrandingMarkup(!model&&!poly)}
           ${model||poly?previewArtworkMarkup(t,poly?previewFaces.slice(0,2):model?.artworkFaces||previewFaces,model?.inkField||`<label>${t("Artwork ink colors")}<input name="colors" type="number" min="0" max="32" step="1" value="0" required></label>`):""}
           <label>${t("Additional requirements")}<textarea name="brief" maxlength="750" rows="4"></textarea></label>
         </section>
@@ -1336,7 +1401,7 @@ async function studio(){
     await mountProductConfig(form,product,channels,controller,polyScene);
     mountBrandingUpload(preview,form);
     document.querySelector("#product-contact").onclick=()=>{
-      const details=[...(controller?.details()||polyScene?.notes()||[]),form.elements.brief.value].filter(Boolean).join("\n");
+      const details=[...(controller?.details()||polyScene?.notes()||[]),form.dataset.brandingText,form.elements.brief.value].filter(Boolean).join("\n");
       contact({name:product.name,details},channels);
     };
     return;
@@ -1351,7 +1416,7 @@ async function studio(){
     <button class="secondary" id="place-order" disabled>${t("Place order")}</button>
     <button class="secondary" id="studio-contact" disabled>${t("Contact us")}</button></div></section>
   <div class="studio studio-bag-workbench">
-  <div class="panel studio-canvas">${brandingUploadMarkup()}${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
+  <div class="panel studio-canvas">${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
   <details class="viewer-settings"><summary>${t("View controls")}</summary><div class="viewer-settings-body">
     <div class="studio-scenes" role="group" aria-label="${t("Preview background")}">
@@ -1379,7 +1444,7 @@ async function studio(){
   <section class="studio-group"><h3>Paper and finish</h3><div class="fields">${select("paper","Paper",options.papers.map(x=>x.name))}${select("handle","Rope handle",options.handles)}
   <label>Lamination<select class="form-select" name="lamination" aria-describedby="lamination-help"><option value="none">None</option><option value="glossy">Glossy</option><option value="matte">Matte</option></select></label><p id="lamination-help" class="hint studio-field-help" hidden>Choose Swedish or Art Paper to add lamination.</p></div><div class="studio-picks studio-finishes">
   ${[["foil","Foil print"],["uv","Spot UV"],["autolock","Autolock"],...options.extras.flatMap((row,i)=>row.active?[[`extra:${i}`,row.name]]:[])].map(([name,label])=>`<label class="finish-option"><input type="checkbox" name="${esc(name)}">${esc(label)}</label>`).join("")}
-  </div></section><section class="studio-group"><h3>Artwork and preview</h3><div class="fields">  <label>Base color<input type="color" name="color" value="#ffffff"></label>
+  </div></section><section class="studio-group"><h3>Artwork and preview</h3>${artworkBrandingMarkup()}<div class="fields">  <label>Base color<input type="color" name="color" value="#ffffff"></label>
   <div class="paper-swatches" role="group" aria-label="Base color">${[["#ffffff","White"],["#d9aa80","Kraft"],["#f3eee4","Cream"],["#9d2334","Red"],["#29252a","Charcoal"]].map(([color,name])=>`<button type="button" data-color="${color}" aria-pressed="${color==="#ffffff"}"><span aria-hidden="true" style="--swatch:${color}"></span>${name}</button>`).join("")}</div>
   </div>
   <div class="fields"><label>Artwork ink colors<input type="number" name="colors" required min="0" max="32" step="1" value="0" aria-describedby="artwork-color-status"></label></div>
@@ -1511,9 +1576,10 @@ async function studio(){
           options.papers[price.paper].name,options.handles[price.handle],`Lamination: ${price.lamination}`,
           ...[[price.foil,"Foil"],[price.uv,"Spot UV"],[price.autolock,"Autolock"]].flatMap(([selected,name])=>selected?[name]:[]),
           ...price.extras.map(index=>options.extras[index].name),
+          form.dataset.brandingText,
           `Estimated total: ${bdt(result.total)}`
-        ].join("\n");
-        orderDesign=price;orderTotal=Math.round(result.total*100);
+        ].filter(Boolean).join("\n");
+        orderDesign={...price,brief:form.dataset.brandingText};orderTotal=Math.round(result.total*100);
         showMobileQuote(bdt(result.total),result.perBag);
         enquiry.disabled=false;orderButton.disabled=pendingArtwork.size>0;
         quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perBag,
@@ -1775,7 +1841,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=61");
+    const {openAdmin}=await import("./admin.js?v=62");
     await openAdmin({main,esc,bdt,total,header,api:staffAction,message,popup,confirmAction,notify});
   }
   else if(location.pathname==="/studio")await studio();

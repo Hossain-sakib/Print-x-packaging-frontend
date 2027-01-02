@@ -254,6 +254,25 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
         add([x+side*(sideX-thickness*2),y+thickness*1.18,z],[thickness*1.45,thickness*.27,b*.94],fold);
       }
     }
+    if(!corrugated||window){
+      const lining=thickness*.19;
+      const linerHeight=Math.max(thickness,c-thickness*1.5);
+      const linerY=y+thickness+linerHeight/2;
+      for(const side of [-1,1]){
+        add([x+side*(sideX-thickness*.6),linerY,z],
+          [lining,linerHeight,b-thickness*2],inner);
+        if(!window||side<0)add([x,linerY,z+side*(sideZ-thickness*.6)],
+          [a-thickness*2,linerHeight,lining],inner);
+      }
+    }
+    // Score marks and overlapping corners show where the inner panels fold.
+    const creaseWidth=Math.min(thickness*.55,c*.035);
+    for(const side of [-1,1]){
+      add([x+side*(sideX-thickness*(corrugated?1.85:.8)),y+thickness+creaseWidth*.13,z],
+        [creaseWidth,creaseWidth*.26,b-thickness*4],fold);
+      if(!window)add([x,y+thickness+creaseWidth*.13,z+side*(sideZ-thickness*(corrugated?1.8:.8))],
+        [a-thickness*4,creaseWidth*.26,creaseWidth],fold);
+    }
     // Folded return edges expose the inner liner along the rim.
     const seam=Math.min(thickness*.25,c*.05);
     for(const side of [-1,1]){
@@ -268,7 +287,14 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
     add([x,y+c-thickness*1.09,z],[a-thickness*2,thickness*.18,b-thickness*2],inner,transform);
     add([x,y+c/2,z-(b-thickness)/2],[a,c,thickness],outer,transform);
     add([x,y+c/2,z+(b-thickness)/2],[a,c,thickness],outer,transform);
-    for(const side of [-1,1])add([x+side*(a-thickness)/2,y+c/2,z],[thickness,c,b],outer,transform);
+    for(const side of [-1,1]){
+      add([x+side*(a-thickness)/2,y+c/2,z],[thickness,c,b],outer,transform);
+      const edge=thickness*.19;
+      add([x+side*(a/2-thickness-edge/2),y+c*.48,z],
+        [edge,c-thickness,b-thickness*2],inner,transform);
+      add([x,y+c*.48,z+side*(b/2-thickness-edge/2)],
+        [a-thickness*2,c-thickness,edge],inner,transform);
+    }
   };
   const handle=(y,z)=>{
     const radius=Math.min(l*.23,h*.48), cord=Math.min(.009,l*.022,h*.05);
@@ -332,7 +358,11 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
     for(const side of [-1,1])add([side*(l-thickness)/2,shellY,0],[thickness,h,w]);
     add([0,h-thickness/2,0],[l,thickness,w],top);
     add([0,thickness/2,0],[l,thickness,w],inner);
-    if(closedBack)add([0,h/2,-(w-thickness)/2],[l-thickness*2,h-thickness*2,thickness],outer);
+    const sleeveLiner=thickness*.16;
+    for(const side of [-1,1])add([side*(l/2-thickness-sleeveLiner/2),shellY,0],
+      [sleeveLiner,h-thickness*2,w-thickness*.75],inner);
+    add([0,h-thickness-sleeveLiner/2,0],[l-thickness*2,sleeveLiner,w-thickness*.75],inner);
+    if(closedBack)add([0,h/2,-(w-thickness)/2],[l-thickness*2,h-thickness*2,thickness],inner);
     const pullZ=shift+w/2;
     const ribbon=Math.min(l*.12,h*.28);
     add([0,trayBottom+trayHeight*.46,pullZ+thickness*2],[ribbon,thickness*.44,thickness*4.5],"#ae9a81");

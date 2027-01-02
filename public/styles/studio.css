@@ -388,3 +388,11 @@
 }
 .design-studio .studio-compact-estimate:not(:has([data-compact-unit]:not([hidden]))){grid-template-columns:minmax(0,1fr)}
 .design-studio .studio-compact-estimate>div{min-width:0;overflow-wrap:anywhere}
+
+.studio-config .studio-group, .studio-sheet .studio-group { padding: 9px; }
+.studio-config .fields, .studio-sheet .fields { gap: 7px; margin-block: 6px; }
+.studio-config h2 { margin-bottom: 6px; }
+.studio-branding-details { margin-bottom: 8px; padding: 8px; }
+.studio-branding-details summary { display: flex; align-items: center; gap: 6px; }
+.studio-branding-details[open] summary { margin-bottom: 6px; }
+.studio-config .branding-upload, .studio-sheet .branding-upload { padding: 8px; margin-bottom: 8px; }

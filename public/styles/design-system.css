@@ -590,6 +590,16 @@ body,.storefront,.design-studio,.staff-area{background:var(--ui-bg);color:var(--
 .storefront :is(.product-grid,.custom-showcase-grid) .product-copy .actions{margin-top:auto;padding-top:4px}
 .storefront .catalog-price-line{margin-top:auto;margin-bottom:0}
 .storefront .catalog-price-line+.actions{margin-top:0;padding-top:4px}
+.storefront .catalog-purchase-group .product-tile{container-type:inline-size}
+.storefront .product-copy .catalog-card-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;
+}
+.storefront .catalog-card-actions .button{min-width:0;justify-content:center;text-align:center;white-space:normal}
+.storefront .catalog-card-actions .button svg{flex:none}
+@container (max-width:240px){
+  .storefront .product-copy .catalog-card-actions{grid-template-columns:minmax(0,1fr)}
+}
+.storefront .custom-showcase .product-image-link{max-height:200px}
 .storefront .highlight-content .button{align-self:flex-start}
 .staff-area .metric-grid>.metric{display:flex;flex-direction:column;justify-content:space-between;gap:7px}
 @media(max-width:760px){

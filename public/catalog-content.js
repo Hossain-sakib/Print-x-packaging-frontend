@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=40";
-import { localeRecord, translate } from "./language.js?v=50";
+import { localeRecord, translate } from "./language.js?v=53";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -80,7 +80,7 @@ export function storefrontQuickLinks(t){
     ["truck","Track your order","Check your order and delivery status","/order-tracking"]
   ];
   return `<nav class="storefront-quick-links" aria-label="${t("Ways to order")}">${destinations.map(([glyph,title,description,href])=>
-    `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span></a>`).join("")}</nav>`;
+    `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span>${icon("arrow")}</a>`).join("")}</nav>`;
 }
 
 export function catalogPurchaseLinks(t){
@@ -99,7 +99,7 @@ export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=f
     ${showDetails?`<small>${[t("Standard configuration"),estimate.construction,estimate.dimensions?.join(" × ")&&estimate.dimensions.join(" × ")+" "+t("in")].filter(Boolean).map(escapeMarkup).join(" · ")}</small>`:""}
   </div>`;
 }
-export function catalogPurchaseSections(products,{photoFor,translate:t,language,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={},home=false}){
+export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={},home=false}){
   const listed=products.filter(product=>!product.catalogHidden);
   const ready=listed.filter(product=>product.fixedPurchase);
   const custom=groupPolyBags(listed.filter(product=>!product.fixedPurchase),t);
@@ -112,12 +112,12 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,language,
     const keywords=[...(variants||[]).map(item=>item.name),...constructionChoices(product.packaging||[]).map(item=>item.name)].join(" ");
     return `<article class="product-tile${photo?"":" product-tile-without-photo"}"${browsable?` data-custom-card="${escapeMarkup(product.id)}"`:""}${keywords?` data-product-search="${escapeMarkup(keywords)}"`:""}>
       <a class="product-image-link" href="${href}" aria-label="${t("View product")} · ${name}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
-      <div class="product-copy"><h3>${browsable?`<button type="button" data-custom-select aria-pressed="false">${name}</button>`:`<a href="${href}">${name}</a>`}</h3><p>${escapeMarkup(product.description)}</p>
+      <div class="product-copy"><h3>${browsable?`<button type="button" data-custom-select aria-pressed="false">${name}</button>`:`<a href="${href}">${name}</a>`}</h3>
       ${direct?`<div class="catalog-price-line">
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
-      </div>`:catalogEstimateMarkup(product.customEstimate,t,currency,language)}
-      <div class="actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a>${browsable?`<a class="button btn btn-primary" href="/contact" data-custom-contact="${escapeMarkup(product.id)}">${t("Contact us")}</a>`:""}</div></div></article>`;
+      </div>`:""}
+      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")} ${t(direct?"See purchase options":"Customize")}</a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")} ${t("Contact us")}</a></div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);

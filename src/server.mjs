@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { calc, rules } from "./pricing.mjs";
-import { allowed, change, permissions, published, siteDefaults } from "./operations.mjs";
+import { allowed, change, initializeApparelPricing, permissions, published, siteDefaults } from "./operations.mjs";
 
 const scrypt = promisify(derive);
 const compress = promisify(gzip);
@@ -838,6 +838,14 @@ transaction(()=>{
     }
   }
   data.approximateBoxRatesV1=true;
+  write(data);
+});
+
+transaction(()=>{
+  const data=read();
+  if(data.sharedApparelPricingV1)return;
+  initializeApparelPricing(data);
+  data.sharedApparelPricingV1=true;
   write(data);
 });
 
