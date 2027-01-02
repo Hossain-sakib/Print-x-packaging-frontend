@@ -4,9 +4,9 @@ import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=60";
+import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=61";
 import { icon } from "./icons.js?v=40";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=54";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=55";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -382,9 +382,9 @@ function mountSlider(slides){
     pause.title=label;
     if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
-  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p>${bannerActions(t)}`;
+  const bannerCopy=(slide,heading="h1")=>`<${heading} class="banner-title">${esc(slide.title)}</${heading}><p>${esc(slide.message)}</p>${bannerActions(t)}`;
   const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map(slide=>
-    `<div class="banner-copy">${bannerCopy(slide)}</div>`).join("")}</div>`:"";
+    `<div class="banner-copy">${bannerCopy(slide,"div")}</div>`).join("")}</div>`:"";
   function show(next,transition=true){
     list.classList.toggle("banner-transition",transition);
     index=(next+slides.length)%slides.length;
@@ -557,7 +557,7 @@ async function catalog(){
     let visible=0;
     for(const group of groups){
       const cards=[...group.querySelectorAll(".product-tile")];
-      const matches=cards.filter(card=>(card.textContent+" "+(card.dataset.productSearch||"")).toLocaleLowerCase(language).includes(keyword));
+      const matches=cards.filter(card=>(card.dataset.productSearch||"").toLocaleLowerCase(language).includes(keyword));
       if(customRoot&&group.contains(customRoot))updateShowcase(matches);
       else for(const card of cards)card.hidden=!matches.includes(card);
       const matching=matches.length;
@@ -896,7 +896,7 @@ async function productPage(){
       <div class="product-detail-gallery">${catalogVisual(images[0],product.name,"detail-main-image",'fetchpriority="high"')}
       ${images.length>1?`<div class="detail-thumbs">${images.map((src,index)=>`<button type="button" aria-pressed="${index===0}" data-photo="${index}" aria-label="View photo ${index+1}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>`:""}</div>
       <div class="product-detail-copy"><h1>${esc(product.name)}</h1><p>${esc(product.description)}</p>
-        ${product.fixedPurchase?fixedPurchaseMarkup(product.fixedPurchase):catalogEstimateMarkup(product.customEstimate,t,bdt,language,true)}
+        ${product.fixedPurchase?fixedPurchaseMarkup(product.fixedPurchase):""}
         <div class="actions">${product.fixedPurchase?"":`<a class="button btn btn-primary" href="${studioLink(product.id)}">Customize this product</a>`}<button class="secondary" type="button" data-detail-contact>Contact us</button><button class="secondary" type="button" data-wishlist aria-label="Add to wishlist" title="Add to wishlist">${icon("heart")}</button></div><p class="status" role="status" data-wishlist-status></p>
         ${product.fixedPurchase?"":`<p class="hint">${online?"Choose your specifications and quantity to see an estimate.":"Send your specifications and quantity for a custom quote."}</p>`}
       </div>
@@ -1841,7 +1841,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=63");
+    const {openAdmin}=await import("./admin.js?v=64");
     await openAdmin({main,esc,bdt,total,header,api:staffAction,message,popup,confirmAction,notify});
   }
   else if(location.pathname==="/studio")await studio();

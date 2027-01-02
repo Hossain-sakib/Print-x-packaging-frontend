@@ -121,7 +121,16 @@ async function admin(){
   const sectionButtons=scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("");
   main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${sectionButtons}</nav></aside>
   <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${sectionButtons}</nav></details><div id="section"></div></section></div>`;
-  document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{});await admin();};
+  const staffHeader=main.querySelector(".header");
+  const measureHeader=()=>main.style.setProperty("--dashboard-sticky-offset",staffHeader.offsetHeight+"px");
+  const headerObserver=new ResizeObserver(measureHeader);
+  measureHeader();
+  headerObserver.observe(staffHeader);
+  document.querySelector("#logout").onclick=async()=>{
+    await api("/api/logout",{});
+    headerObserver.disconnect();
+    await admin();
+  };
   const section=document.querySelector("#section");
   document.querySelectorAll("[data-section]").forEach(button=>button.onclick=()=>render(button.dataset.section));
   function append(title,group,settings={}){
@@ -214,7 +223,14 @@ async function admin(){
     const list={"orders":"orders","inventory":"inventory","wholesale":"wholesale","promotions":"promotions","payments":"payments","reports":"staff","catalog":"catalog"}[tab];
     const pricingTab=tab==="direct-products"||tab==="custom-pricing";
     const directTab=tab==="direct-products";
-    if(list||pricingTab){
+    if(pricingTab&&user.role==="admin"){
+      const panel=document.createElement("section");
+      panel.className="panel";
+      const [action,,fields]=workflows.catalog.find(([key])=>key==="productPricing");
+      workflow([action,directTab?"Selling price and order quantity":"Base estimate and minimum quantity",fields],panel);
+      section.append(panel);
+    }
+    if(list){
       const block=document.createElement("div");block.className="forms";
       const tools=document.createElement("section");tools.className="panel workflow-tools";
       tools.innerHTML='<div class="workflow-heading"><h2>Actions</h2><label>Find an action<input type="search" placeholder="Search available actions"></label></div><p class="workflow-no-match" hidden>No actions match.</p>';
@@ -229,8 +245,7 @@ async function admin(){
         }
         tools.querySelector(".workflow-no-match").hidden=matches>0;
       };
-      const actions=pricingTab?workflows.catalog.filter(([key])=>key==="productPricing"):workflows[list];
-      for(const entry of actions){
+      for(const entry of workflows[list]){
         if(tab==="catalog"&&entry[0]==="productPricing")continue;
         if(user.role!=="admin"&&(["staff","integrations","products","site","productPricing"].includes(entry[0])||
           (user.role==="finance"&&["order","fulfillment"].includes(entry[0]))||(user.role==="orders"&&entry[0]==="payment")))continue;
@@ -295,7 +310,7 @@ async function admin(){
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
       rulesPanel.innerHTML=`<h2>${directTab?"Purchase options and add-ons":"Product tiers and customization options"}</h2>
-        <p class="hint">${directTab?"Use the pricing action above to set the selling price and minimum, or enable fixed purchase on another product. Then configure its options here.":"Set quantity rates and option charges per product. For construction, poly, or shared production rules, use the editors below."}</p>
+        <p class="hint">${directTab?"Set the selling price and minimum above. Use this section to add choices such as lamination or foil.":"Set quantity rates and option charges per product. For construction, poly, or shared production rules, use the editors below."}</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing&&directProduct(product)===directTab).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
           <div${directTab?" hidden":""}><h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button></div>

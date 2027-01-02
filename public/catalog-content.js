@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=40";
-import { localeRecord, translate } from "./language.js?v=54";
+import { localeRecord, translate } from "./language.js?v=55";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -83,15 +83,6 @@ export function storefrontQuickLinks(t){
     `<a href="${href}">${icon(glyph)}<span><strong>${t(title)}</strong><small>${t(description)}</small></span>${icon("arrow")}</a>`).join("")}</nav>`;
 }
 
-export function catalogEstimateMarkup(estimate,t,currency,language,showDetails=false){
-  if(!estimate)return `<p class="catalog-estimate"><strong>${t("Quote required")}</strong></p>`;
-  const quantity=estimate.quantity.toLocaleString(language==="bn"?"bn-BD":"en-BD");
-  return `<div class="catalog-estimate">
-    <strong>${t("Estimated price per piece")} · ${currency(estimate.unit)}</strong>
-    <small>${t(estimate.approximate?"Approximate total":estimate.preliminary?"Preliminary subtotal":"Estimated total")} · ${currency(estimate.total)} / ${quantity} ${t("pcs")}</small>
-    ${showDetails?`<small>${[t("Standard configuration"),estimate.construction,estimate.dimensions?.join(" × ")&&estimate.dimensions.join(" × ")+" "+t("in")].filter(Boolean).map(escapeMarkup).join(" · ")}</small>`:""}
-  </div>`;
-}
 export function catalogPurchaseSections(products,{photoFor,translate:t,currency,productHref,studioHref,mode="preview",showcaseEnabled=true,bagOptions={},home=false}){
   const listed=products.filter(product=>!product.catalogHidden);
   const ready=listed.filter(product=>product.fixedPurchase);
@@ -102,7 +93,9 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
     const href=escapeMarkup(variants?studioHref(product.id):productHref(product.id));
     const name=escapeMarkup(product.name);
     const action=direct?href:escapeMarkup(studioHref(product.id));
-    const keywords=[...(variants||[]).map(item=>item.name),...constructionChoices(product.packaging||[]).map(item=>item.name)].join(" ");
+    const keywords=[product.name,product.description,product.category,
+      ...(variants||[]).map(item=>item.name),...constructionChoices(product.packaging||[]).map(item=>item.name)
+    ].filter(Boolean).join(" ");
     return `<article class="product-tile${photo?"":" product-tile-without-photo"}"${browsable?` data-custom-card="${escapeMarkup(product.id)}"`:""}${keywords?` data-product-search="${escapeMarkup(keywords)}"`:""}>
       <a class="product-image-link" href="${href}" aria-label="${t("View product")} · ${name}">${catalogVisual(photo,"","catalog-photo",'loading="lazy" decoding="async"',categoryIcon(product.category))}</a>
       <div class="product-copy"><h3>${browsable?`<button type="button" data-custom-select aria-pressed="false">${name}</button>`:`<a href="${href}">${name}</a>`}</h3>
@@ -110,7 +103,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
       </div>`:""}
-      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")}<span>${t(direct?"Order options":"Customize")}</span></a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")}<span>${t("Contact us")}</span></a></div></div></article>`;
+      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")}<span>${t(direct?"Order":"Customize")}</span></a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")}<span>${t("Contact us")}</span></a></div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);

@@ -62,7 +62,7 @@ export function sitemap(products, articles, policies, escape) {
   const policySlugs = new Set(policies.map(item => item.href.slice(1)));
   const paths = [
     ...Object.keys(descriptions),
-    ...products.map(item => "/products/" + encodeURIComponent(item.id))
+    ...products.filter(item=>!item.catalogHidden).map(item => "/products/" + encodeURIComponent(item.id))
   ];
   const urls = [
     ...paths.flatMap(path => [path, path + "?lang=bn"]),

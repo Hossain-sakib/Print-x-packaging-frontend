@@ -170,7 +170,7 @@ const bangla = {
   "Explore products":"পণ্য দেখুন","Start a design":"ডিজাইন শুরু করুন","Browse products":"পণ্য দেখুন",
   "Design your shopping bag.":"নিজের শপিং ব্যাগ ডিজাইন করুন।",
   "Choose the size, paper and finishes. Preview your artwork and get an estimate in BDT.":"সাইজ, কাগজ আর ফিনিশ বেছে নিন। আপনার ডিজাইন দেখে টাকায় আনুমানিক দাম জেনে নিন।",
-  "Shop now":"এখনই কিনুন","Order options":"অর্ডার অপশন",
+  "Shop now":"এখনই কিনুন","Order":"অর্ডার করুন",
   "Design your bags and boxes. Get an instant estimate.":"নিজের মতো ব্যাগ ও বক্স সাজান। সঙ্গে সঙ্গে আনুমানিক দাম দেখুন।",
   "Custom carry bags and apparel boxes.":"কাস্টম শপিং ব্যাগ ও পোশাকের বাক্স।",
   "Boxes for perfume, room mist and soap.":"পারফিউম, রুম মিস্ট ও সাবানের বাক্স।",

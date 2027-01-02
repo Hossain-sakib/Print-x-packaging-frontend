@@ -139,8 +139,12 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   assert.equal((await post("/api/logout",{},{cookie})).status,200);
   assert.equal((await request("/api/admin",{headers:{cookie}})).status,401);
   const bag=await (await request("/products/shopping-bag")).text();
-  assert.match(bag,/Estimated price per piece/);
-  assert.match(bag,/Estimated total/);
+  assert.doesNotMatch(bag,/Estimated price per piece|Estimated total/);
+  assert.match(bag,/href="\/studio\?product=shopping-bag"/);
+  const hiddenBox=await (await request("/products/corrugated-box")).text();
+  assert.match(hiddenBox,/name="robots" content="noindex, follow"/);
+  const sitemap=await (await request("/sitemap.xml")).text();
+  assert.doesNotMatch(sitemap,/\/products\/(?:corrugated-box|rigid-board-box)/);
   const {products}=await (await request("/api/catalog")).json();
   const chocolate=products.find(item=>item.id==="chocolate-box");
   assert.equal(chocolate.name,"Chocolate Box");

@@ -63,8 +63,11 @@
   padding-bottom: clamp(64px, 6vw, 84px);
 }
 
-.storefront .banner-slider .banner-copy h1 {
+.storefront .banner-slider .banner-copy .banner-title {
   color: inherit;
+  margin: 0 0 .25em;
+  font-weight: 800;
+  line-height: 1.03;
   font-size: clamp(2rem, 4vw, 4.2rem);
   letter-spacing: -.045em;
   max-width: 16ch;
@@ -81,7 +84,7 @@
   height:auto;padding:8px;line-height:1.2;white-space:normal;overflow:visible;
 }
 .storefront .banner-actions svg { flex:none; }
-.storefront .product-copy .catalog-card-actions .button { border-width:1px;border-style:solid; }
+.storefront .product-copy .catalog-card-actions .button { border-width:1px;border-style:solid;white-space:nowrap; }
 
 .storefront .banner-slider .banner-content figure.banner-media {
   background: var(--brand-blue-soft);

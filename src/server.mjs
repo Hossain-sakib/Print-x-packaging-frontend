@@ -4,7 +4,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { boxSurfaceArea, packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
-import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
+import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, catalogPurchaseSections, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -1018,11 +1018,11 @@ function publicCatalogMarkup(path,data,product,language) {
     return header+`<section class="product-page"><a class="back-link" href="/shop">${t("All products")}</a><div class="product-detail">
       <div class="product-detail-gallery">${gallery}</div><div class="product-detail-copy"><h1>${htmlText(product.name)}</h1>
       <p>${htmlText(product.description)}</p>${fixed?`<p><strong>${currency.format(product.pricing.unitPrice/100)} · ${t("Per unit")}</strong></p>`:
-        `${catalogEstimateMarkup(customizationEstimate(product,data.rules),t,value=>currency.format(value),language,true)}<a class="button btn btn-primary" href="${studioHref(product.id)}">${t("Customize")}</a>`}</div>
+        `<a class="button btn btn-primary" href="${studioHref(product.id)}">${t("Customize")}</a>`}</div>
       ${specs}${productInformation(product,language)}</div></section>`;
   }
   const products=storefrontProducts(data).map(localProduct).map(item=>({
-    ...item,customEstimate:customizationEstimate(item,data.rules),packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
+    ...item,packaging:publicPackaging(item.packaging),fixedPurchase:!item.polyPricing&&item.pricing?.fixed&&item.pricing.enabled&&item.pricing.unitPrice>0?{unitPrice:item.pricing.unitPrice,minimum:item.pricing.minimum,fixedQuantity:item.pricing.fixedQuantity===true}:undefined
   }));
   const currency=new Intl.NumberFormat(language==="bn"?"bn-BD":"en-BD",{style:"currency",currency:"BDT",currencyDisplay:"narrowSymbol"});
   const mode=path==="/search"?"search":path==="/catalog"?"custom":
@@ -1034,7 +1034,7 @@ function publicCatalogMarkup(path,data,product,language) {
     productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
   });
   return header+`
-    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p>${bannerActions(t)}</div>${bannerVisual(site.heroImage)}</div></section>`:""}
+    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1 class="banner-title">${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p>${bannerActions(t)}</div>${bannerVisual(site.heroImage)}</div></section>`:""}
     ${path==="/"?storefrontQuickLinks(t):""}
     <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div></div>${sections}</section>`;
 }
@@ -1113,7 +1113,7 @@ const server = createServer(async (req,res) => {
           const site=storefrontSettings(data);
           metadata={
             title:translate({"/":"Custom packaging in Bangladesh","/shop":"Packaging products","/catalog":"Custom packaging catalog","/ready-to-order":"Ready to order","/search":"Search results"}[path]||"Product unavailable",language),
-            product,image:product?productPhoto(data,product):site.heroImage,indexable:status===200&&path!=="/search"
+            product,image:product?productPhoto(data,product):site.heroImage,indexable:status===200&&path!=="/search"&&!product?.catalogHidden
           };
           const preload=path==="/"&&site.heroImage?`<link rel="preload" as="image" fetchpriority="high" href="${htmlText(site.heroImage)}">`:"";
           const payload=JSON.stringify(catalogPayload(data)).replaceAll("<","\\u003c");
