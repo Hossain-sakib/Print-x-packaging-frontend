@@ -10,15 +10,21 @@ const pick = (data, collection, id) => {
 };
 const active = (item, now) => item.enabled && (!item.start || Date.parse(item.start + "T00:00:00+06:00") <= now) &&
   (!item.end || Date.parse(item.end + "T23:59:59.999+06:00") >= now);
+export const siteThemeDefaults={actionColor:"#ac124b",bannerColor:"#112940",pageColor:"#f3f8fc"};
+function colorLuminance(color){
+  const channels=color.slice(1).match(/../g).map(value=>parseInt(value,16)/255);
+  const linear=channels.map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+  return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722;
+}
 export const siteDefaults={
   headline:"Custom packaging for your brand.",
-  intro:"Design paper bags, boxes and printed packaging around your product. Choose the size, materials and finishes, then get a price or request a quote.",
+  intro:"Design your bags and boxes. Get an instant estimate.",
   catalogTitle:"Packaging products",
   catalogIntro:"Choose a product to customize it or request a quote.",
   heroProduct:"",showBuiltInSlides:true,showCustomizationShowcase:true,customizationSlideSeconds:7
 };
 export const permissions = {
-  site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", polyPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
+  theme:"catalog",site:"catalog",article:"marketing",requestStatus:"orders", contact:"marketing", pricing:"catalog", products:"catalog", productPricing:"catalog", productRules:"catalog", packaging:"catalog", polyPricing:"catalog", order:"orders", fulfillment:"orders", payment:"finance",
   stock:"inventory", adjustment:"inventory", supplier:"inventory", purchase:"inventory", receipt:"inventory",
   buyer:"wholesale", review:"wholesale", priceList:"wholesale", quote:"wholesale", quoteStatus:"wholesale", convert:"wholesale",
   banner:"marketing", discount:"marketing", shipping:"finance", method:"finance", cod:"finance"
@@ -137,13 +143,21 @@ export function change(data, action, x, id, date, actor) {
       request.status=choice("status",["Received","Reviewing","Quoted","Closed"]);
       return request.id;
     }
+    case "theme": {
+      const values=Object.fromEntries(Object.keys(siteThemeDefaults).map(key=>[key,str(key)]));
+      need(Object.values(values).every(value=>/^#[a-f0-9]{6}$/i.test(value)),"Choose a valid color for each field.");
+      need(colorLuminance(values.actionColor)<=.183&&colorLuminance(values.bannerColor)<=.183,"Choose darker button and banner colors so white text stays readable.");
+      need(colorLuminance(values.pageColor)>=.65,"Choose a lighter page color so dark text stays readable.");
+      data.site={...data.site,theme:values};
+      return "theme";
+    }
     case "site": {
       const heroProduct=str("heroProduct",true);
       if(heroProduct)pick(data,"products",heroProduct);
       const customizationSlideSeconds=x.customizationSlideSeconds??data.site?.customizationSlideSeconds??7;
       need(Number.isInteger(customizationSlideSeconds)&&customizationSlideSeconds>=3&&customizationSlideSeconds<=60,"Choose a customization carousel interval between 3 and 60 seconds.");
       const showCustomizationShowcase=x.showCustomizationShowcase??data.site?.showCustomizationShowcase??true;
-      data.site={customizationSlideSeconds,showCustomizationShowcase:showCustomizationShowcase===true,headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
+      data.site={theme:data.site?.theme,customizationSlideSeconds,showCustomizationShowcase:showCustomizationShowcase===true,headline:str("headline"),intro:str("intro"),catalogTitle:str("catalogTitle"),catalogIntro:str("catalogIntro"),headlineBn:str("headlineBn",true),introBn:str("introBn",true),catalogTitleBn:str("catalogTitleBn",true),catalogIntroBn:str("catalogIntroBn",true),heroProduct,showBuiltInSlides:x.showBuiltInSlides===undefined?(data.site?.showBuiltInSlides??true):x.showBuiltInSlides===true};
       return "storefront";
     }
     case "polyPricing": {

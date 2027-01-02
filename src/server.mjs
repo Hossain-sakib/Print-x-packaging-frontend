@@ -4,7 +4,7 @@ import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } fro
 import { boxSurfaceArea, packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
-import { bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
+import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
 import { configuredEstimate, resolvePurchaseGroups } from "./product-rules.mjs";
 import { catalogSpecifications } from "./catalog-specifications.mjs";
 import { customerAccounts } from "./customer-accounts.mjs";
@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { calc, rules } from "./pricing.mjs";
-import { allowed, change, initializeApparelPricing, permissions, published, siteDefaults } from "./operations.mjs";
+import { allowed, change, initializeApparelPricing, permissions, published, siteDefaults, siteThemeDefaults } from "./operations.mjs";
 
 const scrypt = promisify(derive);
 const compress = promisify(gzip);
@@ -933,7 +933,8 @@ transaction(()=>{
   write(data);
 });
 function storefrontSettings(data) {
-  const site={...siteDefaults,...data.site};
+  const site={...siteDefaults,...data.site,theme:{...siteThemeDefaults,...data.site?.theme}};
+  if(site.intro==="Design paper bags, boxes and printed packaging around your product. Choose the size, materials and finishes, then get a price or request a quote.")site.intro=siteDefaults.intro;
   const assets=Object.fromEntries(db.prepare("SELECT kind,version FROM brand_assets").all()
     .filter(({kind,version})=>kind!=="hero"||version!==data.previousHeroVersion)
     .map(({kind,version})=>[kind,`/api/site-assets/${kind}?v=${version}`]));
@@ -1033,7 +1034,7 @@ function publicCatalogMarkup(path,data,product,language) {
     productHref:id=>`/products/${encodeURIComponent(id)}`,studioHref:id=>`/studio?product=${encodeURIComponent(id)}`
   });
   return header+`
-    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p><div class="actions"><a class="button btn btn-primary" href="#products">${t("Explore products")}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${t("Start a design")}</a></div></div>${bannerVisual(site.heroImage)}</div></section>`:""}
+    ${path==="/"?`<section class="banner-slider${site.heroImage?" has-banner-photos":""}" aria-label="Packaging highlights"><div class="banner-content${site.heroImage?" slide-with-photo":""}"><div class="banner-copy"><h1>${htmlText(site.headline)}</h1><p>${htmlText(site.intro)}</p>${bannerActions(t)}</div>${bannerVisual(site.heroImage)}</div></section>`:""}
     ${path==="/"?storefrontQuickLinks(t):""}
     <section class="catalog-section" id="products"><div class="catalog-heading catalog-toolbar"><div><${path==="/"?"h2":"h1"}>${htmlText(title?t(title):site.catalogTitle)}</${path==="/"?"h2":"h1"}>${mode==="preview"?`<p>${htmlText(site.catalogIntro)}</p>`:""}</div></div>${sections}</section>`;
 }
@@ -1054,7 +1055,7 @@ const server = createServer(async (req,res) => {
     }
     const secure = process.env.NODE_ENV === "production" || process.env.SECURE_COOKIES === "true";
     if (!path.startsWith("/api/")) {
-      const script=path.match(/^\/assets\/(app|admin|definitions|language|footer|icons|catalog-content|cart|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|studio-renderer)\.js$/);
+      const script=path.match(/^\/assets\/(app|admin|admin-box-pricing|definitions|language|footer|icons|catalog-content|cart|checkout|customer-portal|artwork-colors|select-menu|packaging-preview|preview-artwork|studio-renderer)\.js$/);
       if(path==="/categories"){
         const lang=url.searchParams.get("lang");
         const location=["en","bn"].includes(lang)?`/shop?lang=${lang}`:"/shop";
@@ -1092,8 +1093,13 @@ const server = createServer(async (req,res) => {
         if(path!=="/admin"&&cookiePreference(req.headers.cookie)==="functional"&&["en","bn"].includes(url.searchParams.get("lang"))){
           res.setHeader("Set-Cookie",`site_lang=${language}; Path=/; Max-Age=31536000; SameSite=Lax${secure?"; Secure":""}`);
         }
+        const pageData=read();
+        const theme=pageData.site?.theme;
+        if(theme&&Object.keys(siteThemeDefaults).every(key=>/^#[a-f0-9]{6}$/i.test(theme[key]||""))){
+          content=content.replace("</head>",`<style>:root{--brand-action:${theme.actionColor};--feature-bg:${theme.bannerColor};--ui-bg:${theme.pageColor}}</style></head>`);
+        }
         if(informationRoute){
-          const data=read(),site=storefrontSettings(data);
+          const data=pageData,site=storefrontSettings(data);
           const editorial=editorialPage(path,data,htmlText);
           if(!Object.hasOwn(publicPageTitles,path)&&!editorial)status=404;
           const title=editorial?.title||publicPageTitles[path]||"Page not found";
@@ -1101,7 +1107,7 @@ const server = createServer(async (req,res) => {
           content=content.replace(/<main id="main">[\s\S]*?<\/main>/,()=>`<main id="main" class="storefront" data-information-page>${storefrontHeader(site,language)}${editorial?.markup||publicPage(path,data,htmlText,language)}${footerMarkup(data.contact,language,site.logo,policyLinks(data))}</main>`);
         }
         if(catalogRoute){
-          const data=read();
+          const data=pageData;
           const product=productRoute&&storefrontProducts(data).find(item=>item.id===productRoute[1]);
           if(productRoute&&!product)status=404;
           const site=storefrontSettings(data);

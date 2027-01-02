@@ -1,10 +1,11 @@
+import { boxPricingPanel } from "./admin-box-pricing.js?v=1";
 import { icon } from "./icons.js?v=40";
 import { workflows, columns } from "./definitions.js?v=30";
 
 export function openAdmin({main,esc,bdt,total,header,api,message,popup,confirmAction,notify}){
-const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog & customization"]];
-const sectionIcons={overview:"overview",orders:"orders",inventory:"inventory",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront"};
-const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"]};
+const sections=[["overview","Overview"],["orders","Orders & customers"],["inventory","Inventory & suppliers"],["wholesale","Wholesale"],["promotions","Promotions"],["payments","Payments & shipping"],["reports","Reports & staff access"],["catalog","Catalog"],["direct-products","Direct products"],["custom-pricing","Customization pricing"]];
+const sectionIcons={overview:"overview",orders:"orders",inventory:"inventory",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront","direct-products":"cart","custom-pricing":"sliders"};
+const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"],"direct-products":["marketing","orders"],"custom-pricing":["marketing","orders"]};
 
 function field(field,data,preset={}){
   const [key,label,type]=field; const value=preset[key]??"";
@@ -134,7 +135,10 @@ async function admin(){
     const existing=form.querySelector("select[name=id]");
     if(action==="productPricing"&&existing){
       const dedicated=new Set(data.products.filter(item=>item.polyPricing||item.id==="shopping-bag").map(item=>item.id));
-      for(const option of [...existing.options])if(dedicated.has(option.value))option.remove();
+      for(const option of [...existing.options]){
+        const product=data.products.find(item=>item.id===option.value);
+        if(dedicated.has(option.value)||(active==="custom-pricing"&&product?.pricing?.fixed))option.remove();
+      }
     }
     existing?.addEventListener("change",()=>{
       const selected=(data[existing.dataset.collection]||[]).find(row=>row.id===existing.value);
@@ -190,7 +194,9 @@ async function admin(){
       section.append(tools);
       tools.querySelectorAll("[data-start]").forEach(button=>button.onclick=()=>{
         const action=button.dataset.start;
-        if(active!=="catalog")render("catalog");
+        const selected=data.products.find(product=>product.id===selectedProductId);
+        const destination=action==="rules"?(selected?.pricing?.fixed?"direct-products":"custom-pricing"):"catalog";
+        if(active!==destination)render(destination);
         const target=section.querySelector({product:'[data-workflow="products"]',rules:".product-rules",photos:".portfolio-admin",site:'[data-workflow="site"]'}[action]);
         if(!target)return;
         if(target instanceof HTMLDetailsElement){target.hidden=false;target.open=true;}
@@ -206,7 +212,9 @@ async function admin(){
       });
     }
     const list={"orders":"orders","inventory":"inventory","wholesale":"wholesale","promotions":"promotions","payments":"payments","reports":"staff","catalog":"catalog"}[tab];
-    if(list){
+    const pricingTab=tab==="direct-products"||tab==="custom-pricing";
+    const directTab=tab==="direct-products";
+    if(list||pricingTab){
       const block=document.createElement("div");block.className="forms";
       const tools=document.createElement("section");tools.className="panel workflow-tools";
       tools.innerHTML='<div class="workflow-heading"><h2>Actions</h2><label>Find an action<input type="search" placeholder="Search available actions"></label></div><p class="workflow-no-match" hidden>No actions match.</p>';
@@ -221,7 +229,9 @@ async function admin(){
         }
         tools.querySelector(".workflow-no-match").hidden=matches>0;
       };
-      for(const entry of workflows[list]){
+      const actions=pricingTab?workflows.catalog.filter(([key])=>key==="productPricing"):workflows[list];
+      for(const entry of actions){
+        if(tab==="catalog"&&entry[0]==="productPricing")continue;
         if(user.role!=="admin"&&(["staff","integrations","products","site","productPricing"].includes(entry[0])||
           (user.role==="finance"&&["order","fulfillment"].includes(entry[0]))||(user.role==="orders"&&entry[0]==="payment")))continue;
         workflow(entry,block);
@@ -279,13 +289,17 @@ async function admin(){
         pick.dispatchEvent(new Event("change"));
         editor.querySelector("input[name=name]").focus();
       }});
+    }
+    if(pricingTab&&data.rules){
+      const directProduct=product=>product.pricing?.fixed===true;
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
-      rulesPanel.innerHTML=`<h2>Product pricing tiers and options</h2><p><button type="button" class="secondary" data-bag-pricing>${icon("bags")} Edit Shopping Bag formula</button></p><p class="hint">Under Actions, enter a selling price and enable fixed purchase for ready-to-order products. Configure foil, UV and other add-ons below. Set a product-specific selling price, link a shared or construction rate, or mark the option as quote required. Quantity tiers, setup fees and markup apply only to production estimates.</p>
-        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
+      rulesPanel.innerHTML=`<h2>${directTab?"Purchase options and add-ons":"Product tiers and customization options"}</h2>
+        <p class="hint">${directTab?"Use the pricing action above to set the selling price and minimum, or enable fixed purchase on another product. Then configure its options here.":"Set quantity rates and option charges per product. For construction, poly, or shared production rules, use the editors below."}</p>
+        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing&&directProduct(product)===directTab).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
         <fieldset class="rule-sections" disabled>
-          <h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button>
-          <h3>Customization options</h3><div data-groups></div><button type="button" class="secondary" data-add-group>Add option group</button>
+          <div${directTab?" hidden":""}><h3>Quantity tiers</h3><div data-tiers></div><button type="button" class="secondary" data-add-tier>Add tier</button></div>
+          <h3>${directTab?"Purchase options":"Customization options"}</h3><div data-groups></div><button type="button" class="secondary" data-add-group>Add option group</button>
           <div class="actions rule-save"><button>Save product rules</button></div>
         </fieldset><p class="status" role="status"></p></form>`;
       const ruleForm=rulesPanel.querySelector("form"), productSelect=ruleForm.elements.product;
@@ -355,139 +369,17 @@ async function admin(){
         }catch(error){message(status,error.message,true);}
         finally{button.disabled=false;}
       };
-      rulesPanel.querySelector("[data-bag-pricing]").onclick=()=>section.querySelector(".bag-pricing")?.scrollIntoView({block:"start"});
       section.append(rulesPanel);
-      const modelsPanel=document.createElement("section");
-      modelsPanel.className="panel";
-      const finishFields=[["foil","Foil print"],["uv","Spot UV"],["liner","Inner liner"]];
-      modelsPanel.innerHTML=`<h2>3D models and production rules</h2>
-        <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(item=>item.id!=="shopping-bag"&&!item.polyPricing).map(item=>`<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("")}</select></label>
-        <fieldset disabled>
-          <label>Production notes<textarea name="notes" rows="5" maxlength="12000"></textarea></label>
-          <label>Drawer deduction per magnetic box (BDT)<input name="drawerDeduction" type="number" min="0" max="100000" step=".01" placeholder="Leave blank to disable drawer conversion"></label>
-          <p class="hint" data-construction-pricing-status></p>
-          <div class="fields" data-variant-quick-edit>
-            <label>Construction<select class="form-select" name="quickVariant"></select></label>
-            <label>Minimum order<input name="quickMinimum" type="number" min="1" max="1000000" step="1"></label>
-            <label><input type="checkbox" name="quickApproximate"> Approximate rate (confirm before ordering)</label>
-            <label>Base cost (BDT per box)<input name="quickBaseRate" type="number" min=".01" max="100000" step=".01" placeholder="Quote required"></label>
-            <label>Inside print cost (BDT per box)<input name="quickInsideRate" type="number" min="0" max="100000" step=".01" placeholder="Quote required"></label>
-          </div>
-          <p class="hint" data-shared-apparel hidden>Shirt, Panjabi and Saree boxes share pricing for matching constructions.</p>
-          <details><summary>Finish rates</summary><div class="fields">${finishFields.map(([key,label])=>
-            `<label>${label} cost (BDT per box)<input name="quick-${key}-price" type="number" min="0" max="100000" step=".01"></label>
-            <label>${label} minimum<input name="quick-${key}-minimum" type="number" min="1" max="1000000" step="1"></label>`).join("")}</div>
-            <p class="hint">Blank cost disables the finish. Production formulas use the shared foil and UV rates.</p>
-          </details>
-          <details><summary>Construction details and pricing rules</summary>          <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label></details>
-          <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots. Set insidePrintRate to the internal BDT cost per box for optional inside printing. Leave it blank or null to request a quote for inside printing. Set sleeveBack to open or closed for the drawer sleeve. Set minimum to the minimum order quantity for the construction. Finish-specific minimums apply when that finish is selected.</p>
-            <p>For each sheet axis enter coefficients in H, L, W, allowance order. Set perBox to the sheets per box and provisional to true for unconfirmed formulas. Use null for cutSheet when unknown.</p>
-            <p>Rates are internal BDT per unit at the listed dimensions. Approximate rates scale by box surface area until you confirm the unit cost. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
-            <p>For confirmed sheet-based estimates, add a production object with minimum, extraSheets, materials and charges. Each material has paper, rate, basis, maxColors and a lamination array. Each charge has name, rate and basis, with optional paper, after and through fields for quantity bands. Bases: order, unit, sheet, sheet-area, area-per-100-sheets, area-per-250-sheets, per-100-sheets, per-1000-sheets, per-1000-units. Add separate charges for production steps. Keep preliminary set to true until all costs are confirmed. The shared press, lamination, foil, UV and markup rates are in the Shopping Bag pricing editor.</p></details>
-          <div class="actions"><button>Save model settings</button><button type="button" class="secondary" data-model-example>Add sample variant</button></div>
-        </fieldset><p class="status" role="status"></p></form>`;
-      const modelForm=modelsPanel.querySelector("form");
-      const modelStatus=modelForm.querySelector(".status");
-      const modelFields=modelForm.elements;
-      const pricingStatus=modelsPanel.querySelector("[data-construction-pricing-status]");
-      function showConstructionPricing(variant){
-        pricingStatus.textContent=!variant?"":variant.production?.preliminary?"Preliminary subtotal · production charges need confirmation":variant.production?"Online estimate · production rules":
-          variant.approximate?"Approximate rate · request a quote":variant.rates?.base>0?"Online estimate · base cost configured":
-          "Quote required · add a base cost or confirm production pricing rules.";
-      }
-      function syncQuickVariant(){
-        const id=modelFields.quickVariant.value;
-        let variants;
-        try{variants=JSON.parse(modelFields.variants.value);}catch{variants=[];}
-        if(!Array.isArray(variants))variants=[];
-        modelFields.quickVariant.replaceChildren(...variants.filter(item=>item?.id).map(item=>new Option(item.name||item.id,item.id)));
-        if(variants.some(item=>item?.id===id))modelFields.quickVariant.value=id;
-        const variant=variants.find(item=>item?.id===modelFields.quickVariant.value);
-        showConstructionPricing(variant);
-        modelFields.quickMinimum.value=variant?.minimum??variant?.production?.minimum??"";
-        modelFields.quickInsideRate.value=variant?.insidePrintRate??"";
-        modelFields.quickBaseRate.value=variant?.rates?.base??"";
-        modelFields.quickApproximate.checked=variant?.approximate===true;
-        modelFields.quickApproximate.disabled=!variant||!!variant.production;
-        modelFields.quickBaseRate.disabled=!variant||!!variant.production;
-        modelFields.quickMinimum.disabled=modelFields.quickInsideRate.disabled=!variant;
-        for(const [key] of finishFields){
-          const price=modelFields.namedItem("quick-"+key+"-price");
-          const minimum=modelFields.namedItem("quick-"+key+"-minimum");
-          price.value=variant?.rates?.[key]?.price??"";
-          minimum.value=variant?.rates?.[key]?.minimum??variant?.minimum??600;
-          price.disabled=minimum.disabled=!variant||!!variant.production;
-        }
-      }
-      function updateQuickVariant(){
-        const variants=JSON.parse(modelFields.variants.value);
-        const variant=variants.find(item=>item.id===modelFields.quickVariant.value);
-        if(!variant)return;
-        variant.minimum=modelFields.quickMinimum.valueAsNumber||null;
-        variant.insidePrintRate=modelFields.quickInsideRate.value===""?null:modelFields.quickInsideRate.valueAsNumber;
-        if(!variant.production){
-          variant.rates=modelFields.quickBaseRate.value===""?null:{
-            liner:null,foil:null,uv:null,...variant.rates,base:modelFields.quickBaseRate.valueAsNumber
-          };
-        }
-        if(variant.rates){
-          for(const [key] of finishFields){
-            const price=modelFields.namedItem("quick-"+key+"-price").value;
-            const minimum=modelFields.namedItem("quick-"+key+"-minimum").valueAsNumber;
-            variant.rates[key]=price===""?null:{price:Number(price),minimum};
-          }
-        }
-        variant.approximate=!!variant.rates&&modelFields.quickApproximate.checked;
-        if(variant.rates||variant.production)variant.quoteOnly=false;
-        modelFields.variants.value=JSON.stringify(variants,null,2);
-        showConstructionPricing(variant);
-      }
-      modelFields.quickVariant.oninput=syncQuickVariant;
-      modelFields.quickMinimum.oninput=updateQuickVariant;
-      modelFields.quickInsideRate.oninput=updateQuickVariant;
-      modelFields.quickBaseRate.oninput=updateQuickVariant;
-      modelFields.quickApproximate.oninput=updateQuickVariant;
-      for(const [key] of finishFields){
-        for(const suffix of ["price","minimum"])modelFields.namedItem("quick-"+key+"-"+suffix).oninput=updateQuickVariant;
-      }
-      modelFields.variants.oninput=syncQuickVariant;
-      function showModelSettings(){
-        const item=data.products.find(product=>product.id===modelFields.product.value);
-        modelForm.querySelector("fieldset").disabled=!item;
-        modelsPanel.querySelector("[data-shared-apparel]").hidden=!["shirt-box","panjabi-box","sharee-combo-box"].includes(item?.id);
-        modelFields.notes.value=item?.packaging?.notes||"";
-        modelFields.drawerDeduction.value=item?.packaging?.drawerDeduction??"";
-        modelFields.variants.value=JSON.stringify(item?.packaging?.variants||[],null,2);
-        syncQuickVariant();
-        message(modelStatus,"");
-      }
-      modelFields.product.onchange=showModelSettings;
-      modelForm.querySelector("[data-model-example]").onclick=()=>{
-        try{
-          const variants=JSON.parse(modelFields.variants.value);
-          variants.push({id:crypto.randomUUID(),name:"New box",style:"hinged",dimensions:[10,8,3],papers:["kraft"],cavities:0,cutSheet:null,rates:null});
-          modelFields.variants.value=JSON.stringify(variants,null,2);
-          syncQuickVariant();
-          modelFields.variants.closest("details").open=true;
-          modelFields.variants.focus();
-        }catch{message(modelStatus,"Check the variant JSON before adding another item.",true);}
-      };
-      modelForm.onsubmit=async event=>{
-        event.preventDefault();
-        const button=modelForm.querySelector("button:not([type])");
-        button.disabled=true;
-        try{
-          await api("/api/admin",{action:"packaging",values:{
-            id:modelFields.product.value,notes:modelFields.notes.value,
-            drawerDeduction:modelFields.drawerDeduction.value===""?null:modelFields.drawerDeduction.valueAsNumber,
-            variants:JSON.parse(modelFields.variants.value)
-          }},crypto.randomUUID());
+    }
+    if(tab==="custom-pricing"&&data.rules){
+      section.append(boxPricingPanel({
+        products:data.products.filter(item=>item.id!=="shopping-bag"&&!item.polyPricing),
+        esc,message,confirmAction,save:async values=>{
+          await api("/api/admin",{action:"packaging",values},crypto.randomUUID());
           data=await api("/api/admin");
-          message(modelStatus,"3D model and production rules saved.");
-        }catch(error){message(modelStatus,error.message,true);}
-        finally{button.disabled=false;}
-      };
-      section.append(modelsPanel);
+          return data.products;
+        }
+      }));
       const polyItems=data.products.filter(item=>item.polyPricing);
       if(polyItems.length&&data.polyRuleFields){
         const polyPanel=document.createElement("section");
@@ -537,6 +429,24 @@ async function admin(){
         section.append(polyPanel);
       }
 
+    }
+    if(tab==="catalog"&&data.rules){
+      const theme=document.createElement("section");theme.className="panel";
+      theme.innerHTML=`<h2>Brand colors</h2><p>Use dark colors behind white text and a light page background.</p>
+        <form><div class="fields">${[["actionColor","Main buttons"],["bannerColor","Banner and footer"],["pageColor","Page background"]].map(([key,label])=>`<label>${label}<input type="color" name="${key}" value="${esc(data.site.theme[key])}"></label>`).join("")}</div>
+        <div class="actions"><button>Save colors</button></div><p class="status" role="status"></p></form>`;
+      theme.querySelector("form").onsubmit=async event=>{
+        event.preventDefault();
+        const form=event.currentTarget, status=form.querySelector(".status"), button=form.querySelector("button");
+        button.disabled=true;
+        try{
+          await api("/api/admin",{action:"theme",values:Object.fromEntries(new FormData(form))},crypto.randomUUID());
+          data=await api("/api/admin");
+          message(status,"Brand colors saved. Reload the storefront to see them.");
+        }catch(error){message(status,error.message,true);}
+        finally{button.disabled=false;}
+      };
+      section.append(theme);
       const branding=document.createElement("section");branding.className="panel";
       branding.innerHTML='<h2>Logo and homepage banners</h2><form><div class="fields"><label>Image placement<select class="form-select" name="kind"><option value="logo">Website logo</option><option value="hero">First homepage banner</option><option value="collection-apparel">Bags and apparel banner</option><option value="collection-care">Fragrance and personal care banner</option><option value="collection-gifting">Food and gifting banner</option></select></label><label>Upload image<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><div class="actions"><button>Save image</button><button type="button" class="secondary" data-reset-image>Restore default</button></div><p class="hint">A custom banner image takes priority over the featured product photo.</p><p class="status" role="status"></p></form>';
       const brandForm=branding.querySelector("form");
@@ -603,6 +513,8 @@ async function admin(){
         }catch(error){message(status,error.message,true);button.disabled=false;}
       };
       portfolio.classList.add("portfolio-admin");section.append(portfolio);
+    }
+    if(tab==="custom-pricing"&&data.rules){
       const pricing=document.createElement("section");pricing.className="panel bag-pricing";
       pricing.innerHTML='<h2>Shopping Bag and shared pricing rules</h2><p class="hint">Machine rates, shared finishes and markup also apply to sheet-based box estimates. Enable Override Print on a press to set its own batch size, per-color billing or finished-unit billing.</p><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
       const groups=pricing.querySelector(".pricing-groups");
@@ -684,6 +596,10 @@ async function admin(){
       };section.append(pricing);
     }
   }
+  window.onhashchange=()=>{
+    const next=location.hash.slice(1);
+    if(next!==active&&scope.some(([key])=>key===next))render(next);
+  };
   render(active);
 }
 

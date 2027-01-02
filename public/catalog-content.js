@@ -1,5 +1,5 @@
 import { icon } from "./icons.js?v=40";
-import { localeRecord, translate } from "./language.js?v=53";
+import { localeRecord, translate } from "./language.js?v=54";
 
 export const escapeMarkup=value=>String(value??"").replace(/[&<>"']/g,character=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
 export const productFields=["name","description","details","material","dimensions","finishes","handles","artwork","useCases","leadTime"];
@@ -110,7 +110,7 @@ export function catalogPurchaseSections(products,{photoFor,translate:t,currency,
         <strong class="catalog-unit-price">${currency(product.fixedPurchase.unitPrice/100)} · ${t("Per unit")}</strong>
         ${product.fixedPurchase.minimum>1?`<small class="catalog-order-minimum">${product.fixedPurchase.fixedQuantity?"":t("Min.")+" "}${product.fixedPurchase.minimum.toLocaleString()} ${t(product.fixedPurchase.fixedQuantity?"pcs per order":"pcs")}</small>`:""}
       </div>`:""}
-      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")}<span>${t(direct?"See purchase options":"Customize")}</span></a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")}<span>${t("Contact us")}</span></a></div></div></article>`;
+      <div class="actions catalog-card-actions"><a class="button btn btn-primary" href="${action}">${icon(direct?"cartPlus":"sliders")}<span>${t(direct?"Order options":"Customize")}</span></a><a class="button btn btn-outline-secondary" href="/contact"${browsable?` data-custom-contact="${escapeMarkup(product.id)}"`:""}>${icon("phone")}<span>${t("Contact us")}</span></a></div></div></article>`;
   };
   function detail(product){
     const {priced}=customOptions(product,t,bagOptions);
@@ -172,6 +172,10 @@ export function customizationProductInformation(product,t,bagOptions={},studioHr
       ${variants.some(variant=>!["window","handled"].includes(variant.style))?`<p>${t("Inside print (optional)")} · ${t("Upload separate artwork for the interior in the Design Studio.")}</p>`:""}
       <a class="button btn btn-primary" href="${escapeMarkup(studioHref(product.id))}">${t(priced?"Customize & estimate":"Customize")}</a>
     </section></section>`;
+}
+
+export function bannerActions(t){
+  return `<div class="actions banner-actions"><a class="button btn btn-primary" href="/shop">${icon("cart")}<span>${t("Shop now")}</span></a><a class="button btn btn-outline-secondary secondary" href="/studio">${icon("sliders")}<span>${t("Customize")}</span></a></div>`;
 }
 
 export function bannerVisual(photo){

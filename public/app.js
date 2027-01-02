@@ -1,12 +1,12 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=16";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=17";
 import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=59";
+import { bannerActions, bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=60";
 import { icon } from "./icons.js?v=40";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=53";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=54";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -382,7 +382,7 @@ function mountSlider(slides){
     pause.title=label;
     if(slides.length>1&&!paused&&!frame.matches(":hover,:focus-within")&&!document.hidden)timer=setInterval(()=>show(index+1),7000);
   };
-  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p><div class="actions"><a class="button btn btn-primary" href="${esc(slide.href)}">${esc(slide.action)}</a><a class="button btn btn-outline-secondary secondary" href="/studio">${icon("sliders")} Start a design</a></div>`;
+  const bannerCopy=slide=>`<h1>${esc(slide.title)}</h1><p>${esc(slide.message)}</p>${bannerActions(t)}`;
   const sizingCopies=slides.length>1?`<div class="banner-sizing" inert aria-hidden="true">${slides.map(slide=>
     `<div class="banner-copy">${bannerCopy(slide)}</div>`).join("")}</div>`:"";
   function show(next,transition=true){
@@ -527,14 +527,14 @@ async function catalog(){
   const pageTitle={custom:t("Custom packaging catalog"),ready:t("Ready to order"),search:t("Search results")}[mode]||data.site.catalogTitle;
   const photos=data.site.collectionBannerPhotos||{};
   const additionalSlides=[
-    {title:t("Bags and apparel packaging"),message:t("Choose a size, material and finish for shopping bags, panjabi boxes and saree boxes."),image:photos.apparel,href:"/catalog",action:t("Browse custom packaging")},
-    {title:t("Fragrance and personal care"),message:t("Explore perfume presentation boxes and ready-to-order cartons for room mist and soap."),image:photos.care,href:"/ready-to-order",action:t("Shop ready-to-order")},
-    {title:t("Food and gift packaging"),message:t("Explore tuck-top cartons, chocolate presentation boxes and jewellery packaging."),image:photos.gifting,href:"/catalog",action:t("Browse custom packaging")}
+    {title:t("Bags and apparel packaging"),message:t("Custom carry bags and apparel boxes."),image:photos.apparel},
+    {title:t("Fragrance and personal care"),message:t("Boxes for perfume, room mist and soap."),image:photos.care},
+    {title:t("Food and gift packaging"),message:t("Gift boxes for food, chocolate and jewellery."),image:photos.gifting}
   ].filter(slide=>slide.image&&slide.image!==data.site.heroImage);
   const slides=[
-    {title:data.site.headline,message:data.site.intro,image:data.site.heroImage,href:"#products",action:"Explore products"},
+    {title:data.site.headline,message:data.site.intro,image:data.site.heroImage},
     ...(data.site.showBuiltInSlides===false?[]:additionalSlides),
-    ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo,href:"#products",action:"Browse products"}))
+    ...data.banners.map(b=>({title:b.title,message:[b.message,b.code].filter(Boolean).join(" · "),image:b.photo}))
   ];
   main.innerHTML=header()+`
   ${home?`<section class="banner-slider${slides.some(slide=>slide.image)?" has-banner-photos":""}${slides.length>1?" has-banner-controls":""}" aria-label="Packaging highlights" aria-roledescription="carousel" tabindex="0"><div class="banner-content"></div><div class="banner-controls" ${slides.length<2?"hidden":""}><button type="button" data-prev aria-label="Previous banner">${icon("left")}</button><div class="banner-dots">${slides.map((slide,i)=>`<button type="button" data-slide="${i}" aria-label="${esc(slide.title)}"></button>`).join("")}</div><button type="button" data-next aria-label="Next banner">${icon("arrow")}</button><button type="button" data-pause data-action="pause" aria-label="Pause banners"></button></div></section>`:""}
@@ -1841,7 +1841,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=62");
+    const {openAdmin}=await import("./admin.js?v=63");
     await openAdmin({main,esc,bdt,total,header,api:staffAction,message,popup,confirmAction,notify});
   }
   else if(location.pathname==="/studio")await studio();

@@ -36,7 +36,7 @@ function previewMarkup(openView){
         <button type="button" class="secondary" data-model-angle="270">Right</button>
         <button type="button" class="secondary" data-model-angle="180">Back</button>
       </div><button type="button" class="secondary" data-model-spin aria-pressed="false">Play 360°</button></div>
-      ${openView?'<label class="studio-open-control"><input type="checkbox" data-box-open> <span data-inside-label>Show inside</span></label>':""}
+      ${openView?'<label class="studio-open-control"><input type="checkbox" data-box-open checked> <span data-inside-label>Show inside</span></label>':""}
       <details class="viewer-settings"><summary>View controls</summary><div class="viewer-settings-body">
       <div class="studio-scenes" role="group" aria-label="Preview background"><button type="button" data-model-scene="light" aria-pressed="true">Light</button>
       <button type="button" data-model-scene="dark" aria-pressed="false">Dark</button></div><div class="fields mt-2"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label><span>Rotation <output data-model-degrees>337°</output></span><input type="range" min="0" max="360" value="337" data-box-angle></label>
@@ -48,12 +48,21 @@ export function polyPreview(){
   return previewMarkup(false);
 }
 
+const boxViews={
+  hinged:{angle:336,elevation:35},
+  magnetic:{angle:337,elevation:38},
+  drawer:{angle:327,elevation:42},
+  "two-part":{angle:348,elevation:44},
+  carton:{angle:337,elevation:48}
+};
+const standardView={angle:337,elevation:32};
+
 function previewControls(viewer,render){
   const canvas=viewer.querySelector("canvas"),angle=viewer.querySelector("[data-box-angle]"),zoom=viewer.querySelector("[data-box-zoom]");
   const elevation=viewer.querySelector("[data-model-elevation]");
   const angles=[...viewer.querySelectorAll("[data-model-angle]")];
   const spin=viewer.querySelector("[data-model-spin]"),degrees=viewer.querySelector("[data-model-degrees]");
-  let frame,last,spinAngle,pitch=.55,renderModel;
+  let frame,last,spinAngle,pitch=.55,renderModel,preferredView=standardView;
   const refresh=()=>{
     elevation.value=Math.round(pitch*180/Math.PI);
     degrees.value=angle.value+"°";
@@ -72,8 +81,15 @@ function previewControls(viewer,render){
   angle.oninput=()=>face(angle.value);
   zoom.oninput=refresh;
   elevation.oninput=()=>{stop();pitch=elevation.valueAsNumber*Math.PI/180;refresh();};
-  viewer.querySelector("[data-model-reset]").onclick=()=>{zoom.value=100;pitch=.55;face(337);};
-  for(const button of angles)button.onclick=()=>{pitch=.55;face(button.dataset.modelAngle);};
+  const showPreferred=()=>{
+    pitch=preferredView.elevation*Math.PI/180;
+    face(preferredView.angle);
+  };
+  viewer.querySelector("[data-model-reset]").onclick=()=>{zoom.value=100;showPreferred();};
+  for(const button of angles)button.onclick=()=>{
+    if(button===angles[0])showPreferred();
+    else{pitch=.55;face(button.dataset.modelAngle);}
+  };
   spin.onclick=()=>{
     if(frame!==undefined){stop();return;}
     last=undefined;
@@ -136,7 +152,11 @@ function previewControls(viewer,render){
     if("ResizeObserver" in window)new ResizeObserver(refresh).observe(stage);
     refresh();
   }).catch(previewReady);
-  return {refresh,face};
+  return {refresh,face,setPreferred(view){
+    preferredView=view;
+    angles[0].dataset.modelAngle=view.angle;
+    showPreferred();
+  }};
 }
 
 function renderPreview(canvas,renderModel,parts,angle,zoom,pitch,artwork,decals,film){
@@ -314,7 +334,7 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
       add([0,h/2,side*(w-stock)/2],[l-stock*2,h,stock],outer);
       add([side*(l-stock)/2,h-stock*1.9,0],[stock*1.06,stock*.19,w*.96],crease);
     }
-    const tilt=open ? .72 : 0;
+    const tilt=open ? 1.68 : 0;
     const hinge=([x,y,z])=>[x,h+(y-h)*Math.cos(tilt)+(z+w/2)*Math.sin(tilt),
       -w/2+(z+w/2)*Math.cos(tilt)-(y-h)*Math.sin(tilt)];
     add([0,h-stock/2,0],[l*.98,stock,w*.985],top,hinge);
@@ -576,6 +596,7 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
       "";
     sheet.hidden=!cut;
   });
+  let previousVariant;
   function setVariant(saved={}){
     const variant=selected();
     sleeveBack.disabled=variant.style!=="drawer"||variant.priced;
@@ -605,7 +626,11 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     syncInsideArtwork();
     syncInsideLabel();
     open.closest("label").hidden=open.disabled;
-    camera.refresh();
+    if(previousVariant!==variant.value){
+      previousVariant=variant.value;
+      open.checked=!open.disabled;
+      camera.setPreferred(boxViews[variant.style]||standardView);
+    }else camera.refresh();
   }
   function setMaterial(saved={}){
     const variant=selected();
@@ -630,7 +655,6 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     // Sample dimensions from a fixed-size box should not carry into a made-to-size construction.
     for(const input of dims)if(input.readOnly)delete compatible[input.name];
     compatible.sleeveBack=sleeveBack.value;
-    open.checked=selected().style!=="carton";
     setVariant(compatible);
     const url=new URL(location.href);
     url.searchParams.set("construction",selected().value);
@@ -657,7 +681,6 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     }[style]||"Open lid");
   }
   open.onchange=camera.refresh;
-  open.checked=selected().style!=="carton";
   setVariant();
   return {
     restore(saved){
