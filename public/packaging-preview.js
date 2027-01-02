@@ -37,7 +37,7 @@ function previewMarkup(openView){
         <button type="button" class="secondary" data-model-angle="180">Back</button>
       </div><button type="button" class="secondary" data-model-spin aria-pressed="false">Play 360°</button></div>
       ${openView?'<label class="studio-open-control"><input type="checkbox" data-box-open checked> <span data-inside-label>Show inside</span></label>':""}
-      <details class="viewer-settings"><summary>View controls</summary><div class="viewer-settings-body">
+      <details class="viewer-settings" open><summary>View controls</summary><div class="viewer-settings-body">
       <div class="studio-scenes" role="group" aria-label="Preview background"><button type="button" data-model-scene="light" aria-pressed="true">Light</button>
       <button type="button" data-model-scene="dark" aria-pressed="false">Dark</button></div><div class="fields mt-2"><label>Zoom<input type="range" min="75" max="140" value="100" data-box-zoom></label><label><span>Rotation <output data-model-degrees>337°</output></span><input type="range" min="0" max="360" value="337" data-box-angle></label>
       <label>Elevation<input type="range" min="-80" max="80" value="32" data-model-elevation></label><button type="button" class="secondary align-self-center" data-model-reset>Reset view</button></div></div></details>

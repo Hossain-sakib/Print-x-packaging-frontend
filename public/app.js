@@ -1,5 +1,5 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=17";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=18";
 import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
@@ -1418,7 +1418,7 @@ async function studio(){
   <div class="studio studio-bag-workbench">
   <div class="panel studio-canvas">${references.before}<p class="studio-orbit-hint">${t("Drag to rotate the model")}</p><div class="preview" data-bag-loading aria-busy="true" tabindex="0" role="group" aria-label="Shopping bag preview. Use left and right arrow keys to rotate."><p class="bag-loading-status" role="status">Loading 3D preview…</p><div class="preview-angle" aria-hidden="true">337°</div><div class="preview-dimensions" aria-hidden="true"></div><div class="bag-shadow"></div><div class="bag"><div class="bag-base"></div><div class="bag-interior"></div><div class="face front"><span class="handle"></span><img class="art" data-art-preview="front" alt="" hidden></div><div class="face back"><span class="handle"></span><img class="art" data-art-preview="back" alt="" hidden></div><div class="face side"><img class="art" data-art-preview="right" alt="" hidden></div><div class="face side left"><img class="art" data-art-preview="left" alt="" hidden></div></div></div>
   <div class="viewer-toolbar"><div class="viewer-views" aria-label="Bag views"><button type="button" class="secondary" data-view="337">Angled</button><button type="button" class="secondary" data-view="0">Front</button><button type="button" class="secondary" data-view="90">Left</button><button type="button" class="secondary" data-view="270">Right</button><button type="button" class="secondary" data-view="180">Back</button></div><button type="button" class="secondary" id="spin-bag" aria-pressed="false">${icon("orbit")} Play 360°</button></div>
-  <details class="viewer-settings"><summary>${t("View controls")}</summary><div class="viewer-settings-body">
+  <details class="viewer-settings" open><summary>${t("View controls")}</summary><div class="viewer-settings-body">
     <div class="studio-scenes" role="group" aria-label="${t("Preview background")}">
       <button type="button" class="secondary" data-scene="light" aria-pressed="true">Light</button>
       <button type="button" class="secondary" data-scene="dark" aria-pressed="false">Dark</button>
