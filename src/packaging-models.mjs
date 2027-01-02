@@ -127,10 +127,12 @@ export function validatePackaging(input) {
     const minimum=row.minimum??production?.minimum??600;
     if(!Number.isSafeInteger(minimum)||!inRange(minimum,1,1000000))throw Error("Choose a valid construction minimum quantity.");
     if(production&&rates)throw Error("Choose fixed variant rates or production pricing for each variant.");
-    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production,quoteOnly:row.quoteOnly===true&&!rates&&!production,insidePrintRate:row.insidePrintRate??null,sleeveBack:row.sleeveBack??null,minimum};
+    return {id:row.id,name:row.name.trim(),style:row.style,dimensions:row.dimensions,papers:row.papers,cavities:row.cavities,previewColor:row.previewColor??null,insertColumns:row.insertColumns??null,cutSheet,rates,production,approximate:!!rates&&row.approximate===true,quoteOnly:row.quoteOnly===true&&!rates&&!production,insidePrintRate:row.insidePrintRate??null,sleeveBack:row.sleeveBack??null,minimum};
   });
   return {variants,notes:input.notes.trim(),drawerDeduction};
 }
+
+export const boxSurfaceArea=([length,width,height])=>2*(length*width+width*height+length*height);
 
 export function publicPackaging(config) {
   if(!config)return undefined;
@@ -199,7 +201,13 @@ export function packagingEstimate(product,design,config) {
   const requested=design.finishes??[];
   if(!Array.isArray(requested)||requested.length>3||new Set(requested).size!==requested.length||requested.some(name=>!finishes.includes(name)||!variant.rates[name]))
     throw Error("Choose available finishes.");
-  let unit=Math.round(variant.rates.base*100)+Math.round(insideCost*100)-(drawer?Math.round(deduction*100):0);
+  let base=variant.rates.base;
+  if(variant.approximate&&design.dimensions!==undefined){
+    if(!Array.isArray(design.dimensions)||design.dimensions.length!==3||
+      !design.dimensions.every(value=>inRange(value,.1,100)))throw Error("Check the box dimensions.");
+    base*=boxSurfaceArea(design.dimensions)/boxSurfaceArea(variant.dimensions);
+  }
+  let unit=Math.round(base*100)+Math.round(insideCost*100)-(drawer?Math.round(deduction*100):0);
   for(const name of requested){
     const entry=variant.rates[name];
     if(quantity<entry.minimum)throw Error("The minimum quantity for "+name+" is "+entry.minimum+".");
@@ -208,7 +216,7 @@ export function packagingEstimate(product,design,config) {
   const total=Math.round(unit*quantity*(1+config.rates.markup/100));
   if(!Number.isSafeInteger(total)||total>1e9)throw Error("Contact us for high-value orders.");
   const names={liner:"Inner liner",foil:"Foil print",uv:"Spot UV"};
-  return {total:total/100,perUnit:Math.round(total/quantity)/100,selected:[
+  return {total:total/100,perUnit:Math.round(total/quantity)/100,preliminary:variant.approximate===true,approximate:variant.approximate===true,selected:[
     {group:"Variant",option:variant.name},...(drawer?[{group:"Box type",option:"Drawer"}]:[]),...(design.insidePrint?[{group:"Finish",option:"Inside print"}]:[]),...requested.map(name=>({group:"Finish",option:names[name]}))
   ]};
 }

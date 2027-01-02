@@ -1,12 +1,12 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=14";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=15";
 import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
 import { addDesign, checkoutPaths } from "./cart.js?v=1";
-import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=54";
+import { bannerVisual, catalogVisual, productFields, productInformation, mobileNavigation, headerTools, categoryIcon, catalogPurchaseSections, catalogEstimateMarkup, catalogPurchaseLinks, storefrontQuickLinks, customizationProductInformation, groupPolyBags, portfolioPhotoPath } from "./catalog-content.js?v=55";
 import { icon } from "./icons.js?v=40";
-import { cookiePreference, localeRecord, translate } from "./language.js?v=49";
+import { cookiePreference, localeRecord, translate } from "./language.js?v=50";
 import { footerMarkup } from "./footer.js?v=39";
 
 const main=document.querySelector("#main");
@@ -928,18 +928,19 @@ function studioSteps(controls){
   select(0);
 }
 
-function studioEstimateMarkup({value=t("Calculating…"),unit,unitLabel="Price per piece",detail,preliminary}={}){
-  return `<div class="quote-summary"><div><span>${t(preliminary?"Preliminary subtotal":"Estimated total")}</span><strong>${esc(value)}</strong></div>
+function studioEstimateMarkup({value=t("Calculating…"),unit,unitLabel="Price per piece",detail,preliminary,approximate}={}){
+  return `<div class="quote-summary"><div><span>${t(approximate?"Approximate total":preliminary?"Preliminary subtotal":"Estimated total")}</span><strong>${esc(value)}</strong></div>
     ${unit===undefined?"":`<div><span>${t(unitLabel)}</span><strong>${esc(bdt(unit))}</strong></div>`}</div>
     ${detail?`<p>${esc(detail)}</p>`:""}`;
 }
 
+const approximatePricingDetail="Approximate size-based price. Paper, printing and production costs are confirmed in your quote.";
 const preliminaryPricingDetail="Die, cutting, liner, assembly, pasting and labour are pending confirmation.";
 function startingStudioEstimate(product){
   const estimate=product.customEstimate;
   return estimate?{
-    value:bdt(estimate.total),unit:estimate.unit,preliminary:estimate.preliminary,
-    detail:estimate.preliminary?t(preliminaryPricingDetail):[t("Standard configuration"),estimateQuantity(estimate.quantity)].join(" · ")
+    value:bdt(estimate.total),unit:estimate.unit,preliminary:estimate.preliminary,approximate:estimate.approximate,
+    detail:estimate.preliminary?t(estimate.approximate?approximatePricingDetail:preliminaryPricingDetail):[t("Standard configuration"),estimateQuantity(estimate.quantity)].join(" · ")
   }:undefined;
 }
 
@@ -1004,8 +1005,8 @@ function studioDrawer(controls){
   main.querySelector("#done-studio-controls").onclick=()=>sheet.close();
 }
 
-function syncCompactEstimate(text,unit,preliminary=false){
-  for(const label of main.querySelectorAll("[data-compact-total-label]"))label.textContent=t(preliminary?"Preliminary subtotal":"Estimated total");
+function syncCompactEstimate(text,unit,preliminary=false,approximate=false){
+  for(const label of main.querySelectorAll("[data-compact-total-label]"))label.textContent=t(approximate?"Approximate total":preliminary?"Preliminary subtotal":"Estimated total");
   for(const total of main.querySelectorAll("#mobile-quote,#sheet-quote"))total.textContent=t(text);
   for(const item of main.querySelectorAll("[data-compact-unit]")){
     item.hidden=unit===undefined;
@@ -1016,7 +1017,7 @@ function syncCompactEstimate(text,unit,preliminary=false){
 function studioDrawerMarkup(title,initial){
   const estimate=typeof initial==="string"?{value:t(initial)}:initial;
   const compact=id=>`<div class="studio-compact-estimate" role="status">
-    <div><span data-compact-total-label>${t(estimate.preliminary?"Preliminary subtotal":"Estimated total")}</span><strong id="${id}">${esc(estimate.value)}</strong></div>
+    <div><span data-compact-total-label>${t(estimate.approximate?"Approximate total":estimate.preliminary?"Preliminary subtotal":"Estimated total")}</span><strong id="${id}">${esc(estimate.value)}</strong></div>
     <div data-compact-unit ${estimate.unit===undefined?"hidden":""}><span>${t("Price per piece")}</span><strong>${estimate.unit===undefined?"":esc(bdt(estimate.unit))}</strong></div>
   </div>`;
   return `<div class="mobile-studio-bar">${compact("mobile-quote")}
@@ -1151,13 +1152,13 @@ async function mountProductConfig(form,product,channels,model,polyScene){
         const result=await api("/api/product-estimate",{product:product.id,...getDesign()});
         if(revisionNow!==revision)return;
         estimate=result;
-        showSummary(bdt(result.total),result.perUnit,result.preliminary);
+        showSummary(bdt(result.total),result.perUnit,result.preliminary,result.approximate);
         if(result.preliminary)primary.textContent=t("Request a quote");
         const design=getDesign();
         const dimensions=poly?`${formatDimensions(
           form.elements.width.valueAsNumber,form.elements.namedItem("length").valueAsNumber,unit
         )} · ${formatDimension(design.thickness)} mm`:"";
-        quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perUnit,preliminary:result.preliminary,detail:result.preliminary?t(preliminaryPricingDetail):[estimateQuantity(design.quantity),dimensions].filter(Boolean).join(" · ")});
+        quote.innerHTML=studioEstimateMarkup({value:bdt(result.total),unit:result.perUnit,preliminary:result.preliminary,approximate:result.approximate,detail:result.preliminary?t(result.approximate?approximatePricingDetail:preliminaryPricingDetail):[estimateQuantity(design.quantity),dimensions].filter(Boolean).join(" · ")});
         primary.disabled=false;
       }catch(error){if(revisionNow===revision){quote.innerHTML=studioEstimateMarkup({value:t("Unavailable"),detail:t(error.message)});showSummary("Unavailable");}}
     },220);
@@ -1774,7 +1775,7 @@ async function studio(){
 
 try{
   if(location.pathname==="/admin"){
-    const {openAdmin}=await import("./admin.js?v=60");
+    const {openAdmin}=await import("./admin.js?v=61");
     await openAdmin({main,esc,bdt,total,header,api:staffAction,message,popup,confirmAction,notify});
   }
   else if(location.pathname==="/studio")await studio();

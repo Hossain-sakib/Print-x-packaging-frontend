@@ -557,8 +557,8 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     const ratio=form.elements.measurement?.value==="cm"?2.54:1;
     dims.forEach((item,i)=>{
       const value=Number(saved[item.name]);
-      item.value=(!variant.priced||variant.production)&&value>=.1*ratio&&value<=100*ratio?value:Number((variant.dimensions[i]*ratio).toFixed(6));
-      item.readOnly=variant.priced&&!variant.production;
+      item.value=(!variant.priced||variant.production||variant.approximate)&&value>=.1*ratio&&value<=100*ratio?value:Number((variant.dimensions[i]*ratio).toFixed(6));
+      item.readOnly=variant.priced&&!variant.production&&!variant.approximate;
     });
     const finishRules=variant.production||!variant.priced?{foil:null,uv:null}:variant.finishes||{};
     finishPanel.replaceChildren(...Object.entries(finishRules).map(([key,min])=>{
@@ -651,7 +651,7 @@ export function mountPackagingPreview(form,viewer,variants,rules,t,productId){
     ],
     production:()=>selected().production?{
       dimensions:dims.map(previewInches),paper:paperField.value,colors:totalInkCount(form.elements.color.value,colors.valueAsNumber),baseColor:form.elements.color.value,artworkColors:colors.valueAsNumber,lamination:lamination.value
-    }:{},
+    }:selected().approximate?{dimensions:dims.map(previewInches)}:{},
     boxType:()=>selected().boxType,
     finishes:()=>Object.keys(finishNames).filter(name=>form.elements["model-"+name]?.checked)
   };

@@ -368,13 +368,14 @@ async function admin(){
           <div class="fields" data-variant-quick-edit>
             <label>Construction<select class="form-select" name="quickVariant"></select></label>
             <label>Minimum order<input name="quickMinimum" type="number" min="1" max="1000000" step="1"></label>
+            <label><input type="checkbox" name="quickApproximate"> Approximate rate (confirm before ordering)</label>
             <label>Base cost (BDT per box)<input name="quickBaseRate" type="number" min=".01" max="100000" step=".01" placeholder="Quote required"></label>
             <label>Inside print cost (BDT per box)<input name="quickInsideRate" type="number" min="0" max="100000" step=".01" placeholder="Quote required"></label>
           </div>
           <details><summary>Construction details and pricing rules</summary>          <label>Model variants and rates<textarea class="font-monospace" name="variants" rows="14" spellcheck="false" required></textarea></label></details>
           <details><summary>Variant fields</summary><p>Dimensions are length, width and height in inches. Styles: hinged, two-part, handled, window, carton, magnetic, drawer. Papers: swedish, duplex, kraft, rigid. Cavities is the number of insert slots. Set insertColumns for a grid of slots. Set insidePrintRate to the internal BDT cost per box for optional inside printing. Leave it blank or null to request a quote for inside printing. Set sleeveBack to open or closed for the drawer sleeve. Set minimum to the minimum order quantity for the construction. Finish-specific minimums apply when that finish is selected.</p>
             <p>For each sheet axis enter coefficients in H, L, W, allowance order. Set perBox to the sheets per box and provisional to true for unconfirmed formulas. Use null for cutSheet when unknown.</p>
-            <p>Rates are internal BDT per unit. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
+            <p>Rates are internal BDT per unit at the listed dimensions. Approximate rates scale by box surface area until you confirm the unit cost. A rates object contains base and liner, foil and uv. Each option has price and minimum fields, or null. Use rates: null for quote-only models, production calculations, or models using the existing product pricing tiers.</p>
             <p>For confirmed sheet-based estimates, add a production object with minimum, extraSheets, materials and charges. Each material has paper, rate, basis, maxColors and a lamination array. Each charge has name, rate and basis, with optional paper, after and through fields for quantity bands. Bases: order, unit, sheet, sheet-area, area-per-100-sheets, area-per-250-sheets, per-100-sheets, per-1000-sheets, per-1000-units. Add separate charges for production steps. Keep preliminary set to true until all costs are confirmed. The shared press, lamination, foil, UV and markup rates are in the Shopping Bag pricing editor.</p></details>
           <div class="actions"><button>Save model settings</button><button type="button" class="secondary" data-model-example>Add sample variant</button></div>
         </fieldset><p class="status" role="status"></p></form>`;
@@ -384,7 +385,7 @@ async function admin(){
       const pricingStatus=modelsPanel.querySelector("[data-construction-pricing-status]");
       function showConstructionPricing(variant){
         pricingStatus.textContent=!variant?"":variant.production?.preliminary?"Preliminary subtotal · production charges need confirmation":variant.production?"Online estimate · production rules":
-          variant.rates?.base>0?"Online estimate · base cost configured":
+          variant.approximate?"Approximate rate · request a quote":variant.rates?.base>0?"Online estimate · base cost configured":
           "Quote required · add a base cost or confirm production pricing rules.";
       }
       function syncQuickVariant(){
@@ -399,6 +400,8 @@ async function admin(){
         modelFields.quickMinimum.value=variant?.minimum??variant?.production?.minimum??"";
         modelFields.quickInsideRate.value=variant?.insidePrintRate??"";
         modelFields.quickBaseRate.value=variant?.rates?.base??"";
+        modelFields.quickApproximate.checked=variant?.approximate===true;
+        modelFields.quickApproximate.disabled=!variant||!!variant.production;
         modelFields.quickBaseRate.disabled=!variant||!!variant.production;
         modelFields.quickMinimum.disabled=modelFields.quickInsideRate.disabled=!variant;
       }
@@ -413,6 +416,7 @@ async function admin(){
             liner:null,foil:null,uv:null,...variant.rates,base:modelFields.quickBaseRate.valueAsNumber
           };
         }
+        variant.approximate=!!variant.rates&&modelFields.quickApproximate.checked;
         if(variant.rates||variant.production)variant.quoteOnly=false;
         modelFields.variants.value=JSON.stringify(variants,null,2);
         showConstructionPricing(variant);
@@ -421,6 +425,7 @@ async function admin(){
       modelFields.quickMinimum.oninput=updateQuickVariant;
       modelFields.quickInsideRate.oninput=updateQuickVariant;
       modelFields.quickBaseRate.oninput=updateQuickVariant;
+      modelFields.quickApproximate.oninput=updateQuickVariant;
       modelFields.variants.oninput=syncQuickVariant;
       function showModelSettings(){
         const item=data.products.find(product=>product.id===modelFields.product.value);

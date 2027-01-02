@@ -114,7 +114,9 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   const chocolateBefore=updated.products.find(item=>item.id==="chocolate-box");
   const variant=chocolateBefore.packaging.variants.find(item=>item.id==="corrugated");
   variant.rates={base:11,foil:null,uv:null,liner:null};
-  assert.equal(variant.quoteOnly,true);
+  assert.equal(variant.approximate,true);
+  variant.approximate=false;
+  variant.quoteOnly=true;
   const packaging=await admin("packaging",{id:chocolateBefore.id,...chocolateBefore.packaging});
   assert.equal(packaging.status,200);
   const changedCatalog=await (await request("/api/catalog")).json();
@@ -147,7 +149,13 @@ test("storefront, staff permissions, and server-priced checkout", {timeout:30000
   });
   assert.equal(quoteBag.status,200);
   assert.equal((await quoteBag.json()).total,bagEstimate.total);
-  assert.equal(products.find(item=>item.id==="panjabi-box").customEstimate,undefined);
+  const panjabi=products.find(item=>item.id==="panjabi-box");
+  assert.equal(panjabi.customEstimate.approximate,true);
+  const baseDesign={product:panjabi.id,variant:panjabi.customEstimate.variant,quantity:panjabi.customEstimate.quantity,dimensions:panjabi.customEstimate.dimensions};
+  const enlarged=await post("/api/product-estimate",{...baseDesign,dimensions:baseDesign.dimensions.map(value=>value*2)});
+  assert.equal(enlarged.status,200);
+  assert((await enlarged.json()).total>panjabi.customEstimate.total*3.9);
+  assert(products.filter(item=>!item.catalogHidden).every(item=>item.customEstimate||item.fixedPurchase));
   const product=await (await request("/products/soap-box")).text();
   const schema=product.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1];
   assert.equal(JSON.parse(schema).name,"Soap Box");

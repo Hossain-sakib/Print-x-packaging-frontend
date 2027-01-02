@@ -1,4 +1,6 @@
 const bangla = {
+  "Approximate total":"আনুমানিক মোট",
+  "Approximate size-based price. Paper, printing and production costs are confirmed in your quote.":"মাপ অনুযায়ী আনুমানিক দাম। কাগজ, প্রিন্ট ও তৈরির খরচ কোটে নিশ্চিত করা হবে।",
   "Preliminary subtotal":"প্রাথমিক উপমোট",
   "Die, cutting, liner, assembly, pasting and labour are pending confirmation.":"ডাই, কাটিং, লাইনার, বক্স তৈরি, পেস্টিং ও শ্রমের খরচ নিশ্চিত করা বাকি।",
   "Success":"সফল হয়েছে",

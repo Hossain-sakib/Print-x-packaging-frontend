@@ -1,7 +1,7 @@
 import { robots, seoHead, sitemap } from "./seo.mjs";
 import { uploadedAlbums, uploadedProducts, photoPreviewColors } from "./uploaded-catalog.mjs";
 import { polyEstimate, polyProducts, polyRuleFields, receiptPocketDefaults } from "./poly-pricing.mjs";
-import { packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
+import { boxSurfaceArea, packagingDefaults, packagingEstimate, publicPackaging } from "./packaging-models.mjs";
 import { checkoutRoutes } from "./checkout.mjs";
 import { publicPage, publicPageTitles, editorialPage, policyLinks, publicPhotoAlbums } from "./public-pages.mjs";
 import { bannerVisual, catalogVisual, productFields, productInformation, catalogEstimateMarkup, mobileNavigation, headerTools, catalogPurchaseSections, catalogPurchaseLinks, storefrontQuickLinks, portfolioPhotoPath, customizationProductInformation } from "../public/catalog-content.js";
@@ -797,6 +797,50 @@ transaction(()=>{
   write(data);
 });
 
+transaction(()=>{
+  const data=read();
+  if(data.approximateBoxRatesV1)return;
+  const saree=data.products.find(item=>item.id==="sharee-combo-box");
+  const reference=saree?.packaging?.variants.find(item=>item.id==="swedish-two-part");
+  const markup=1+data.rules.rates.markup/100;
+  function bagBenchmark(config){
+    const quantity=Math.max(config.policy.minimumOrder??600,1000);
+    return calc({quantity,h:10,w:8,f:3,paper:0,handle:0,lamination:"none",colors:0},config).perBag/(1+config.rates.markup/100);
+  }
+  let bagCost;
+  try{bagCost=bagBenchmark(data.rules);}
+  catch{bagCost=bagBenchmark(rules);}
+  if(reference){
+    const sareeArea=boxSurfaceArea(reference.dimensions);
+    let sareeCost=reference.rates?.base;
+    if(reference.production){
+      const quantity=Math.max(reference.minimum??600,reference.production.minimum);
+      sareeCost=packagingEstimate(saree,{
+        variant:reference.id,quantity,dimensions:reference.dimensions,
+        paper:reference.papers[0],lamination:"none",colors:0
+      },data.rules).total/quantity/markup;
+    }
+    if(sareeCost>0){
+      for(const product of data.products){
+        if(product.visible===false||product.catalogHidden||product.pricing?.fixed)continue;
+        for(const variant of product.packaging?.variants||[]){
+          if(variant.rates||variant.production)continue;
+          const rigid=variant.papers.includes("rigid");
+          const scaled=sareeCost*boxSurfaceArea(variant.dimensions)/sareeArea*(rigid?1.5:1);
+          const base=Math.max(bagCost*.6,scaled,(product.packaging.drawerDeduction??0)+.01);
+          const minimum=variant.minimum??600;
+          variant.rates={base:Math.ceil(base*100)/100,liner:null,
+            foil:{price:data.rules.rates.foil,minimum},uv:{price:data.rules.rates.uv,minimum}};
+          variant.approximate=true;
+          variant.quoteOnly=false;
+        }
+      }
+    }
+  }
+  data.approximateBoxRatesV1=true;
+  write(data);
+});
+
 function productEstimate(product, design, config) {
   if(design.purchase==="fixed"){
     if(product.id==="shopping-bag"||product.polyPricing)throw Error("Choose a customizable design for this product.");
@@ -810,7 +854,7 @@ function productEstimate(product, design, config) {
 }
 const attempts = new Map();
 const orderAttempts = new Map();
-function publicEstimate({total,perBag,perUnit,preliminary}){return {total,...(perBag===undefined?{perUnit}:{perBag}),...(preliminary?{preliminary:true}:{})};}
+function publicEstimate({total,perBag,perUnit,preliminary,approximate}){return {total,...(perBag===undefined?{perUnit}:{perBag}),...(preliminary?{preliminary:true}:{}),...(approximate?{approximate:true}:{})};}
 function allowOrderAttempt(ip,now=Date.now()) {
   if(orderAttempts.size>=10000){
     for(const [address,record] of orderAttempts)if(record.until<=now)orderAttempts.delete(address);
@@ -927,7 +971,7 @@ function customizationEstimate(product,rules){
       const estimate=productEstimate(product,design,rules);
       if(estimate.total<=0)continue;
       const summary={total:estimate.total,unit:estimate.perUnit??estimate.perBag,
-        quantity:design.quantity,dimensions:design.dimensions,variant:design.variant,selections:design.selections,preliminary:estimate.preliminary||undefined,
+        quantity:design.quantity,dimensions:design.dimensions,variant:design.variant,selections:design.selections,preliminary:estimate.preliminary||undefined,approximate:estimate.approximate||undefined,
         construction:packaging?.variants.find(item=>item.id===design.variant)?.name};
       if(!estimate.preliminary)return summary;
       preliminary??=summary;
