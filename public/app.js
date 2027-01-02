@@ -1,5 +1,5 @@
 import { previewArtworkMarkup, previewFaces } from "./preview-artwork.js?v=5";
-import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=18";
+import { packagingPreview, mountPackagingPreview, polyPreview, mountPolyPreview, previewInches } from "./packaging-preview.js?v=19";
 import { initializeSelectMenus } from "./select-menu.js?v=3";
 import { baseInkCount, estimateInkColors, sampleArtwork, totalInkCount } from "./artwork-colors.js?v=3";
 import { accountLinks, customerPortal, passwordPage } from "./customer-portal.js?v=27";
@@ -1017,6 +1017,7 @@ function studioDrawer(controls){
   const trigger=main.querySelector("#open-studio-controls");
   const phone=matchMedia("(max-width: 760px), (max-width: 950px) and (max-height: 520px) and (pointer: coarse)");
   const preview=main.querySelector(".studio-canvas .model-stage,.studio-canvas .preview");
+  const previewPanel=preview?.closest(".studio-canvas");
   const peek=sheet.querySelector(".studio-live-peek");
   const placeholder=document.createElement("div");
   placeholder.hidden=true;
@@ -1055,9 +1056,17 @@ function studioDrawer(controls){
     const observer=new ResizeObserver(()=>{
       main.style.setProperty("--estimate-header-height",header.offsetHeight+"px");
       main.style.setProperty("--estimate-panel-height",estimate.offsetHeight+"px");
+      if(previewPanel?.contains(preview)&&preview.offsetHeight){
+        const controlsHeight=previewPanel.offsetHeight-preview.offsetHeight;
+        previewPanel.style.setProperty("--preview-controls-height",controlsHeight+"px");
+      }
     });
     observer.observe(header);
     observer.observe(estimate);
+    if(previewPanel){
+      observer.observe(previewPanel);
+      observer.observe(preview);
+    }
   }
   sheet.addEventListener("close",()=>{
     restorePreview();
@@ -1765,12 +1774,12 @@ async function studio(){
     delete preview.dataset.bagLoading;
     preview.removeAttribute("aria-busy");
   }
-  import("./studio-renderer.js?v=5").then(({createProductRenderer,shoppingBagParts})=>{
+  import("./studio-renderer.js?v=6").then(({createProductRenderer,shoppingBagParts})=>{
     if(!preview.isConnected)return;
     const render=createProductRenderer(preview,()=>{refreshBagRender=undefined;previewReady();});
     if(!render){previewReady();return;}
     refreshBagRender=()=>{
-      const color=bag.style.getPropertyValue("--paper")||"#d9aa80";
+      const color=bag.style.getPropertyValue("--paper")||"#ffffff";
       const dimensions=Object.fromEntries(dimensionNames.map(name=>[name,
         Number.isFinite(inches[name])&&inches[name]>0?inches[name]:({h:10,w:8,f:3}[name])
       ]));

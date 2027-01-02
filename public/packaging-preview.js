@@ -2,7 +2,6 @@ import { constructionChoices } from "./catalog-content.js?v=47";
 import { baseInkCount, totalInkCount, whiteBase } from "./artwork-colors.js?v=3";
 import { bindPreviewArtwork, previewFaces } from "./preview-artwork.js?v=5";
 const boxArtworkFaces=[...previewFaces,["inside","Inside",337]];
-const linerColors={swedish:"#f4f2ed",duplex:"#e0ddd4",kraft:"#c9aa81",rigid:"#f2efe9"};
 
 export const previewInches=input=>input.valueAsNumber/(input.form.elements.measurement?.value==="cm"?2.54:1);
 
@@ -141,7 +140,7 @@ function previewControls(viewer,render){
     delete stage.dataset.modelLoading;
     stage.removeAttribute("aria-busy");
   }
-  import("./studio-renderer.js?v=5").then(({createProductRenderer})=>{
+  import("./studio-renderer.js?v=6").then(({createProductRenderer})=>{
     if(!stage.isConnected)return;
     renderModel=createProductRenderer(stage,()=>{
       renderModel=undefined;
@@ -202,10 +201,10 @@ export function mountPolyPreview(form,viewer,product,rules,t){
         add([0,bottom/2,0],[w,bottom,film],body);
         add([0,h-top/2,0],[w,top,film],body);
         for(const sign of [-1,1])add([sign*(pw+side)/2,sy,0],[side,ph,film],body);
-        add([0,sy,z*.35],[pw,ph,film*1.36],"#b4c9d3");
+        add([0,sy,z*.35],[pw,ph,film*1.36],"#eeeeee");
         for(const sign of [-1,1]){
-          add([sign*pw*.487,sy,z+film*.45],[pw*.022,ph,film*.1],"#90a8b3");
-          add([0,sy+sign*ph*.485,z+film*.45],[pw,ph*.023,film*.1],"#e3eef0");
+          add([sign*pw*.487,sy,z+film*.45],[pw*.022,ph,film*.1],"#cccccc");
+          add([0,sy+sign*ph*.485,z+film*.45],[pw,ph*.023,film*.1],"#f6f6f6");
         }
       }
     }else if(!dieCut){
@@ -242,7 +241,7 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
   // Stock is expressed in millimetres and scaled with the entered dimensions.
   const stockMm=corrugated?2.1:rigid?1.8:paper==="duplex"?.58:.46;
   const thickness=Math.min(stockMm/25.4*scale,h*.075,w*.045,l*.045);
-  const inner=rigid?"#f1eee8":linerColors[paper]||linerColors.swedish;
+  const inner=whiteBase;
   const outer=body||whiteBase;
   const top=outer;
   const fold=shade(inner,.94);
@@ -259,7 +258,7 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
       add([x,wallY+c*.38,z+sideZ],[a,c*.24,thickness]);
       add([x,wallY-c*.38,z+sideZ],[a,c*.24,thickness]);
       for(const side of [-1,1])add([x+side*a*.4,wallY,z+sideZ],[a*.2,c*.56,thickness]);
-      add([x,wallY,z+sideZ-thickness],[a*.6,c*.56,thickness/5],"#737f7d");
+      add([x,wallY,z+sideZ-thickness],[a*.6,c*.56,thickness/5],"#dedede");
     } else add([x,wallY,z+sideZ],[a-thickness*2,c,thickness]);
     // The inward returns and locking corners are visible on the open mailer.
     if(corrugated&&!window){
@@ -322,8 +321,8 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
       const angle=index*Math.PI/20;
       return [Math.cos(angle)*radius,y+Math.sin(angle)*radius,z];
     });
-    if(curvedHandle)parts.push({rope:{points,radius:cord},color:"#d0c2a3"});
-    else for(const point of points)add(point,[cord*2,cord*2,cord*2],"#d0c2a3");
+    if(curvedHandle)parts.push({rope:{points,radius:cord},color:whiteBase});
+    else for(const point of points)add(point,[cord*2,cord*2,cord*2],whiteBase);
   };
   if(variant.style==="carton"){
     const stock=thickness;
@@ -353,8 +352,8 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
     const length=l-thickness*2,width=w-thickness*2;
     const columns=variant.insertColumns||variant.cavities,rows=Math.ceil(variant.cavities/columns);
     const cell=length/columns,depth=width/rows,insertY=baseHeight*.79;
-    const foam=variant.insertColumns?"#ede8df":"#37383b";
-    const well=variant.insertColumns?"#c9beb0":"#252629";
+    const foam=whiteBase;
+    const well=shade(foam,.91);
     add([0,insertY-thickness*1.65,z],[length,thickness*.76,width],well);
     for(let i=0;i<variant.cavities;i++){
       const x=-length/2+(i%columns+.5)*cell;
@@ -385,8 +384,8 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
     if(closedBack)add([0,h/2,-(w-thickness)/2],[l-thickness*2,h-thickness*2,thickness],inner);
     const pullZ=shift+w/2;
     const ribbon=Math.min(l*.12,h*.28);
-    add([0,trayBottom+trayHeight*.46,pullZ+thickness*2],[ribbon,thickness*.44,thickness*4.5],"#ae9a81");
-    add([0,trayBottom+trayHeight*.46-thickness*.85,pullZ+thickness*3.9],[ribbon,thickness*1.7,thickness*.48],"#ae9a81");
+    add([0,trayBottom+trayHeight*.46,pullZ+thickness*2],[ribbon,thickness*.44,thickness*4.5],whiteBase);
+    add([0,trayBottom+trayHeight*.46-thickness*.85,pullZ+thickness*3.9],[ribbon,thickness*1.7,thickness*.48],whiteBase);
     return parts;
   }
   const baseH=h*(variant.style==="two-part"?.91:1);
@@ -422,7 +421,7 @@ function modelParts(variant,dimensions,paper,open,body,upright,curvedHandle,clos
       add([0,baseH-lip/2,w*.5+thickness*.5],[l*.97,lip,thickness],outer,swing);
       if(open)add([0,baseH-thickness*.18,0],[l*.96,thickness*.34,w*.96],inner,swing,["inside"],true);
       if(open)for(const side of [-1,1])
-        add([side*l*.28,baseH-thickness*.16,w*.42],[thickness*.85,thickness*.2,thickness*.85],"#b9a388",swing);
+        add([side*l*.28,baseH-thickness*.16,w*.42],[thickness*.85,thickness*.2,thickness*.85],"#dedede",swing);
     }
     if(["handled","window"].includes(variant.style))handle(baseH+thickness,w*.17);
   }

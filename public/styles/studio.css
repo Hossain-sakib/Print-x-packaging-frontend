@@ -106,7 +106,7 @@
 .design-studio .bag .face .handle{
   width:48%;height:29%;left:26%;top:-21%;
   padding:6px 6px 0;border:0;border-radius:50% 50% 10% 10%;
-  background:repeating-linear-gradient(132deg,#27211e 0 1px,#625044 1px 2px,#4d3e34 2px 4px,#392f28 4px 5px);
+  background:repeating-linear-gradient(132deg,#bdbdbd 0 1px,#f5f5f5 1px 2px,#e3e3e3 2px 4px,#d1d1d1 4px 5px);
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
   filter:drop-shadow(1px 1px 1px #1c15157a);
   box-shadow:none;transform:translateZ(2px);
@@ -115,12 +115,12 @@
 .design-studio .bag :is(.front,.back)::after{
   content:"";position:absolute;z-index:1;left:0;right:0;top:5%;height:10px;
   background:
-    radial-gradient(circle at 28% 50%,#261f1b 0 2px,#483b31ad 2.5px,transparent 4px),
-    radial-gradient(circle at 72% 50%,#261f1b 0 2px,#483b31ad 2.5px,transparent 4px);
+    radial-gradient(circle at 28% 50%,#929292 0 2px,#b0b0b0ad 2.5px,transparent 4px),
+    radial-gradient(circle at 72% 50%,#929292 0 2px,#b0b0b0ad 2.5px,transparent 4px);
   pointer-events:none;
 }
 .design-studio .bag .face.side{
-  background:linear-gradient(100deg,#3023176b 0%,#69462e28 48%,#24161180 49% 51%,#ffffff42 53%,#5c3c282e 100%),var(--paper);
+  background:linear-gradient(100deg,#2525256b 0%,#50505028 48%,#22222280 49% 51%,#ffffff42 53%,#4949492e 100%),var(--paper);
 }
 .design-studio .preview .bag-shadow{
   left:32%;width:36%;height:8%;bottom:18%;filter:blur(12px);
@@ -192,14 +192,14 @@
 
 .design-studio .bag :is(.front,.back){
   background:
-    linear-gradient(180deg,#fff4 0 1%,#211a1526 2% 3%,transparent 4% 90%,#211a1524 100%),
-    linear-gradient(111deg,#fff6,transparent 51%,#241a1629),
+    linear-gradient(180deg,#fff4 0 1%,#20202026 2% 3%,transparent 4% 90%,#20202024 100%),
+    linear-gradient(111deg,#fff6,transparent 51%,#24242429),
     repeating-linear-gradient(27deg,#fff1 0 1px,transparent 1px 4px),var(--paper);
-  box-shadow:inset 2px 0 5px #33251c3b,inset -3px 0 6px #33251c35,inset 0 -6px 9px #1e151522;
+  box-shadow:inset 2px 0 5px #3030303b,inset -3px 0 6px #30303035,inset 0 -6px 9px #20202022;
 }
 .design-studio .bag .bag-interior{
-  background:linear-gradient(105deg,#17131abc,#382c2466 49%,#141015cc),var(--paper);
-  box-shadow:inset 0 0 5px #17121a77;
+  background:linear-gradient(105deg,#171717bc,#38383866 49%,#141414cc),var(--paper);
+  box-shadow:inset 0 0 5px #17171777;
 }
 
 .studio-product-workbench .studio-group .fields+.fields,.studio-product-workbench .studio-group .fields+div{
@@ -368,16 +368,39 @@
 .design-studio .studio-estimate-bar .actions{align-items:center;justify-content:flex-end}
 @media(min-width:761px) and (min-height:580px){
   .design-studio .studio-estimate-bar{position:sticky;top:var(--estimate-header-height,75px);z-index:4}
-  .design-studio :is(.studio-bag-workbench,.studio-product-workbench){
+  .design-studio{
     --studio-preview-offset:calc(var(--estimate-header-height,75px) + var(--estimate-panel-height,110px) + 12px);
   }
   .design-studio #studio-controls{scroll-margin-top:var(--studio-preview-offset)}
-  .design-studio :is(.studio-bag-workbench,.studio-product-workbench)>.studio-canvas:has(.model-stage,.preview){
+  .design-studio :is(.studio-bag-workbench,.studio-product-workbench)>.studio-canvas:has(.model-stage,.preview):not(:has([data-studio-view="photos"][aria-pressed="true"])){
     position:sticky;
     top:var(--studio-preview-offset);
-    max-height:calc(100dvh - var(--studio-preview-offset) - 12px);
-    overflow:auto;
+    --studio-stage-limit:max(132px,calc(100dvh - var(--studio-preview-offset) - var(--preview-controls-height,250px) - 12px));
   }
+  .design-studio .studio-product-workbench .box-model-preview{
+    max-height:min(540px,var(--studio-stage-limit,540px));
+    object-fit:contain;
+  }
+  .design-studio .studio-bag-workbench .studio-canvas .preview{
+    height:min(clamp(300px,28vw,395px),var(--studio-stage-limit,395px));
+    min-height:0;
+  }
+  .design-studio .studio-bag-workbench .viewer-settings[open] .viewer-settings-body{
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;
+  }
+  .design-studio .studio-bag-workbench .viewer-settings-body :is(.studio-scenes,.viewer-slider,.studio-camera){
+    margin-block:0;
+  }
+  .design-studio .studio-bag-workbench .viewer-settings-body :is(.studio-camera,.preview-hint){grid-column:1/-1}
+  .design-studio .studio-product-workbench .viewer-settings[open] .viewer-settings-body{
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
+  }
+  .design-studio .studio-product-workbench .viewer-settings-body .studio-scenes{margin:0}
+  .design-studio .studio-product-workbench .viewer-settings-body .fields{
+    flex:1 1 320px;margin:0!important;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr));
+  }
+
 }
 @media(max-width:760px){
   .design-studio .studio-estimate-bar{grid-template-columns:minmax(0,1fr)}

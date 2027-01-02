@@ -47,9 +47,9 @@ export function createProductRenderer(host,onFallback){
   host.prepend(canvas);
 
   const scene=new THREE.Scene(),objects=new THREE.Group();
-  scene.add(objects,new THREE.HemisphereLight("#fff9ef","#6d7581",1.75));
+  scene.add(objects,new THREE.HemisphereLight("#ffffff","#777777",1.75));
   const camera=new THREE.PerspectiveCamera(34,1,.03,24);
-  const key=new THREE.DirectionalLight("#fff2df",1.9);
+  const key=new THREE.DirectionalLight("#ffffff",1.9);
   key.position.set(-1.8,5,2.4);
   key.castShadow=true;
   key.shadow.mapSize.set(1024,1024);
@@ -60,7 +60,7 @@ export function createProductRenderer(host,onFallback){
   key.shadow.radius=3;
   key.shadow.bias=-.0002;
   scene.add(key);
-  const fill=new THREE.DirectionalLight("#d5e9ff",.7);
+  const fill=new THREE.DirectionalLight("#ffffff",.7);
   fill.position.set(2,1,-3);
   scene.add(fill);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(16,16),new THREE.ShadowMaterial({opacity:.18,depthWrite:false}));
@@ -264,7 +264,7 @@ export function shoppingBagParts(dimensions,color,handle){
     const z=frontZ*side;
     const points=[[-w*.23,h*.94,z+side*radius*.5],[-w*.22,h*1.1,z+side*radius],[-w*.14,h*1.25,z],
       [0,h*1.28,z],[w*.14,h*1.25,z],[w*.22,h*1.1,z+side*radius],[w*.23,h*.94,z+side*radius*.5]];
-    parts.push({rope:{points,radius},color:color==="#252626"?"#262524":"#675745"});
+    parts.push({rope:{points,radius},color:"#ffffff"});
   }
   return parts;
 }
