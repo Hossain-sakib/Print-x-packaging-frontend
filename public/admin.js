@@ -7,6 +7,24 @@ const sections=[["overview","Overview"],["orders","Orders & customers"],["invent
 const sectionIcons={overview:"overview",orders:"orders",inventory:"inventory",wholesale:"wholesale",promotions:"tag",payments:"card",reports:"chart",catalog:"storefront","direct-products":"cart","custom-pricing":"sliders"};
 const sectionRoles={overview:["orders","inventory","finance","marketing"],orders:["orders","finance"],inventory:["inventory"],wholesale:["orders"],promotions:["marketing"],payments:["finance"],reports:["orders","inventory","finance","marketing"],catalog:["marketing","orders"],"direct-products":["marketing","orders"],"custom-pricing":["marketing","orders"]};
 
+const sectionGroups=[
+  ["Workspace",["overview","orders","inventory","wholesale"]],
+  ["Products & pricing",["catalog","direct-products","custom-pricing"]],
+  ["Store settings",["promotions","payments","reports"]]
+];
+const sectionDescriptions={
+  overview:"Review sales, recent orders and stock alerts.",
+  orders:"Manage orders, customer records and custom requests.",
+  inventory:"Check stock, update suppliers and record purchases.",
+  wholesale:"Manage wholesale customers, quotes and price lists.",
+  catalog:"Edit products, photos and storefront content.",
+  "direct-products":"Set selling prices, minimum quantities and purchase add-ons.",
+  "custom-pricing":"Manage estimate rules by product, construction and material.",
+  promotions:"Manage promotions, banners and articles.",
+  payments:"Set up payment methods and delivery charges.",
+  reports:"Review sales and inventory reports, and manage staff access."
+};
+
 function field(field,data,preset={}){
   const [key,label,type]=field; const value=preset[key]??"";
   if(Array.isArray(type))return `<label>${label}<select class="form-select" name="${key}">${type.map(v=>`<option${v===value?" selected":""}>${esc(v)}</option>`).join("")}</select></label>`;
@@ -118,9 +136,16 @@ async function admin(){
   let active=scope.some(([key])=>key===location.hash.slice(1))?location.hash.slice(1):"overview";
   let data,selectedProductId="";
   try{data=await api("/api/admin");}catch(error){main.innerHTML=header()+`<p class="shell">${esc(error.message)}</p>`;return;}
-  const sectionButtons=scope.map(([key,title])=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${title}</span></button>`).join("");
+  const available=new Map(scope);
+  const sectionButtons=sectionGroups.map(([label,keys])=>{
+    const links=keys.filter(key=>available.has(key));
+    if(!links.length)return "";
+    return `<div class="dashboard-nav-group"><p class="dashboard-nav-label">${label}</p><div class="dashboard-nav-links">
+      ${links.map(key=>`<button type="button" data-section="${key}">${icon(sectionIcons[key])}<span>${available.get(key)}</span></button>`).join("")}
+      </div></div>`;
+  }).join("");
   main.innerHTML=header(true)+`<div class="dashboard"><aside class="sidebar"><div class="staff-identity"><span aria-hidden="true">${esc((user.name||user.email).slice(0,1).toUpperCase())}</span><div><strong>${esc(user.name||user.email)}</strong><small>${esc(user.role)}</small></div></div><nav aria-label="Staff dashboard">${sectionButtons}</nav></aside>
-  <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${sectionButtons}</nav></details><div id="section"></div></section></div>`;
+  <section class="workspace"><details class="mobile-dashboard-menu"><summary>${icon("sliders")} <span>Menu</span><span data-dashboard-section-name>Overview</span></summary><nav class="mobile-dashboard-tabs" aria-label="Dashboard sections">${sectionButtons}</nav></details><div id="section"></div></section></div>`;
   const staffHeader=main.querySelector(".header");
   const measureHeader=()=>main.style.setProperty("--dashboard-sticky-offset",staffHeader.offsetHeight+"px");
   const headerObserver=new ResizeObserver(measureHeader);
@@ -132,7 +157,13 @@ async function admin(){
     await admin();
   };
   const section=document.querySelector("#section");
-  document.querySelectorAll("[data-section]").forEach(button=>button.onclick=()=>render(button.dataset.section));
+  function navigate(tab){
+    if(tab!==active)history.pushState(null,"","#"+tab);
+    render(tab);
+    section.querySelector("h1").focus({preventScroll:true});
+    window.scrollTo(0,0);
+  }
+  main.querySelectorAll("[data-section]").forEach(button=>button.onclick=()=>navigate(button.dataset.section));
   function append(title,group,settings={}){
     section.append(table(title,data[group]??[],columns[group],settings));
   }
@@ -195,7 +226,7 @@ async function admin(){
     menu.open=false;
     menu.querySelector("[data-dashboard-section-name]").textContent=sections.find(([key])=>key===tab)[1];
     document.querySelectorAll("[data-section]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.section===tab)));
-    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><h1>${esc(sections.find(([key])=>key===tab)[1])}</h1></div><a class="button btn btn-outline-secondary secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
+    section.innerHTML=`<header class="section-heading"><div class="workspace-title"><span aria-hidden="true">${icon(sectionIcons[tab])}</span><div><h1 tabindex="-1">${available.get(tab)}</h1><p>${sectionDescriptions[tab]}</p></div></div><a class="button btn btn-outline-secondary secondary" href="/" target="_blank" rel="noopener">View storefront</a></header>`;
     if(data.rules&&["overview","catalog"].includes(tab)){
       const tools=document.createElement("section");tools.className="panel catalog-workspace";
       tools.innerHTML=`<div><h2>Manage your catalog</h2><p>Create a draft product, add photos and pricing, then publish when it’s ready.</p></div>
@@ -261,7 +292,7 @@ async function admin(){
       const bars=Object.entries(trend).sort().slice(-7),peak=Math.max(1,...bars.map(([,amount])=>amount));
       const chart=document.createElement("div");chart.className="panel sales-overview";
       chart.innerHTML=`<h2>Recent sales trend</h2>${bars.length?`<div class="sales-bars">${bars.map(([date,amount])=>`<div><span>${date}</span><i style="width:${amount/peak*100}%" aria-hidden="true"></i><strong>${bdt(amount/100)}</strong></div>`).join("")}</div>`:"<p>Confirmed payments will appear here.</p>"}`;section.append(chart);
-      const shortcuts=document.createElement("div");shortcuts.className="actions quick";scope.filter(([key])=>key!=="overview").slice(0,4).forEach(([key,title])=>{const button=document.createElement("button");button.className="secondary";button.textContent=title;button.onclick=()=>render(key);shortcuts.append(button);});section.append(shortcuts);
+      const shortcuts=document.createElement("div");shortcuts.className="actions quick";scope.filter(([key])=>key!=="overview").slice(0,4).forEach(([key,title])=>{const button=document.createElement("button");button.className="secondary";button.textContent=title;button.onclick=()=>navigate(key);shortcuts.append(button);});section.append(shortcuts);
       section.append(table("Recent orders",data.orders.slice(-8).reverse(),columns.orders),table("Low-stock alerts",low,columns.stock));
     }
     if(tab==="orders")append("Orders and customer history","orders",{invoices:true,orders:true});
@@ -309,6 +340,7 @@ async function admin(){
       const directProduct=product=>product.pricing?.fixed===true;
       const rulesPanel=document.createElement("section");
       rulesPanel.className="panel product-rules";
+      rulesPanel.id="option-rules";
       rulesPanel.innerHTML=`<h2>${directTab?"Purchase options and add-ons":"Product tiers and customization options"}</h2>
         <p class="hint">${directTab?"Set the selling price and minimum above. Use this section to add choices such as lamination or foil.":"Set quantity rates and option charges per product. For construction, poly, or shared production rules, use the editors below."}</p>
         <form><label>Product<select class="form-select" name="product" required><option value="">Choose a product</option>${data.products.filter(product=>product.id!=="shopping-bag"&&!product.polyPricing&&directProduct(product)===directTab).map(product=>`<option value="${esc(product.id)}">${esc(product.name)}</option>`).join("")}</select></label>
@@ -387,18 +419,21 @@ async function admin(){
       section.append(rulesPanel);
     }
     if(tab==="custom-pricing"&&data.rules){
-      section.append(boxPricingPanel({
+      const boxPanel=boxPricingPanel({
         products:data.products.filter(item=>item.id!=="shopping-bag"&&!item.polyPricing),
         esc,message,confirmAction,save:async values=>{
           await api("/api/admin",{action:"packaging",values},crypto.randomUUID());
           data=await api("/api/admin");
           return data.products;
         }
-      }));
+      });
+      boxPanel.id="box-rules";
+      section.append(boxPanel);
       const polyItems=data.products.filter(item=>item.polyPricing);
       if(polyItems.length&&data.polyRuleFields){
         const polyPanel=document.createElement("section");
         polyPanel.className="panel";
+        polyPanel.id="poly-rules";
         const fields=Object.entries(data.polyRuleFields);
         polyPanel.innerHTML=`<h2>Poly Packaging pricing</h2>
           <p class="hint">Width and length are entered in inches. Thickness uses the listed mm values. The calculator adds the selling price addition per piece.</p>
@@ -530,7 +565,7 @@ async function admin(){
       portfolio.classList.add("portfolio-admin");section.append(portfolio);
     }
     if(tab==="custom-pricing"&&data.rules){
-      const pricing=document.createElement("section");pricing.className="panel bag-pricing";
+      const pricing=document.createElement("section");pricing.className="panel bag-pricing";pricing.id="bag-rules";
       pricing.innerHTML='<h2>Shopping Bag and shared pricing rules</h2><p class="hint">Machine rates, shared finishes and markup also apply to sheet-based box estimates. Enable Override Print on a press to set its own batch size, per-color billing or finished-unit billing.</p><form><div class="pricing-groups"></div><button>Save pricing rules</button><p class="status" role="status"></p></form>';
       const groups=pricing.querySelector(".pricing-groups");
       const draft=structuredClone(data.rules);
@@ -609,11 +644,27 @@ async function admin(){
         try{await api("/api/admin",{action:"pricing",values:draft},crypto.randomUUID());data=await api("/api/admin");message(status,"Pricing rules saved.");}
         catch(error){message(status,error.message,true);}
       };section.append(pricing);
+      const shortcuts=document.createElement("nav");
+      shortcuts.className="dashboard-pricing-nav";
+      shortcuts.setAttribute("aria-label","Find a pricing editor");
+      shortcuts.innerHTML=[["option-rules","Product options"],["box-rules","Box constructions"],["poly-rules","Poly bags"],["bag-rules","Shopping bags & shared rates"]]
+        .filter(([id])=>section.querySelector("#"+id))
+        .map(([id,label])=>`<button type="button" class="secondary" data-pricing-target="${id}">${label}</button>`).join("");
+      shortcuts.addEventListener("click",event=>{
+        const shortcut=event.target.closest("[data-pricing-target]");
+        if(!shortcut)return;
+        const target=section.querySelector("#"+shortcut.dataset.pricingTarget);
+        target.scrollIntoView({block:"start"});
+        const heading=target.querySelector("h2");
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+      });
+      section.querySelector(".section-heading").after(shortcuts);
     }
   }
   window.onhashchange=()=>{
     const next=location.hash.slice(1);
-    if(next!==active&&scope.some(([key])=>key===next))render(next);
+    if(next!==active&&available.has(next))render(next);
   };
   render(active);
 }
